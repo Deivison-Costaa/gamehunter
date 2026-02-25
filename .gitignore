@@ -1,0 +1,45 @@
+# Generated files
+*.iml
+*.class
+*.jar
+*.ap_
+*.apk
+*.aab
+
+# Gradle
+.gradle/
+/build/
+**/build/
+gradle-wrapper.jar
+
+# Local configuration
+local.properties
+*.keystore
+keystore.properties
+google-services.json
+google-services-debug.json
+secrets.properties
+
+# IDE
+/.idea/caches/
+/.idea/libraries/
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+/.idea/.name
+.DS_Store
+*.swp
+
+# Kotlin / KSP generated
+.kotlin/
+**/.kotlin/
+**/generated/
+
+# Captures & profiling
+/captures
+.externalNativeBuild
+.cxx
+
+# Claude Code memory (local dev only)
+.claude/
