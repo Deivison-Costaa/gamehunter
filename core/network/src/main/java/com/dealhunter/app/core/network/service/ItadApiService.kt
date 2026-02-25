@@ -1,0 +1,89 @@
+package com.dealhunter.app.core.network.service
+
+import com.dealhunter.app.core.network.dto.itad.ItadBundleDto
+import com.dealhunter.app.core.network.dto.itad.ItadDealDto
+import com.dealhunter.app.core.network.dto.itad.ItadDealsResponseDto
+import com.dealhunter.app.core.network.dto.itad.ItadGameDto
+import com.dealhunter.app.core.network.dto.itad.ItadGameInfoDto
+import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
+import com.dealhunter.app.core.network.dto.itad.ItadOverviewDto
+import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
+import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryResponseDto
+import com.dealhunter.app.core.network.dto.itad.ItadShopDto
+import com.dealhunter.app.core.network.dto.itad.ItadStoreLowResponseDto
+import com.dealhunter.app.core.network.dto.itad.ItadSubsResponseDto
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Query
+
+interface ItadApiService {
+
+    @GET("games/search/v1")
+    suspend fun searchGames(
+        @Query("title") title: String,
+        @Query("results") results: Int = 20,
+    ): List<ItadGameDto>
+
+    @POST("games/prices/v3")
+    suspend fun getPrices(
+        @Query("country") country: String = "US",
+        @Body ids: List<String>,
+    ): List<ItadPriceDto>
+
+    @POST("games/overview/v2")
+    suspend fun getOverview(
+        @Query("country") country: String = "US",
+        @Body ids: List<String>,
+    ): List<ItadOverviewDto>
+
+    @GET("deals/v2")
+    suspend fun getDeals(
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 20,
+        @Query("sort") sort: String = "trending",
+        @Query("shops") shops: String? = null,
+        @Query("country") country: String = "US",
+    ): ItadDealsResponseDto
+
+    @GET("games/info/v2")
+    suspend fun getGameInfo(
+        @Query("id") id: String,
+    ): ItadGameInfoDto
+
+    @POST("games/historylow/v1")
+    suspend fun getHistoryLow(
+        @Query("country") country: String = "US",
+        @Body ids: List<String>,
+    ): List<ItadHistoryLowDto>
+
+    /** Per-store historical low prices */
+    @POST("games/storelow/v2")
+    suspend fun getStoreLow(
+        @Query("country") country: String = "US",
+        @Body ids: List<String>,
+    ): List<ItadStoreLowResponseDto>
+
+    /** Full price-change history log (GET v2) */
+    @GET("games/history/v2")
+    suspend fun getPriceHistory(
+        @Query("id") id: String,
+        @Query("country") country: String = "US",
+    ): List<ItadPriceHistoryResponseDto>
+
+    /** Subscription services that include this game (Game Pass, EA Play, etc.) */
+    @POST("games/subs/v1")
+    suspend fun getSubscriptions(
+        @Body ids: List<String>,
+    ): List<ItadSubsResponseDto>
+
+    /** Active bundles that include this game */
+    @GET("games/bundles/v2")
+    suspend fun getBundles(
+        @Query("id") id: String,
+        @Query("country") country: String = "US",
+    ): List<ItadBundleDto>
+
+    @GET("service/shops/v1")
+    suspend fun getShops(): List<ItadShopDto>
+}

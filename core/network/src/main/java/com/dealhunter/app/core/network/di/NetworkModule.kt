@@ -1,0 +1,184 @@
+package com.dealhunter.app.core.network.di
+
+import com.dealhunter.app.core.network.interceptor.ApiKeyInterceptor
+import com.dealhunter.app.core.network.interceptor.IgdbAuthInterceptor
+import com.dealhunter.app.core.network.interceptor.RateLimitInterceptor
+import com.dealhunter.app.core.network.service.EpicFreeGamesApiService
+import com.dealhunter.app.core.network.service.FreeToGameApiService
+import com.dealhunter.app.core.network.service.GamerPowerApiService
+import com.dealhunter.app.core.network.service.IgdbApiService
+import com.dealhunter.app.core.network.service.ItadApiService
+import com.dealhunter.app.core.network.service.OpenCriticApiService
+import com.dealhunter.app.core.network.service.RawgApiService
+import com.dealhunter.app.core.network.service.SteamApiService
+import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import javax.inject.Named
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object NetworkModule {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+    }
+
+    @Provides
+    @Singleton
+    fun provideLoggingInterceptor(): HttpLoggingInterceptor =
+        HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BASIC
+        }
+
+    // ── ITAD ──────────────────────────────────────────────────────────────────
+
+    @Provides
+    @Singleton
+    @Named("itad")
+    fun provideItadOkHttpClient(
+        apiKeyInterceptor: ApiKeyInterceptor,
+        rateLimitInterceptor: RateLimitInterceptor,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(apiKeyInterceptor)
+        .addInterceptor(rateLimitInterceptor)
+        .addInterceptor(loggingInterceptor)
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideItadApiService(@Named("itad") client: OkHttpClient): ItadApiService =
+        Retrofit.Builder()
+            .baseUrl("https://api.isthereanydeal.com/")
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(ItadApiService::class.java)
+
+    // ── RAWG ──────────────────────────────────────────────────────────────────
+
+    @Provides
+    @Singleton
+    @Named("rawg")
+    fun provideRawgOkHttpClient(
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(loggingInterceptor)
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideRawgApiService(@Named("rawg") client: OkHttpClient): RawgApiService =
+        Retrofit.Builder()
+            .baseUrl("https://api.rawg.io/api/")
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(RawgApiService::class.java)
+
+    // ── IGDB ──────────────────────────────────────────────────────────────────
+
+    @Provides
+    @Singleton
+    @Named("igdb")
+    fun provideIgdbOkHttpClient(
+        igdbAuthInterceptor: IgdbAuthInterceptor,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(igdbAuthInterceptor)
+        .addInterceptor(loggingInterceptor)
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideIgdbApiService(@Named("igdb") client: OkHttpClient): IgdbApiService =
+        Retrofit.Builder()
+            .baseUrl("https://api.igdb.com/v4/")
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(IgdbApiService::class.java)
+
+    // ── Steam ─────────────────────────────────────────────────────────────────
+
+    @Provides
+    @Singleton
+    @Named("steam")
+    fun provideSteamOkHttpClient(
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(loggingInterceptor)
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideSteamApiService(@Named("steam") client: OkHttpClient): SteamApiService =
+        Retrofit.Builder()
+            .baseUrl("https://api.steampowered.com/")
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(SteamApiService::class.java)
+
+    // ── Default OkHttpClient (OpenCritic, Epic, FreeToGame, GamerPower) ───────
+
+    @Provides
+    @Singleton
+    @Named("default")
+    fun provideDefaultOkHttpClient(
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(loggingInterceptor)
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideOpenCriticApiService(@Named("default") client: OkHttpClient): OpenCriticApiService =
+        Retrofit.Builder()
+            .baseUrl("https://api.opencritic.com/api/")
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(OpenCriticApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideEpicFreeGamesApiService(@Named("default") client: OkHttpClient): EpicFreeGamesApiService =
+        Retrofit.Builder()
+            .baseUrl("https://store-site-backend-static.ak.epicgames.com/")
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(EpicFreeGamesApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideFreeToGameApiService(@Named("default") client: OkHttpClient): FreeToGameApiService =
+        Retrofit.Builder()
+            .baseUrl("https://www.freetogame.com/api/")
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(FreeToGameApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideGamerPowerApiService(@Named("default") client: OkHttpClient): GamerPowerApiService =
+        Retrofit.Builder()
+            .baseUrl("https://www.gamerpower.com/api/")
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(GamerPowerApiService::class.java)
+}
