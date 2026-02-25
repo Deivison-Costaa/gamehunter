@@ -1,0 +1,37 @@
+package com.dealhunter.app.core.domain.repository
+
+import androidx.paging.PagingData
+import com.dealhunter.app.core.domain.model.AllTimeLow
+import com.dealhunter.app.core.domain.model.Deal
+import com.dealhunter.app.core.domain.model.Game
+import com.dealhunter.app.core.domain.model.GameBundle
+import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.Price
+import com.dealhunter.app.core.domain.model.PriceHistory
+import com.dealhunter.app.core.domain.model.Store
+import kotlinx.coroutines.flow.Flow
+
+interface GameRepository {
+    suspend fun getGame(gameId: String): Game?
+    fun searchGames(query: String): Flow<PagingData<Game>>
+    suspend fun getGamePrices(gameId: String): List<Price>
+    suspend fun getAllTimeLow(gameId: String): AllTimeLow?
+    suspend fun getPriceHistory(gameId: String): List<PriceHistory>
+    suspend fun getGameScreenshots(gameId: String, title: String): List<String>
+    suspend fun getSubscriptions(gameId: String): List<GameSubscription>
+    suspend fun getBundles(gameId: String): List<GameBundle>
+    fun getDeals(filter: DealsFilter = DealsFilter()): Flow<PagingData<Deal>>
+    suspend fun getTopDeals(limit: Int = 5): List<Deal>
+    suspend fun getAllTimeLowDeals(limit: Int = 10): List<Deal>
+    suspend fun getFreeGames(): List<Deal>
+    suspend fun getF2PGames(): List<Game>
+    suspend fun getStores(): List<Store>
+}
+
+data class DealsFilter(
+    val minDiscount: Int = 0,
+    val maxPrice: Double? = null,
+    val storeIds: List<String> = emptyList(),
+    val sortBy: String = "trending",
+    val country: String = "US",
+)
