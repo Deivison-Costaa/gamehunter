@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DealHunter cyberpunk palette -->
+    <color name="background">#FF080B14</color>
+    <color name="surface">#FF0F1320</color>
+    <color name="primary">#FF00E5C8</color>
+    <color name="secondary">#FF7B61FF</color>
+    <color name="on_background">#FFE8EAF0</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
