@@ -1,0 +1,19 @@
+package com.dealhunter.app.core.data.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import com.dealhunter.app.core.data.database.entity.AlertLogEntity
+
+@Dao
+interface AlertLogDao {
+
+    @Insert
+    suspend fun insert(log: AlertLogEntity)
+
+    @Query("SELECT * FROM alert_log WHERE sentAt > :afterMillis ORDER BY sentAt DESC")
+    suspend fun getRecent(afterMillis: Long): List<AlertLogEntity>
+
+    @Query("SELECT COUNT(*) FROM alert_log WHERE gameId = :gameId")
+    suspend fun countByGame(gameId: String): Int
+}

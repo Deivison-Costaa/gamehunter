@@ -1,0 +1,32 @@
+package com.dealhunter.app.core.data.di
+
+import com.dealhunter.app.core.data.repository.ApiKeyRepositoryImpl
+import com.dealhunter.app.core.data.repository.GameRepositoryImpl
+import com.dealhunter.app.core.data.repository.MyListRepositoryImpl
+import com.dealhunter.app.core.data.repository.WishlistRepositoryImpl
+import com.dealhunter.app.core.domain.repository.ApiKeyRepository
+import com.dealhunter.app.core.domain.repository.GameRepository
+import com.dealhunter.app.core.domain.repository.MyListRepository
+import com.dealhunter.app.core.domain.repository.WishlistRepository
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+
+    @Binds @Singleton
+    abstract fun bindGameRepository(impl: GameRepositoryImpl): GameRepository
+
+    @Binds @Singleton
+    abstract fun bindWishlistRepository(impl: WishlistRepositoryImpl): WishlistRepository
+
+    @Binds @Singleton
+    abstract fun bindMyListRepository(impl: MyListRepositoryImpl): MyListRepository
+
+    @Binds @Singleton
+    abstract fun bindApiKeyRepository(impl: ApiKeyRepositoryImpl): ApiKeyRepository
+}

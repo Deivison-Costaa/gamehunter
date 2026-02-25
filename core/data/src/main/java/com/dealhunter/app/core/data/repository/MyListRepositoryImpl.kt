@@ -1,0 +1,112 @@
+package com.dealhunter.app.core.data.repository
+
+import com.dealhunter.app.core.data.database.dao.SavedGameDao
+import com.dealhunter.app.core.data.database.entity.SavedGameEntity
+import com.dealhunter.app.core.domain.model.AllTimeLow
+import com.dealhunter.app.core.domain.model.CriticTier
+import com.dealhunter.app.core.domain.model.Price
+import com.dealhunter.app.core.domain.model.SavedGame
+import com.dealhunter.app.core.domain.repository.MyListRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.time.Instant
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val json = Json { ignoreUnknownKeys = true }
+
+@Singleton
+class MyListRepositoryImpl @Inject constructor(
+    private val savedGameDao: SavedGameDao,
+) : MyListRepository {
+
+    override fun getSavedGames(): Flow<List<SavedGame>> =
+        savedGameDao.getAll().map { entities -> entities.map { it.toDomain() } }
+
+    override suspend fun getSavedGame(gameId: String): SavedGame? =
+        savedGameDao.getByGameId(gameId)?.toDomain()
+
+    override suspend fun isGameSaved(gameId: String): Boolean =
+        savedGameDao.isGameSaved(gameId) > 0
+
+    override suspend fun saveMetadata(gameId: String, game: SavedGame) {
+        savedGameDao.insert(game.toEntity())
+    }
+
+    override suspend fun savePriceSnapshot(gameId: String, prices: List<Price>) {
+        val pricesJson = json.encodeToString(prices.map { price ->
+            mapOf(
+                "current" to price.current.toString(),
+                "regular" to price.regular.toString(),
+                "cut" to price.cut.toString(),
+                "storeName" to price.storeName,
+                "storeId" to price.storeId,
+                "url" to price.url,
+                "drm" to price.drm,
+            )
+        })
+        savedGameDao.updatePrices(gameId, pricesJson, System.currentTimeMillis())
+    }
+
+    override suspend fun saveCoverPath(gameId: String, path: String?) {
+        savedGameDao.updateCoverPath(gameId, path)
+    }
+
+    override suspend fun markAsSaved(gameId: String, savedAt: Instant) {
+        val existing = savedGameDao.getByGameId(gameId) ?: return
+        savedGameDao.update(existing.copy(savedAt = savedAt.toEpochMilli()))
+    }
+
+    override suspend fun updateNote(gameId: String, note: String) {
+        savedGameDao.updateNote(gameId, note)
+    }
+
+    override suspend fun deleteGame(gameId: String) {
+        savedGameDao.deleteByGameId(gameId)
+    }
+
+    override suspend fun clearAll() {
+        savedGameDao.deleteAll()
+    }
+
+    private fun SavedGameEntity.toDomain(): SavedGame = SavedGame(
+        id = id,
+        gameId = gameId,
+        title = title,
+        developer = developer,
+        description = description,
+        coverUrl = coverUrl,
+        localCoverPath = localCoverPath,
+        prices = emptyList(), // parsed on demand
+        allTimeLow = null,
+        criticScore = criticScore,
+        criticTier = runCatching { CriticTier.valueOf(criticTier) }.getOrDefault(CriticTier.UNKNOWN),
+        personalNote = personalNote,
+        savedAt = Instant.ofEpochMilli(savedAt),
+        pricesUpdatedAt = pricesUpdatedAt?.let { Instant.ofEpochMilli(it) },
+        hasFreshPrices = hasFreshPrices,
+        tags = runCatching { json.decodeFromString<List<String>>(tags) }.getOrDefault(emptyList()),
+    )
+
+    private fun SavedGame.toEntity(): SavedGameEntity = SavedGameEntity(
+        id = id,
+        gameId = gameId,
+        title = title,
+        developer = developer,
+        description = description,
+        coverUrl = coverUrl,
+        localCoverPath = localCoverPath,
+        prices = "[]",
+        allTimeLow = null,
+        criticScore = criticScore,
+        criticTier = criticTier.name,
+        personalNote = personalNote,
+        savedAt = savedAt.toEpochMilli(),
+        pricesUpdatedAt = pricesUpdatedAt?.toEpochMilli(),
+        hasFreshPrices = hasFreshPrices,
+        tags = json.encodeToString(tags),
+    )
+}

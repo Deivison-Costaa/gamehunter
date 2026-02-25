@@ -1,0 +1,44 @@
+package com.dealhunter.app.core.data.database
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import com.dealhunter.app.core.data.database.converter.Converters
+import com.dealhunter.app.core.data.database.dao.AlertLogDao
+import com.dealhunter.app.core.data.database.dao.DealDao
+import com.dealhunter.app.core.data.database.dao.GameDao
+import com.dealhunter.app.core.data.database.dao.PriceHistoryDao
+import com.dealhunter.app.core.data.database.dao.SavedGameDao
+import com.dealhunter.app.core.data.database.dao.SearchHistoryDao
+import com.dealhunter.app.core.data.database.dao.WishlistDao
+import com.dealhunter.app.core.data.database.entity.AlertLogEntity
+import com.dealhunter.app.core.data.database.entity.DealEntity
+import com.dealhunter.app.core.data.database.entity.GameEntity
+import com.dealhunter.app.core.data.database.entity.PriceHistoryEntity
+import com.dealhunter.app.core.data.database.entity.SavedGameEntity
+import com.dealhunter.app.core.data.database.entity.SearchHistoryEntity
+import com.dealhunter.app.core.data.database.entity.WishlistEntity
+
+@Database(
+    entities = [
+        GameEntity::class,
+        DealEntity::class,
+        WishlistEntity::class,
+        SavedGameEntity::class,
+        SearchHistoryEntity::class,
+        AlertLogEntity::class,
+        PriceHistoryEntity::class,
+    ],
+    version = 1,
+    exportSchema = false,
+)
+@TypeConverters(Converters::class)
+abstract class DealHunterDatabase : RoomDatabase() {
+    abstract fun gameDao(): GameDao
+    abstract fun dealDao(): DealDao
+    abstract fun wishlistDao(): WishlistDao
+    abstract fun savedGameDao(): SavedGameDao
+    abstract fun searchHistoryDao(): SearchHistoryDao
+    abstract fun alertLogDao(): AlertLogDao
+    abstract fun priceHistoryDao(): PriceHistoryDao
+}

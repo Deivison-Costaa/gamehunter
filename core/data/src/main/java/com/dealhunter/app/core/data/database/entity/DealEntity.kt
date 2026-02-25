@@ -1,0 +1,22 @@
+package com.dealhunter.app.core.data.database.entity
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "deals")
+data class DealEntity(
+    @PrimaryKey val id: String,
+    val gameId: String,
+    val title: String,
+    val coverUrl: String?,
+    val salePrice: Double,
+    val normalPrice: Double,
+    val savings: Int,
+    val storeName: String,
+    val storeId: String,
+    val dealUrl: String,
+    val isATL: Boolean = false,
+    val isFree: Boolean = false,
+    val isHot: Boolean = false,
+    val cachedAt: Long = System.currentTimeMillis(),
+)

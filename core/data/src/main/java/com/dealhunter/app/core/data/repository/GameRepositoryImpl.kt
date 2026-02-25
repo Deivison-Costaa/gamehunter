@@ -1,0 +1,377 @@
+package com.dealhunter.app.core.data.repository
+
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import com.dealhunter.app.core.data.database.dao.DealDao
+import com.dealhunter.app.core.data.database.dao.GameDao
+import com.dealhunter.app.core.data.database.entity.DealEntity
+import com.dealhunter.app.core.data.database.entity.GameEntity
+import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
+import com.dealhunter.app.core.data.repository.paging.DealsPagingSource
+import com.dealhunter.app.core.data.repository.paging.GameSearchPagingSource
+import com.dealhunter.app.core.domain.model.AllTimeLow
+import com.dealhunter.app.core.domain.model.CriticTier
+import com.dealhunter.app.core.domain.model.Deal
+import com.dealhunter.app.core.domain.model.Game
+import com.dealhunter.app.core.domain.model.GameBundle
+import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.Price
+import com.dealhunter.app.core.domain.model.PriceHistory
+import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.repository.DealsFilter
+import com.dealhunter.app.core.domain.repository.GameRepository
+import com.dealhunter.app.core.network.mapper.EpicMapper
+import com.dealhunter.app.core.network.mapper.FreeToGameMapper
+import com.dealhunter.app.core.network.mapper.GamerPowerMapper
+import com.dealhunter.app.core.network.mapper.ItadMapper
+import com.dealhunter.app.core.network.service.EpicFreeGamesApiService
+import com.dealhunter.app.core.network.service.FreeToGameApiService
+import com.dealhunter.app.core.network.service.GamerPowerApiService
+import com.dealhunter.app.core.network.service.ItadApiService
+import com.dealhunter.app.core.network.service.RawgApiService
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import timber.log.Timber
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val json = Json { ignoreUnknownKeys = true }
+
+@Singleton
+class GameRepositoryImpl @Inject constructor(
+    private val itadApiService: ItadApiService,
+    private val rawgApiService: RawgApiService,
+    private val epicService: EpicFreeGamesApiService,
+    private val f2pService: FreeToGameApiService,
+    private val gamerPowerService: GamerPowerApiService,
+    private val apiKeyDataStore: ApiKeyDataStore,
+    private val gameDao: GameDao,
+    private val dealDao: DealDao,
+) : GameRepository {
+
+    private companion object {
+        const val DEALS_TTL_MS = 5 * 60 * 1_000L       // 5 min
+        const val GAME_TTL_MS = 24 * 60 * 60 * 1_000L  // 24h
+    }
+
+    override suspend fun getGame(gameId: String): Game? {
+        val cached = gameDao.getById(gameId)
+        if (cached != null && !isCacheExpired(cached.cachedAt, GAME_TTL_MS)) {
+            return cached.toDomain()
+        }
+        return try {
+            val info = itadApiService.getGameInfo(gameId)
+
+            // Reviews: flat list keyed by source
+            val steamReview = info.reviews.firstOrNull { it.source == "steam" }
+            val ocReview = info.reviews.firstOrNull { it.source == "opencritic" }
+            val openCriticScore = ocReview?.score?.takeIf { it > 0 }
+
+            // Cover: prefer highest-res banner, fallback to boxart
+            val coverUrl = info.assets?.banner600
+                ?: info.assets?.banner400
+                ?: info.assets?.banner300
+                ?: info.assets?.banner145
+                ?: info.assets?.boxart
+
+            val entity = GameEntity(
+                id = info.id,
+                title = info.title,
+                coverUrl = coverUrl,
+                developer = info.developers.firstOrNull()?.name ?: "",
+                publisher = info.publishers.firstOrNull()?.name ?: "",
+                genres = json.encodeToString(info.tags),
+                tags = json.encodeToString(info.tags),
+                criticScore = openCriticScore,
+                steamAppId = info.appid,
+                cachedAt = System.currentTimeMillis(),
+            )
+            gameDao.upsert(entity)
+
+            entity.toDomain().copy(
+                steamScore = steamReview?.score?.takeIf { it > 0 },
+                steamText = steamReview?.text,
+                steamReviewCount = steamReview?.count?.takeIf { it > 0 },
+                criticScore = openCriticScore,
+                genres = info.tags,
+            )
+        } catch (e: Exception) {
+            Timber.e(e, "getGame failed for id=$gameId")
+            cached?.toDomain()
+        }
+    }
+
+    override fun searchGames(query: String): Flow<PagingData<Game>> = Pager(
+        config = PagingConfig(pageSize = 20, enablePlaceholders = false),
+        pagingSourceFactory = { GameSearchPagingSource(itadApiService, query) },
+    ).flow
+
+    override suspend fun getGamePrices(gameId: String): List<Price> = try {
+        val pricesResponse = itadApiService.getPrices(ids = listOf(gameId))
+        val storeLowMap = runCatching {
+            itadApiService.getStoreLow(ids = listOf(gameId))
+                .firstOrNull { it.id == gameId }
+                ?.lows
+                ?.associate { it.shop.id to (it.price.amount to it.cut) }
+                ?: emptyMap()
+        }.getOrDefault(emptyMap())
+
+        pricesResponse.firstOrNull { it.id == gameId }
+            ?.deals
+            ?.map { item ->
+                val (slPrice, slCut) = storeLowMap[item.shop.id] ?: (null to 0)
+                Price(
+                    current = item.price.amount,
+                    regular = item.regular.amount,
+                    cut = item.cut,
+                    storeName = item.shop.name,
+                    storeId = item.shop.id,
+                    url = item.url,
+                    drm = item.drm.firstOrNull()?.name ?: "",
+                    voucher = item.voucher,
+                    storeLow = slPrice,
+                    storeLowCut = slCut,
+                )
+            } ?: emptyList()
+    } catch (e: Exception) {
+        Timber.e(e, "getGamePrices failed for id=$gameId")
+        emptyList()
+    }
+
+    override suspend fun getAllTimeLow(gameId: String): AllTimeLow? = try {
+        val response = itadApiService.getHistoryLow(ids = listOf(gameId))
+        val low = response.firstOrNull { it.id == gameId }?.low ?: return null
+        AllTimeLow(
+            price = low.price.amount,
+            date = parseTimestamp(low.timestamp),
+            storeName = low.shop.name,
+            cut = low.cut,
+        )
+    } catch (e: Exception) {
+        Timber.e(e, "getAllTimeLow failed for id=$gameId")
+        null
+    }
+
+    override suspend fun getPriceHistory(gameId: String): List<PriceHistory> = try {
+        val response = itadApiService.getPriceHistory(id = gameId)
+        with(ItadMapper) {
+            response.firstOrNull { it.id == gameId }
+                ?.toPriceHistoryList()
+                ?: emptyList()
+        }
+    } catch (e: Exception) {
+        Timber.e(e, "getPriceHistory failed for id=$gameId")
+        emptyList()
+    }
+
+    override suspend fun getSubscriptions(gameId: String): List<GameSubscription> = try {
+        itadApiService.getSubscriptions(ids = listOf(gameId))
+            .firstOrNull { it.id == gameId }
+            ?.subs
+            ?.map { sub ->
+                GameSubscription(
+                    id = sub.id,
+                    name = sub.name,
+                    leaving = parseTimestamp(sub.leaving).takeIf { it > 0 },
+                )
+            } ?: emptyList()
+    } catch (e: Exception) {
+        Timber.e(e, "getSubscriptions failed for id=$gameId")
+        emptyList()
+    }
+
+    override suspend fun getBundles(gameId: String): List<GameBundle> = try {
+        itadApiService.getBundles(id = gameId)
+            .filter { it.expiry == null || parseTimestamp(it.expiry) > System.currentTimeMillis() }
+            .map { bundle ->
+                val gameCount = bundle.counts?.games
+                    ?: bundle.tiers.sumOf { it.games.size }
+                val lowestPrice = bundle.tiers
+                    .mapNotNull { it.price?.amount }
+                    .minOrNull()
+                GameBundle(
+                    id = bundle.id,
+                    title = bundle.title,
+                    storeName = bundle.page.name,
+                    url = bundle.url,
+                    expiry = bundle.expiry?.let { parseTimestamp(it).takeIf { t -> t > 0 } },
+                    gameCount = gameCount,
+                    lowestTierPrice = lowestPrice,
+                )
+            }
+    } catch (e: Exception) {
+        Timber.e(e, "getBundles failed for id=$gameId")
+        emptyList()
+    }
+
+    override suspend fun getGameScreenshots(gameId: String, title: String): List<String> {
+        val rawgKey = apiKeyDataStore.getRawgKey().first() ?: return emptyList()
+        return try {
+            val entity = gameDao.getById(gameId)
+            val rawgId = entity?.rawgId ?: run {
+                val results = rawgApiService.searchGames(
+                    search = title,
+                    pageSize = 1,
+                    key = rawgKey,
+                )
+                results.results.firstOrNull()?.id?.also { foundId ->
+                    if (entity != null) gameDao.upsert(entity.copy(rawgId = foundId))
+                }
+            } ?: return emptyList()
+
+            rawgApiService.getScreenshots(id = rawgId, key = rawgKey)
+                .results
+                .map { it.image }
+        } catch (e: Exception) {
+            Timber.e(e, "getGameScreenshots failed for id=$gameId")
+            emptyList()
+        }
+    }
+
+    override fun getDeals(filter: DealsFilter): Flow<PagingData<Deal>> = Pager(
+        config = PagingConfig(pageSize = 20, enablePlaceholders = false),
+        pagingSourceFactory = { DealsPagingSource(itadApiService, filter) },
+    ).flow
+
+    override suspend fun getTopDeals(limit: Int): List<Deal> {
+        val cached = dealDao.getTopDeals(limit)
+        if (cached.isNotEmpty() && !isCacheExpired(cached.first().cachedAt, DEALS_TTL_MS)) {
+            return cached.map { it.toDomain() }
+        }
+        return try {
+            val response = itadApiService.getDeals(offset = 0, limit = limit, sort = "trending")
+            val deals = with(ItadMapper) { response.list.take(limit).map { it.toDomain() } }
+            dealDao.upsertAll(deals.map { it.toEntity() })
+            deals
+        } catch (e: Exception) {
+            Timber.e(e, "getTopDeals failed")
+            cached.map { it.toDomain() }
+        }
+    }
+
+    override suspend fun getAllTimeLowDeals(limit: Int): List<Deal> {
+        val cached = dealDao.getAllTimeLowDeals(limit)
+        if (cached.isNotEmpty() && !isCacheExpired(cached.first().cachedAt, DEALS_TTL_MS)) {
+            return cached.map { it.toDomain() }
+        }
+        return try {
+            val response = itadApiService.getDeals(offset = 0, limit = limit, sort = "-cut")
+            val deals = with(ItadMapper) {
+                response.list
+                    .filter { it.deal.cut >= 50 }
+                    .take(limit)
+                    .map { it.toDomain().copy(isAllTimeLow = it.deal.flag == "L") }
+            }
+            dealDao.upsertAll(deals.map { it.toEntity() })
+            deals
+        } catch (e: Exception) {
+            Timber.e(e, "getAllTimeLowDeals failed")
+            cached.map { it.toDomain() }
+        }
+    }
+
+    override suspend fun getFreeGames(): List<Deal> = try {
+        val epicGames = with(EpicMapper) {
+            epicService.getFreeGames()
+                .data?.catalog?.searchStore?.elements
+                ?.filter { it.isCurrentlyFree() }
+                ?.map { it.toDomain() }
+                ?: emptyList()
+        }
+
+        val gamerPower = with(GamerPowerMapper) {
+            gamerPowerService.getGiveaways(type = "game")
+                .filter { it.status == "Active" }
+                .take(10)
+                .map { it.toDomain() }
+        }
+
+        epicGames + gamerPower
+    } catch (e: Exception) {
+        Timber.e(e, "getFreeGames failed")
+        emptyList()
+    }
+
+    override suspend fun getF2PGames(): List<Game> = try {
+        with(FreeToGameMapper) {
+            f2pService.getGames(sortBy = "popularity")
+                .take(20)
+                .map { it.toDomain() }
+        }
+    } catch (e: Exception) {
+        Timber.e(e, "getF2PGames failed")
+        emptyList()
+    }
+
+    override suspend fun getStores(): List<Store> = try {
+        with(ItadMapper) { itadApiService.getShops().map { it.toDomain() } }
+    } catch (e: Exception) {
+        Timber.e(e, "getStores failed")
+        emptyList()
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private fun isCacheExpired(cachedAt: Long, ttlMs: Long): Boolean =
+        System.currentTimeMillis() - cachedAt > ttlMs
+
+    private fun parseTimestamp(timestamp: String?): Long {
+        if (timestamp == null) return 0L
+        return try {
+            java.time.Instant.parse(timestamp).toEpochMilli()
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
+    private fun GameEntity.toDomain(): Game = Game(
+        id = id,
+        title = title,
+        coverUrl = coverUrl,
+        developer = developer,
+        publisher = publisher,
+        genres = runCatching { json.decodeFromString<List<String>>(genres) }.getOrDefault(emptyList()),
+        tags = runCatching { json.decodeFromString<List<String>>(tags) }.getOrDefault(emptyList()),
+        description = description,
+        criticScore = criticScore,
+        criticTier = runCatching { CriticTier.valueOf(criticTier) }.getOrDefault(CriticTier.UNKNOWN),
+        screenshotUrls = runCatching { json.decodeFromString<List<String>>(screenshotUrls) }.getOrDefault(emptyList()),
+        trailerUrls = runCatching { json.decodeFromString<List<String>>(trailerUrls) }.getOrDefault(emptyList()),
+    )
+
+    private fun DealEntity.toDomain(): Deal = Deal(
+        id = id,
+        gameId = gameId,
+        title = title,
+        coverUrl = coverUrl,
+        salePrice = salePrice,
+        normalPrice = normalPrice,
+        savings = savings,
+        storeName = storeName,
+        storeId = storeId,
+        dealUrl = dealUrl,
+        isAllTimeLow = isATL,
+        isFree = isFree,
+        isHotDeal = isHot,
+    )
+
+    private fun Deal.toEntity(): DealEntity = DealEntity(
+        id = id,
+        gameId = gameId,
+        title = title,
+        coverUrl = coverUrl,
+        salePrice = salePrice,
+        normalPrice = normalPrice,
+        savings = savings,
+        storeName = storeName,
+        storeId = storeId,
+        dealUrl = dealUrl,
+        isATL = isAllTimeLow,
+        isFree = isFree,
+        isHot = isHotDeal,
+    )
+}

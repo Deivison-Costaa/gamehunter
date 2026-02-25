@@ -1,0 +1,38 @@
+package com.dealhunter.app.core.data.di
+
+import android.content.Context
+import androidx.room.Room
+import com.dealhunter.app.core.data.database.DealHunterDatabase
+import com.dealhunter.app.core.data.database.dao.AlertLogDao
+import com.dealhunter.app.core.data.database.dao.DealDao
+import com.dealhunter.app.core.data.database.dao.GameDao
+import com.dealhunter.app.core.data.database.dao.PriceHistoryDao
+import com.dealhunter.app.core.data.database.dao.SavedGameDao
+import com.dealhunter.app.core.data.database.dao.SearchHistoryDao
+import com.dealhunter.app.core.data.database.dao.WishlistDao
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DatabaseModule {
+
+    @Provides
+    @Singleton
+    fun provideDatabase(@ApplicationContext context: Context): DealHunterDatabase =
+        Room.databaseBuilder(context, DealHunterDatabase::class.java, "dealhunter.db")
+            .fallbackToDestructiveMigration()
+            .build()
+
+    @Provides fun provideGameDao(db: DealHunterDatabase): GameDao = db.gameDao()
+    @Provides fun provideDealDao(db: DealHunterDatabase): DealDao = db.dealDao()
+    @Provides fun provideWishlistDao(db: DealHunterDatabase): WishlistDao = db.wishlistDao()
+    @Provides fun provideSavedGameDao(db: DealHunterDatabase): SavedGameDao = db.savedGameDao()
+    @Provides fun provideSearchHistoryDao(db: DealHunterDatabase): SearchHistoryDao = db.searchHistoryDao()
+    @Provides fun provideAlertLogDao(db: DealHunterDatabase): AlertLogDao = db.alertLogDao()
+    @Provides fun providePriceHistoryDao(db: DealHunterDatabase): PriceHistoryDao = db.priceHistoryDao()
+}

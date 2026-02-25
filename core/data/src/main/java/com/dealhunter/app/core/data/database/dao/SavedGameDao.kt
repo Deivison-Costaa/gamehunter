@@ -1,0 +1,43 @@
+package com.dealhunter.app.core.data.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.dealhunter.app.core.data.database.entity.SavedGameEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface SavedGameDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(game: SavedGameEntity)
+
+    @Update
+    suspend fun update(game: SavedGameEntity)
+
+    @Query("DELETE FROM saved_games WHERE gameId = :gameId")
+    suspend fun deleteByGameId(gameId: String)
+
+    @Query("DELETE FROM saved_games")
+    suspend fun deleteAll()
+
+    @Query("SELECT * FROM saved_games ORDER BY savedAt DESC")
+    fun getAll(): Flow<List<SavedGameEntity>>
+
+    @Query("SELECT * FROM saved_games WHERE gameId = :gameId LIMIT 1")
+    suspend fun getByGameId(gameId: String): SavedGameEntity?
+
+    @Query("SELECT COUNT(*) FROM saved_games WHERE gameId = :gameId")
+    suspend fun isGameSaved(gameId: String): Int
+
+    @Query("UPDATE saved_games SET personalNote = :note WHERE gameId = :gameId")
+    suspend fun updateNote(gameId: String, note: String)
+
+    @Query("UPDATE saved_games SET prices = :pricesJson, pricesUpdatedAt = :updatedAt, hasFreshPrices = 1 WHERE gameId = :gameId")
+    suspend fun updatePrices(gameId: String, pricesJson: String, updatedAt: Long)
+
+    @Query("UPDATE saved_games SET localCoverPath = :path WHERE gameId = :gameId")
+    suspend fun updateCoverPath(gameId: String, path: String?)
+}
