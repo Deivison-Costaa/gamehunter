@@ -39,6 +39,13 @@ fun BottomNavBar(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
+    // Find which bottom tab owns the current back stack
+    // by checking which tab route is closest to the top
+    val currentBackStack = navController.currentBackStack.value
+    val activeTabRoute = bottomNavItems
+        .map { it.screen.route }
+        .lastOrNull { tabRoute -> currentBackStack.any { it.destination.route == tabRoute } }
+
     // Frosted glass background: use RenderEffect on API 31+,
     // solid fallback for older versions
     val containerColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -54,7 +61,7 @@ fun BottomNavBar(
         windowInsets = WindowInsets(0),
     ) {
         bottomNavItems.forEach { item ->
-            val selected = currentRoute == item.screen.route
+            val selected = activeTabRoute == item.screen.route
 
             val iconTint by animateColorAsState(
                 targetValue = if (selected) Primary else OnSurfaceVariant,
@@ -70,9 +77,17 @@ fun BottomNavBar(
             NavigationBarItem(
                 selected = selected,
                 onClick = {
-                    if (!selected) {
+                    // Check if this tab is already in the current back stack
+                    val tabInBackStack = navController.currentBackStack.value.any {
+                        it.destination.route == item.screen.route
+                    }
+
+                    if (tabInBackStack) {
+                        // Tab is in the stack — pop any child screens to reach the tab root
+                        navController.popBackStack(item.screen.route, inclusive = false)
+                    } else {
+                        // Switch to a different tab
                         navController.navigate(item.screen.route) {
-                            // Pop up to start destination to avoid large back stack
                             popUpTo(Screen.Home.route) {
                                 saveState = true
                             }
