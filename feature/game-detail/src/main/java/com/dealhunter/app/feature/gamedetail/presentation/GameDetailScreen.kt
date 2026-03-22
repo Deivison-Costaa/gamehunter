@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.CriticTier
 import com.dealhunter.app.core.domain.model.Game
@@ -76,12 +79,12 @@ import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameSubscription
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.dealhunter.app.core.ui.util.PriceFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -346,7 +349,10 @@ private fun MediaCarousel(
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
-                    model = images[page],
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(images[page])
+                        .crossfade(true)
+                        .build(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -814,7 +820,7 @@ private fun PriceRow(price: Price) {
             val sl = price.storeLow
             if (sl != null && sl < price.current) {
                 Text(
-                    text = "Mín. loja: ${formatPrice(sl)} (-${price.storeLowCut}%)",
+                    text = "Mín. loja: ${formatPrice(sl, price.currency)} (-${price.storeLowCut}%)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
                 )
@@ -842,7 +848,7 @@ private fun PriceRow(price: Price) {
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = formatPrice(price.current),
+                    text = formatPrice(price.current, price.currency),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (price.current == 0.0) MaterialTheme.colorScheme.primary
@@ -850,7 +856,7 @@ private fun PriceRow(price: Price) {
                 )
                 if (price.cut > 0) {
                     Text(
-                        text = formatPrice(price.regular),
+                        text = formatPrice(price.regular, price.currency),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f),
                     )
@@ -1026,9 +1032,8 @@ private fun SectionTitle(text: String) {
 
 // ── Helper functions ──────────────────────────────────────────────────────────
 
-private fun formatPrice(amount: Double): String =
-    if (amount == 0.0) "Grátis"
-    else NumberFormat.getCurrencyInstance(Locale.US).format(amount)
+private fun formatPrice(amount: Double, currency: String = "BRL"): String =
+    PriceFormatter.format(amount, currency)
 
 private fun formatReviewCount(count: Int): String = when {
     count >= 1_000_000 -> "${count / 1_000_000}M"

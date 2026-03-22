@@ -46,6 +46,7 @@ class MyListRepositoryImpl @Inject constructor(
                 "storeId" to price.storeId,
                 "url" to price.url,
                 "drm" to price.drm,
+                "currency" to price.currency,
             )
         })
         savedGameDao.updatePrices(gameId, pricesJson, System.currentTimeMillis())
@@ -80,8 +81,8 @@ class MyListRepositoryImpl @Inject constructor(
         description = description,
         coverUrl = coverUrl,
         localCoverPath = localCoverPath,
-        prices = emptyList(), // parsed on demand
-        allTimeLow = null,
+        prices = parsePrices(prices),
+        allTimeLow = parseAllTimeLow(allTimeLow),
         criticScore = criticScore,
         criticTier = runCatching { CriticTier.valueOf(criticTier) }.getOrDefault(CriticTier.UNKNOWN),
         personalNote = personalNote,
@@ -91,6 +92,61 @@ class MyListRepositoryImpl @Inject constructor(
         tags = runCatching { json.decodeFromString<List<String>>(tags) }.getOrDefault(emptyList()),
     )
 
+    private fun parsePrices(pricesJson: String): List<Price> = runCatching {
+        json.decodeFromString<List<Map<String, String>>>(pricesJson).map { map ->
+            Price(
+                current = map["current"]?.toDoubleOrNull() ?: 0.0,
+                regular = map["regular"]?.toDoubleOrNull() ?: 0.0,
+                cut = map["cut"]?.toIntOrNull() ?: 0,
+                storeName = map["storeName"] ?: "",
+                storeId = map["storeId"] ?: "",
+                url = map["url"] ?: "",
+                drm = map["drm"] ?: "",
+                currency = map["currency"] ?: "BRL",
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    private fun serializePrices(prices: List<Price>): String = json.encodeToString(
+        prices.map { price ->
+            mapOf(
+                "current" to price.current.toString(),
+                "regular" to price.regular.toString(),
+                "cut" to price.cut.toString(),
+                "storeName" to price.storeName,
+                "storeId" to price.storeId,
+                "url" to price.url,
+                "drm" to price.drm,
+                "currency" to price.currency,
+            )
+        }
+    )
+
+    private fun serializeAllTimeLow(atl: AllTimeLow?): String? {
+        if (atl == null) return null
+        return json.encodeToString(
+            mapOf(
+                "price" to atl.price.toString(),
+                "date" to atl.date.toString(),
+                "storeName" to atl.storeName,
+                "cut" to atl.cut.toString(),
+            )
+        )
+    }
+
+    private fun parseAllTimeLow(atlJson: String?): AllTimeLow? {
+        if (atlJson == null) return null
+        return runCatching {
+            val map = json.decodeFromString<Map<String, String>>(atlJson)
+            AllTimeLow(
+                price = map["price"]?.toDoubleOrNull() ?: return@runCatching null,
+                date = map["date"]?.toLongOrNull() ?: 0L,
+                storeName = map["storeName"] ?: "",
+                cut = map["cut"]?.toIntOrNull() ?: 0,
+            )
+        }.getOrNull()
+    }
+
     private fun SavedGame.toEntity(): SavedGameEntity = SavedGameEntity(
         id = id,
         gameId = gameId,
@@ -99,8 +155,8 @@ class MyListRepositoryImpl @Inject constructor(
         description = description,
         coverUrl = coverUrl,
         localCoverPath = localCoverPath,
-        prices = "[]",
-        allTimeLow = null,
+        prices = serializePrices(prices),
+        allTimeLow = serializeAllTimeLow(allTimeLow),
         criticScore = criticScore,
         criticTier = criticTier.name,
         personalNote = personalNote,

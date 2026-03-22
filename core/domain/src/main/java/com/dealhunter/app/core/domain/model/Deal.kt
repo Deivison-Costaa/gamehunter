@@ -18,4 +18,5 @@ data class Deal(
     val isFree: Boolean = false,
     val isHotDeal: Boolean = false,
     val lastChange: Long = 0,
+    val currency: String = "BRL",
 )

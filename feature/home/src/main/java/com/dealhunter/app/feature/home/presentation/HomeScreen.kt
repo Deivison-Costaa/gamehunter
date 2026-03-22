@@ -92,7 +92,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 // API Key banner
                 if (!uiState.isItadConfigured) {
@@ -105,67 +105,109 @@ fun HomeScreen(
                 Spacer(Modifier.height(4.dp))
 
                 // Hero Carousel — top trending deals
-                when (val state = uiState.heroDeals) {
-                    is UiState.Loading -> Box(
-                        modifier = Modifier.fillMaxWidth().height(220.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { CircularProgressIndicator() }
-
-                    is UiState.Success -> if (state.data.isNotEmpty()) {
-                        HeroCarousel(
-                            deals = state.data.take(5),
-                            onDealClick = onGameClick,
-                        )
-                    }
-
-                    is UiState.Locked -> ApiKeyLockedState(
-                        apiName = "ITAD",
-                        onConfigureClick = onNavigateToSettings,
-                        modifier = Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
+                DealsSection(
+                    state = uiState.heroDeals,
+                    onNavigateToSettings = onNavigateToSettings,
+                    onRefresh = viewModel::onRefresh,
+                ) { deals ->
+                    HeroCarousel(
+                        deals = deals.take(5),
+                        onDealClick = onGameClick,
                     )
-
-                    is UiState.Error -> ErrorState(
-                        message = state.message,
-                        onRetry = viewModel::onRefresh,
-                        modifier = Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
-                    )
-
-                    else -> Unit
                 }
 
-                // Melhores Promoções — horizontal scroll
-                when (val state = uiState.heroDeals) {
-                    is UiState.Success -> if (state.data.isNotEmpty()) {
-                        DealsRow(
-                            title = "🔥 Melhores Promoções",
-                            deals = state.data,
-                            onDealClick = onGameClick,
-                            onSeeAll = onNavigateToDeals,
-                        )
-                    }
-                    else -> Unit
-                }
+                // Melhores Promoções (Hottest / Trending)
+                DealsRowSection(
+                    title = "Melhores Promoções",
+                    state = uiState.heroDeals,
+                    onDealClick = onGameClick,
+                    onSeeAll = onNavigateToDeals,
+                )
 
-                // Maiores Descontos (ATL / highest cut)
-                when (val state = uiState.atlDeals) {
-                    is UiState.Success -> if (state.data.isNotEmpty()) {
-                        DealsRow(
-                            title = "🏆 Maiores Descontos",
-                            deals = state.data,
-                            onDealClick = onGameClick,
-                            onSeeAll = onNavigateToDeals,
-                        )
-                    }
-                    is UiState.Loading -> Box(
-                        modifier = Modifier.fillMaxWidth().height(180.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { CircularProgressIndicator() }
-                    else -> Unit
-                }
+                // Deals Mais Recentes
+                DealsRowSection(
+                    title = "Deals Mais Recentes",
+                    state = uiState.newestDeals,
+                    onDealClick = onGameClick,
+                    onSeeAll = onNavigateToDeals,
+                )
+
+                // Menores Preços
+                DealsRowSection(
+                    title = "Menores Preços",
+                    state = uiState.lowestPriceDeals,
+                    onDealClick = onGameClick,
+                    onSeeAll = onNavigateToDeals,
+                )
+
+                // Maiores Descontos (ATL)
+                DealsRowSection(
+                    title = "Maiores Descontos",
+                    state = uiState.atlDeals,
+                    onDealClick = onGameClick,
+                    onSeeAll = onNavigateToDeals,
+                )
 
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun DealsSection(
+    state: UiState<List<Deal>>,
+    onNavigateToSettings: () -> Unit,
+    onRefresh: () -> Unit,
+    content: @Composable (List<Deal>) -> Unit,
+) {
+    when (state) {
+        is UiState.Loading -> Box(
+            modifier = Modifier.fillMaxWidth().height(220.dp),
+            contentAlignment = Alignment.Center,
+        ) { CircularProgressIndicator() }
+
+        is UiState.Success -> if (state.data.isNotEmpty()) {
+            content(state.data)
+        }
+
+        is UiState.Locked -> ApiKeyLockedState(
+            apiName = "ITAD",
+            onConfigureClick = onNavigateToSettings,
+            modifier = Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
+        )
+
+        is UiState.Error -> ErrorState(
+            message = state.message,
+            onRetry = onRefresh,
+            modifier = Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
+        )
+
+        else -> Unit
+    }
+}
+
+@Composable
+private fun DealsRowSection(
+    title: String,
+    state: UiState<List<Deal>>,
+    onDealClick: (String) -> Unit,
+    onSeeAll: () -> Unit,
+) {
+    when (state) {
+        is UiState.Success -> if (state.data.isNotEmpty()) {
+            DealsRow(
+                title = title,
+                deals = state.data,
+                onDealClick = onDealClick,
+                onSeeAll = onSeeAll,
+            )
+        }
+        is UiState.Loading -> Box(
+            modifier = Modifier.fillMaxWidth().height(180.dp),
+            contentAlignment = Alignment.Center,
+        ) { CircularProgressIndicator() }
+        else -> Unit
     }
 }
 
@@ -200,7 +242,7 @@ private fun DealsRow(
                 GameCard(
                     deal = deal,
                     onClick = { onDealClick(deal.gameId) },
-                    modifier = Modifier.width(160.dp),
+                    modifier = Modifier.width(170.dp),
                 )
             }
         }

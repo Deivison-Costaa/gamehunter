@@ -71,12 +71,13 @@ class GameRepositoryImpl @Inject constructor(
             val ocReview = info.reviews.firstOrNull { it.source == "opencritic" }
             val openCriticScore = ocReview?.score?.takeIf { it > 0 }
 
-            // Cover: prefer highest-res banner, fallback to boxart
+            // Cover: prefer highest-res banner, fallback to boxart, then Steam CDN
             val coverUrl = info.assets?.banner600
                 ?: info.assets?.banner400
                 ?: info.assets?.banner300
                 ?: info.assets?.banner145
                 ?: info.assets?.boxart
+                ?: info.appid?.let { "https://cdn.akamai.steamstatic.com/steam/apps/$it/header.jpg" }
 
             val entity = GameEntity(
                 id = info.id,
@@ -129,12 +130,13 @@ class GameRepositoryImpl @Inject constructor(
                     regular = item.regular.amount,
                     cut = item.cut,
                     storeName = item.shop.name,
-                    storeId = item.shop.id,
+                    storeId = item.shop.id.toString(),
                     url = item.url,
                     drm = item.drm.firstOrNull()?.name ?: "",
                     voucher = item.voucher,
                     storeLow = slPrice,
                     storeLowCut = slCut,
+                    currency = item.price.currency,
                 )
             } ?: emptyList()
     } catch (e: Exception) {
@@ -245,12 +247,42 @@ class GameRepositoryImpl @Inject constructor(
         return try {
             val response = itadApiService.getDeals(offset = 0, limit = limit, sort = "trending")
             val deals = with(ItadMapper) { response.list.take(limit).map { it.toDomain() } }
-            dealDao.upsertAll(deals.map { it.toEntity() })
-            deals
+            val enriched = enrichDealsWithCovers(deals)
+            dealDao.upsertAll(enriched.map { it.toEntity() })
+            enriched
         } catch (e: Exception) {
             Timber.e(e, "getTopDeals failed")
             cached.map { it.toDomain() }
         }
+    }
+
+    override suspend fun getNewestDeals(limit: Int): List<Deal> = try {
+        // API has no time-based sort, fetch extra deals and sort by timestamp client-side
+        val response = itadApiService.getDeals(offset = 0, limit = limit * 3)
+        val deals = with(ItadMapper) {
+            response.list
+                .sortedByDescending { it.deal.timestamp }
+                .take(limit)
+                .map { it.toDomain() }
+        }
+        enrichDealsWithCovers(deals)
+    } catch (e: Exception) {
+        Timber.e(e, "getNewestDeals failed")
+        emptyList()
+    }
+
+    override suspend fun getLowestPriceDeals(limit: Int): List<Deal> = try {
+        val response = itadApiService.getDeals(offset = 0, limit = limit, sort = "price")
+        val deals = with(ItadMapper) {
+            response.list
+                .filter { it.deal.price.amount > 0 } // exclude free
+                .take(limit)
+                .map { it.toDomain() }
+        }
+        enrichDealsWithCovers(deals)
+    } catch (e: Exception) {
+        Timber.e(e, "getLowestPriceDeals failed")
+        emptyList()
     }
 
     override suspend fun getAllTimeLowDeals(limit: Int): List<Deal> {
@@ -266,8 +298,9 @@ class GameRepositoryImpl @Inject constructor(
                     .take(limit)
                     .map { it.toDomain().copy(isAllTimeLow = it.deal.flag == "L") }
             }
-            dealDao.upsertAll(deals.map { it.toEntity() })
-            deals
+            val enriched = enrichDealsWithCovers(deals)
+            dealDao.upsertAll(enriched.map { it.toEntity() })
+            enriched
         } catch (e: Exception) {
             Timber.e(e, "getAllTimeLowDeals failed")
             cached.map { it.toDomain() }
@@ -314,6 +347,32 @@ class GameRepositoryImpl @Inject constructor(
         emptyList()
     }
 
+    /**
+     * For deals missing a cover image, try to fetch info from ITAD
+     * to get banners or fallback to Steam CDN via appid.
+     */
+    private suspend fun enrichDealsWithCovers(deals: List<Deal>): List<Deal> {
+        val missing = deals.filter { it.coverUrl.isNullOrBlank() }
+        if (missing.isEmpty()) return deals
+
+        return deals.map { deal ->
+            if (!deal.coverUrl.isNullOrBlank()) return@map deal
+            try {
+                val info = itadApiService.getGameInfo(deal.id)
+                val coverUrl = info.assets?.banner600
+                    ?: info.assets?.banner400
+                    ?: info.assets?.banner300
+                    ?: info.assets?.banner145
+                    ?: info.assets?.boxart
+                    ?: info.appid?.let { "https://cdn.akamai.steamstatic.com/steam/apps/$it/header.jpg" }
+                deal.copy(coverUrl = coverUrl)
+            } catch (e: Exception) {
+                Timber.d(e, "Could not enrich cover for deal=${deal.id}")
+                deal
+            }
+        }
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private fun isCacheExpired(cachedAt: Long, ttlMs: Long): Boolean =
@@ -357,6 +416,7 @@ class GameRepositoryImpl @Inject constructor(
         isAllTimeLow = isATL,
         isFree = isFree,
         isHotDeal = isHot,
+        currency = currency,
     )
 
     private fun Deal.toEntity(): DealEntity = DealEntity(
@@ -373,5 +433,6 @@ class GameRepositoryImpl @Inject constructor(
         isATL = isAllTimeLow,
         isFree = isFree,
         isHot = isHotDeal,
+        currency = currency,
     )
 }

@@ -37,6 +37,8 @@ class HomeViewModel @Inject constructor(
                     _uiState.update { state ->
                         state.copy(
                             heroDeals = UiState.Locked,
+                            newestDeals = UiState.Locked,
+                            lowestPriceDeals = UiState.Locked,
                             atlDeals = UiState.Locked,
                         )
                     }
@@ -49,7 +51,6 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
 
-            // Top trending deals for hero carousel
             val heroDeferred = async {
                 try {
                     UiState.Success(gameRepository.getTopDeals(10))
@@ -59,7 +60,24 @@ class HomeViewModel @Inject constructor(
                 }
             }
 
-            // Best discount deals for ATL section
+            val newestDeferred = async {
+                try {
+                    UiState.Success(gameRepository.getNewestDeals(10))
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to load newest deals")
+                    UiState.Error(e.message ?: "Erro")
+                }
+            }
+
+            val lowestPriceDeferred = async {
+                try {
+                    UiState.Success(gameRepository.getLowestPriceDeals(10))
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to load lowest price deals")
+                    UiState.Error(e.message ?: "Erro")
+                }
+            }
+
             val atlDeferred = async {
                 try {
                     UiState.Success(gameRepository.getAllTimeLowDeals(20))
@@ -72,6 +90,8 @@ class HomeViewModel @Inject constructor(
             _uiState.update { state ->
                 state.copy(
                     heroDeals = heroDeferred.await(),
+                    newestDeals = newestDeferred.await(),
+                    lowestPriceDeals = lowestPriceDeferred.await(),
                     atlDeals = atlDeferred.await(),
                     isRefreshing = false,
                 )

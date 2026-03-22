@@ -24,7 +24,11 @@ class GameSearchPagingSource(
                 Game(
                     id = dto.id,
                     title = dto.title,
-                    coverUrl = null,
+                    coverUrl = dto.assets?.banner600
+                        ?: dto.assets?.banner400
+                        ?: dto.assets?.banner300
+                        ?: dto.assets?.banner145
+                        ?: dto.assets?.boxart,
                 )
             }
 

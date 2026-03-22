@@ -92,7 +92,7 @@ fun BottomNavBar(
                     Text(
                         text = item.label,
                         color = textColor,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(

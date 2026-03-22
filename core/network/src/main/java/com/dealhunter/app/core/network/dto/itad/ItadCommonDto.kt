@@ -12,7 +12,7 @@ data class ItadAmountDto(
 
 @Serializable
 data class ItadShopRefDto(
-    val id: String = "",
+    val id: Int = 0,
     val name: String = "",
 )
 

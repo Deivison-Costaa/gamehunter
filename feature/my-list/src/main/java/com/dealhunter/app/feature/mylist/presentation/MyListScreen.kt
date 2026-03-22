@@ -1,6 +1,5 @@
 package com.dealhunter.app.feature.mylist.presentation
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,15 +36,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.dealhunter.app.core.domain.model.SavedGame
-import java.time.Instant
-import java.time.temporal.ChronoUnit
+import com.dealhunter.app.core.ui.components.PriceTag
+import com.dealhunter.app.core.ui.components.PriceTagType
+import com.dealhunter.app.core.ui.theme.PriceSmallTextStyle
+import com.dealhunter.app.core.ui.theme.SurfaceVariant
+import com.dealhunter.app.core.ui.util.PriceFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,25 +139,24 @@ private fun SavedGameCard(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val daysAgo = ChronoUnit.DAYS.between(game.savedAt, Instant.now()).toInt()
-    val ageLabel = when {
-        daysAgo == 0 -> "hoje"
-        daysAgo == 1 -> "1 dia"
-        else -> "$daysAgo dias"
-    }
-    val isStale = daysAgo >= 7
+    val cheapest = game.prices.minByOrNull { it.current }
+    val discount = cheapest?.cut ?: 0
 
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = SurfaceVariant,
         ),
     ) {
         Column {
+            // ── Image ──────────────────────────────────────
             Box {
                 AsyncImage(
-                    model = game.localCoverPath ?: game.coverUrl,
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(game.localCoverPath ?: game.coverUrl)
+                        .crossfade(true)
+                        .build(),
                     contentDescription = game.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -160,11 +164,11 @@ private fun SavedGameCard(
                         .aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
                 )
-                // Delete button
+                // Delete button top-left
                 IconButton(
                     onClick = onDelete,
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
+                        .align(Alignment.TopStart)
                         .size(32.dp)
                         .padding(4.dp),
                 ) {
@@ -175,41 +179,59 @@ private fun SavedGameCard(
                         modifier = Modifier.size(18.dp),
                     )
                 }
+                // Discount badge top-right
+                if (discount > 0) {
+                    PriceTag(
+                        price = "-${discount}%",
+                        type = PriceTagType.DISCOUNT,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp),
+                    )
+                }
             }
 
+            // ── Info ───────────────────────────────────────
             Column(
-                modifier = Modifier.padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
+                // Title
                 Text(
                     text = game.title,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
+                    minLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-
-                // Price
-                if (game.prices.isNotEmpty()) {
-                    val cheapest = game.prices.minByOrNull { it.current }
+                Spacer(Modifier.height(4.dp))
+                // Store
+                if (cheapest != null) {
                     Text(
-                        text = if (cheapest?.current == 0.0) "Grátis"
-                        else "R$ ${"%.2f".format(cheapest?.current ?: 0.0)}",
+                        text = cheapest.storeName,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-
-                // Age badge
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (isStale) "⚠ $ageLabel" else ageLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isStale) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    )
+                    Spacer(Modifier.height(6.dp))
+                    // Price row: current + original
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        PriceTag(
+                            price = PriceFormatter.format(cheapest.current, cheapest.currency),
+                            type = if (cheapest.current == 0.0) PriceTagType.FREE
+                            else PriceTagType.CURRENT,
+                        )
+                        if (discount > 0 && cheapest.regular > cheapest.current) {
+                            PriceTag(
+                                price = PriceFormatter.format(cheapest.regular, cheapest.currency),
+                                type = PriceTagType.ORIGINAL,
+                                style = PriceSmallTextStyle,
+                            )
+                        }
+                    }
                 }
             }
         }

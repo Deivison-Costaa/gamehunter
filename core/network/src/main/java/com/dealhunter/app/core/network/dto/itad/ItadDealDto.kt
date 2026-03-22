@@ -17,6 +17,9 @@ data class ItadDealDto(
 @Serializable
 data class ItadDealsResponseDto(
     val list: List<ItadDealDto> = emptyList(),
-    val pages: Int = 0,
-    val hasMore: Boolean = false,
-)
+    val count: Int = 0,
+    val offset: Int = 0,
+    val limit: Int = 20,
+) {
+    val hasMore: Boolean get() = offset + list.size < count
+}

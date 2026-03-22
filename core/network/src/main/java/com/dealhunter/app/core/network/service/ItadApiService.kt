@@ -27,13 +27,13 @@ interface ItadApiService {
 
     @POST("games/prices/v3")
     suspend fun getPrices(
-        @Query("country") country: String = "US",
+        @Query("country") country: String = "BR",
         @Body ids: List<String>,
     ): List<ItadPriceDto>
 
     @POST("games/overview/v2")
     suspend fun getOverview(
-        @Query("country") country: String = "US",
+        @Query("country") country: String = "BR",
         @Body ids: List<String>,
     ): List<ItadOverviewDto>
 
@@ -43,7 +43,7 @@ interface ItadApiService {
         @Query("limit") limit: Int = 20,
         @Query("sort") sort: String = "trending",
         @Query("shops") shops: String? = null,
-        @Query("country") country: String = "US",
+        @Query("country") country: String = "BR",
     ): ItadDealsResponseDto
 
     @GET("games/info/v2")
@@ -53,14 +53,14 @@ interface ItadApiService {
 
     @POST("games/historylow/v1")
     suspend fun getHistoryLow(
-        @Query("country") country: String = "US",
+        @Query("country") country: String = "BR",
         @Body ids: List<String>,
     ): List<ItadHistoryLowDto>
 
     /** Per-store historical low prices */
     @POST("games/storelow/v2")
     suspend fun getStoreLow(
-        @Query("country") country: String = "US",
+        @Query("country") country: String = "BR",
         @Body ids: List<String>,
     ): List<ItadStoreLowResponseDto>
 
@@ -68,7 +68,7 @@ interface ItadApiService {
     @GET("games/history/v2")
     suspend fun getPriceHistory(
         @Query("id") id: String,
-        @Query("country") country: String = "US",
+        @Query("country") country: String = "BR",
     ): List<ItadPriceHistoryResponseDto>
 
     /** Subscription services that include this game (Game Pass, EA Play, etc.) */
@@ -81,7 +81,7 @@ interface ItadApiService {
     @GET("games/bundles/v2")
     suspend fun getBundles(
         @Query("id") id: String,
-        @Query("country") country: String = "US",
+        @Query("country") country: String = "BR",
     ): List<ItadBundleDto>
 
     @GET("service/shops/v1")

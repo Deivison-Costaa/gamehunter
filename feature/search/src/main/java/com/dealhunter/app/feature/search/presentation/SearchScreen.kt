@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -40,6 +41,8 @@ import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.dealhunter.app.core.domain.model.Game
 
 @Composable
@@ -157,15 +160,19 @@ private fun GameSearchItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
-            model = game.coverUrl,
+            model = ImageRequest.Builder(LocalContext.current)
+                .data(game.coverUrl)
+                .crossfade(true)
+                .build(),
             contentDescription = game.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(56.dp)
+                .width(100.dp)
+                .height(56.dp)
                 .clip(RoundedCornerShape(8.dp)),
         )
         Spacer(Modifier.width(12.dp))
@@ -174,7 +181,7 @@ private fun GameSearchItem(
                 text = game.title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (game.developer.isNotEmpty()) {

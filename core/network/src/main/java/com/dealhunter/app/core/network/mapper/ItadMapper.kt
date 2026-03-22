@@ -17,16 +17,18 @@ object ItadMapper {
         id = id,
         gameId = id,
         title = title,
-        coverUrl = assets?.banner ?: assets?.boxart,
+        coverUrl = assets?.banner ?: assets?.bannerSquare ?: assets?.boxart,
         salePrice = deal.price.amount,
         normalPrice = deal.regular.amount,
         savings = deal.cut,
         storeName = deal.shop.name,
-        storeId = deal.shop.id,
+        storeId = deal.shop.id.toString(),
         dealUrl = deal.url,
         isAllTimeLow = deal.flag == "L",
         isFree = deal.price.amount == 0.0,
         isHotDeal = deal.flag == "H",
+        lastChange = parseTimestamp(deal.timestamp),
+        currency = deal.price.currency,
     )
 
     fun ItadPriceDto.toPriceList(): List<Price> = deals.map { item ->
@@ -35,9 +37,10 @@ object ItadMapper {
             regular = item.regular.amount,
             cut = item.cut,
             storeName = item.shop.name,
-            storeId = item.shop.id,
+            storeId = item.shop.id.toString(),
             url = item.url,
             drm = item.drm.firstOrNull()?.name ?: "",
+            currency = item.price.currency,
         )
     }
 
@@ -57,14 +60,14 @@ object ItadMapper {
             PriceHistory(
                 price = item.price.amount,
                 date = parseTimestamp(ts),
-                storeId = item.shop.id,
+                storeId = item.shop.id.toString(),
                 storeName = item.shop.name,
                 cut = item.cut,
             )
         }
 
     fun ItadShopDto.toDomain(): Store = Store(
-        id = id,
+        id = id.toString(),
         name = title,
         logoUrl = "",
         color = parseColor(color),

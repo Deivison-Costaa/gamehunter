@@ -29,7 +29,7 @@ import com.dealhunter.app.core.data.database.entity.WishlistEntity
         AlertLogEntity::class,
         PriceHistoryEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)

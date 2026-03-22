@@ -8,4 +8,6 @@ data class ItadGameDto(
     val slug: String = "",
     val title: String = "",
     val type: String = "game",
+    val mature: Boolean = false,
+    val assets: ItadGameAssetsDto? = null,
 )

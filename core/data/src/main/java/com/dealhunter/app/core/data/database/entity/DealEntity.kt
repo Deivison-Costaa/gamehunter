@@ -19,4 +19,5 @@ data class DealEntity(
     val isFree: Boolean = false,
     val isHot: Boolean = false,
     val cachedAt: Long = System.currentTimeMillis(),
+    val currency: String = "BRL",
 )

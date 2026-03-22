@@ -14,6 +14,7 @@ data class Price(
     val voucher: String? = null,    // coupon code if available
     val storeLow: Double? = null,   // this store's historical low
     val storeLowCut: Int = 0,       // cut at store low
+    val currency: String = "BRL",
 )
 
 @Immutable

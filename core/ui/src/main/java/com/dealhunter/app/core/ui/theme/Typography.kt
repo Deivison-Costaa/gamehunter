@@ -59,13 +59,13 @@ val DealHunterTypography = Typography(
 val PriceTextStyle = TextStyle(
     fontFamily = JetbrainsMonoFamily,
     fontWeight = FontWeight.Bold,
-    fontSize = 18.sp,
-    lineHeight = 24.sp,
+    fontSize = 15.sp,
+    lineHeight = 20.sp,
 )
 
 val PriceSmallTextStyle = TextStyle(
     fontFamily = JetbrainsMonoFamily,
     fontWeight = FontWeight.Medium,
-    fontSize = 13.sp,
-    lineHeight = 18.sp,
+    fontSize = 12.sp,
+    lineHeight = 16.sp,
 )

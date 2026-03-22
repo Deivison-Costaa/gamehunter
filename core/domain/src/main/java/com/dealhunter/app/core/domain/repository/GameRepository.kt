@@ -22,6 +22,8 @@ interface GameRepository {
     suspend fun getBundles(gameId: String): List<GameBundle>
     fun getDeals(filter: DealsFilter = DealsFilter()): Flow<PagingData<Deal>>
     suspend fun getTopDeals(limit: Int = 5): List<Deal>
+    suspend fun getNewestDeals(limit: Int = 10): List<Deal>
+    suspend fun getLowestPriceDeals(limit: Int = 10): List<Deal>
     suspend fun getAllTimeLowDeals(limit: Int = 10): List<Deal>
     suspend fun getFreeGames(): List<Deal>
     suspend fun getF2PGames(): List<Game>
@@ -30,8 +32,17 @@ interface GameRepository {
 
 data class DealsFilter(
     val minDiscount: Int = 0,
+    val minPrice: Double? = null,
     val maxPrice: Double? = null,
     val storeIds: List<String> = emptyList(),
     val sortBy: String = "trending",
-    val country: String = "US",
+    val country: String = "BR",
+    val flagFilter: DealFlagFilter = DealFlagFilter.NONE,
 )
+
+enum class DealFlagFilter {
+    NONE,
+    ALL_TIME_LOW,
+    NEW_HISTORICAL_LOW,
+    LOWEST_PRICE,
+}

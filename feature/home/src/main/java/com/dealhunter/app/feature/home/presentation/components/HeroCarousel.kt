@@ -1,6 +1,7 @@
 package com.dealhunter.app.feature.home.presentation.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,8 +15,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,10 +30,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.dealhunter.app.core.domain.model.Deal
+import com.dealhunter.app.core.ui.components.BadgeType
+import com.dealhunter.app.core.ui.components.DealBadge
+import com.dealhunter.app.core.ui.theme.SurfaceVariant
+import com.dealhunter.app.core.ui.util.PriceFormatter
 import kotlinx.coroutines.delay
 
 @Composable
@@ -55,7 +67,7 @@ fun HeroCarousel(
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp),
+                .height(220.dp),
         ) { page ->
             HeroCard(
                 deal = deals[page],
@@ -95,11 +107,32 @@ private fun HeroCard(deal: Deal, onClick: () -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
     ) {
         Box(Modifier.fillMaxSize()) {
-            AsyncImage(
-                model = deal.coverUrl,
+            SubcomposeAsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(deal.coverUrl)
+                    .crossfade(true)
+                    .build(),
                 contentDescription = deal.title,
-                modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                loading = {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(SurfaceVariant),
+                    )
+                },
+                error = {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(SurfaceVariant),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BrokenImage,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.3f),
+                            modifier = Modifier.size(48.dp),
+                        )
+                    }
+                },
             )
             // Gradient overlay
             Box(
@@ -107,41 +140,57 @@ private fun HeroCard(deal: Deal, onClick: () -> Unit) {
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)),
-                            startY = 80f,
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
+                            startY = 60f,
                         )
                     ),
             )
+            // Badges top-left
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (deal.isAllTimeLow) DealBadge(BadgeType.ATL)
+                if (deal.isFree) DealBadge(BadgeType.FREE)
+                if (deal.isHotDeal) DealBadge(BadgeType.HOT)
+            }
+            // Info bottom
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(12.dp),
+                    .padding(16.dp),
             ) {
                 Text(
                     text = deal.title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (deal.savings > 0) {
+                        Text(
+                            text = "-${deal.savings}%",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color(0xFF00E5C8),
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
-                        text = "-${deal.savings}%",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFF00E5C8),
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "R$ ${"%.2f".format(deal.salePrice)}",
-                        style = MaterialTheme.typography.labelLarge,
+                        text = if (deal.isFree) "GRÁTIS" else PriceFormatter.format(deal.salePrice, deal.currency),
+                        style = MaterialTheme.typography.titleSmall,
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                     )
+                    Spacer(Modifier.width(12.dp))
                     Text(
-                        text = "  ${deal.storeName}",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = deal.storeName,
+                        style = MaterialTheme.typography.labelMedium,
                         color = Color.White.copy(alpha = 0.7f),
                     )
                 }
