@@ -48,7 +48,8 @@ import coil3.request.crossfade
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.ui.components.PriceTag
 import com.dealhunter.app.core.ui.components.PriceTagType
-import com.dealhunter.app.core.ui.theme.PriceSmallTextStyle
+import com.dealhunter.app.core.ui.theme.PriceCardSmallTextStyle
+import com.dealhunter.app.core.ui.theme.PriceCardTextStyle
 import com.dealhunter.app.core.ui.theme.SurfaceVariant
 import com.dealhunter.app.core.ui.util.PriceFormatter
 
@@ -217,18 +218,19 @@ private fun SavedGameCard(
                     // Price row: current + original
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         PriceTag(
                             price = PriceFormatter.format(cheapest.current, cheapest.currency),
                             type = if (cheapest.current == 0.0) PriceTagType.FREE
                             else PriceTagType.CURRENT,
+                            style = PriceCardTextStyle,
                         )
                         if (discount > 0 && cheapest.regular > cheapest.current) {
                             PriceTag(
                                 price = PriceFormatter.format(cheapest.regular, cheapest.currency),
                                 type = PriceTagType.ORIGINAL,
-                                style = PriceSmallTextStyle,
+                                style = PriceCardSmallTextStyle,
                             )
                         }
                     }

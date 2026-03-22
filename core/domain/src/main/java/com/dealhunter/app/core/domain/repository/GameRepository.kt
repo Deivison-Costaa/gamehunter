@@ -21,10 +21,11 @@ interface GameRepository {
     suspend fun getSubscriptions(gameId: String): List<GameSubscription>
     suspend fun getBundles(gameId: String): List<GameBundle>
     fun getDeals(filter: DealsFilter = DealsFilter()): Flow<PagingData<Deal>>
-    suspend fun getTopDeals(limit: Int = 5): List<Deal>
-    suspend fun getNewestDeals(limit: Int = 10): List<Deal>
-    suspend fun getLowestPriceDeals(limit: Int = 10): List<Deal>
-    suspend fun getAllTimeLowDeals(limit: Int = 10): List<Deal>
+    suspend fun getTopDeals(limit: Int = 5, offset: Int = 0): List<Deal>
+    suspend fun getNewestDeals(limit: Int = 10, offset: Int = 0): List<Deal>
+    suspend fun getLowestPriceDeals(limit: Int = 10, offset: Int = 0): List<Deal>
+    suspend fun getAllTimeLowDeals(limit: Int = 10, offset: Int = 0): List<Deal>
+    suspend fun getPopularDeals(limit: Int = 10, offset: Int = 0): List<Deal>
     suspend fun getFreeGames(): List<Deal>
     suspend fun getF2PGames(): List<Game>
     suspend fun getStores(): List<Store>
@@ -40,9 +41,9 @@ data class DealsFilter(
     val flagFilter: DealFlagFilter = DealFlagFilter.NONE,
 )
 
-enum class DealFlagFilter {
-    NONE,
-    ALL_TIME_LOW,
-    NEW_HISTORICAL_LOW,
-    LOWEST_PRICE,
+enum class DealFlagFilter(val apiFlag: String?) {
+    NONE(null),
+    HISTORICAL_LOW("H"),
+    NEW_HISTORICAL_LOW("N"),
+    LOWEST_STORE_PRICE("S"),
 }

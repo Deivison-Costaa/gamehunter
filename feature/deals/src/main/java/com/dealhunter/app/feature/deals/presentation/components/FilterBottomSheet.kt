@@ -106,9 +106,9 @@ fun FilterBottomSheet(
             ) {
                 listOf(
                     DealFlagFilter.NONE to "Todas",
-                    DealFlagFilter.ALL_TIME_LOW to "Menor Preço Histórico",
+                    DealFlagFilter.HISTORICAL_LOW to "Menor Preço Histórico",
                     DealFlagFilter.NEW_HISTORICAL_LOW to "Novo Menor Preço Histórico",
-                    DealFlagFilter.LOWEST_PRICE to "Menor Preço no Geral",
+                    DealFlagFilter.LOWEST_STORE_PRICE to "Menor Preço da Loja",
                 ).forEach { (value, label) ->
                     FilterChip(
                         selected = flagFilter == value,

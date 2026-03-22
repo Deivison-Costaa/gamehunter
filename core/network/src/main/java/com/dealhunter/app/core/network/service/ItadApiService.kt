@@ -7,6 +7,7 @@ import com.dealhunter.app.core.network.dto.itad.ItadGameDto
 import com.dealhunter.app.core.network.dto.itad.ItadGameInfoDto
 import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
 import com.dealhunter.app.core.network.dto.itad.ItadOverviewDto
+import com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadShopDto
@@ -28,6 +29,7 @@ interface ItadApiService {
     @POST("games/prices/v3")
     suspend fun getPrices(
         @Query("country") country: String = "BR",
+        @Query("deals") deals: Boolean? = null,
         @Body ids: List<String>,
     ): List<ItadPriceDto>
 
@@ -86,4 +88,11 @@ interface ItadApiService {
 
     @GET("service/shops/v1")
     suspend fun getShops(): List<ItadShopDto>
+
+    /** Most popular games by waitlist + collection count */
+    @GET("stats/most-popular/v1")
+    suspend fun getMostPopular(
+        @Query("offset") offset: Int = 0,
+        @Query("limit") limit: Int = 100,
+    ): List<ItadPopularGameDto>
 }

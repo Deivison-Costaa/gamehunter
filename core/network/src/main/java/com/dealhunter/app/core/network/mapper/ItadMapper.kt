@@ -24,9 +24,9 @@ object ItadMapper {
         storeName = deal.shop.name,
         storeId = deal.shop.id.toString(),
         dealUrl = deal.url,
-        isAllTimeLow = deal.flag == "L",
+        isAllTimeLow = deal.flag == "H",
         isFree = deal.price.amount == 0.0,
-        isHotDeal = deal.flag == "H",
+        isHotDeal = deal.flag == "N",
         lastChange = parseTimestamp(deal.timestamp),
         currency = deal.price.currency,
     )

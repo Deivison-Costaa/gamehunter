@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,7 +31,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -104,9 +108,10 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(4.dp))
 
-                // Hero Carousel — top trending deals
+                // Hero Carousel — popular games on sale
                 DealsSection(
-                    state = uiState.heroDeals,
+                    state = uiState.popularDeals,
+                    fallback = uiState.heroDeals,
                     onNavigateToSettings = onNavigateToSettings,
                     onRefresh = viewModel::onRefresh,
                 ) { deals ->
@@ -116,12 +121,34 @@ fun HomeScreen(
                     )
                 }
 
-                // Melhores Promoções (Hottest / Trending)
+                // Populares em Promoção
+                DealsRowSection(
+                    title = "Populares em Promoção",
+                    state = uiState.popularDeals,
+                    onDealClick = onGameClick,
+                    onSeeAll = onNavigateToDeals,
+                    onLoadMore = viewModel::loadMorePopular,
+                    isLoadingMore = uiState.isLoadingMorePopular,
+                )
+
+                // Melhores Promoções (Trending)
                 DealsRowSection(
                     title = "Melhores Promoções",
                     state = uiState.heroDeals,
                     onDealClick = onGameClick,
                     onSeeAll = onNavigateToDeals,
+                    onLoadMore = viewModel::loadMoreHero,
+                    isLoadingMore = uiState.isLoadingMoreHero,
+                )
+
+                // Menores Preços Históricos (ATL)
+                DealsRowSection(
+                    title = "Menores Preços Históricos",
+                    state = uiState.atlDeals,
+                    onDealClick = onGameClick,
+                    onSeeAll = onNavigateToDeals,
+                    onLoadMore = viewModel::loadMoreAtl,
+                    isLoadingMore = uiState.isLoadingMoreAtl,
                 )
 
                 // Deals Mais Recentes
@@ -130,6 +157,8 @@ fun HomeScreen(
                     state = uiState.newestDeals,
                     onDealClick = onGameClick,
                     onSeeAll = onNavigateToDeals,
+                    onLoadMore = viewModel::loadMoreNewest,
+                    isLoadingMore = uiState.isLoadingMoreNewest,
                 )
 
                 // Menores Preços
@@ -138,14 +167,8 @@ fun HomeScreen(
                     state = uiState.lowestPriceDeals,
                     onDealClick = onGameClick,
                     onSeeAll = onNavigateToDeals,
-                )
-
-                // Maiores Descontos (ATL)
-                DealsRowSection(
-                    title = "Maiores Descontos",
-                    state = uiState.atlDeals,
-                    onDealClick = onGameClick,
-                    onSeeAll = onNavigateToDeals,
+                    onLoadMore = viewModel::loadMoreLowest,
+                    isLoadingMore = uiState.isLoadingMoreLowest,
                 )
 
                 Spacer(Modifier.height(16.dp))
@@ -157,18 +180,26 @@ fun HomeScreen(
 @Composable
 private fun DealsSection(
     state: UiState<List<Deal>>,
+    fallback: UiState<List<Deal>>? = null,
     onNavigateToSettings: () -> Unit,
     onRefresh: () -> Unit,
     content: @Composable (List<Deal>) -> Unit,
 ) {
-    when (state) {
+    // Use fallback if primary state failed/empty
+    val effectiveState = when {
+        state is UiState.Success && state.data.isNotEmpty() -> state
+        fallback is UiState.Success && fallback.data.isNotEmpty() -> fallback
+        else -> state
+    }
+
+    when (effectiveState) {
         is UiState.Loading -> Box(
             modifier = Modifier.fillMaxWidth().height(220.dp),
             contentAlignment = Alignment.Center,
         ) { CircularProgressIndicator() }
 
-        is UiState.Success -> if (state.data.isNotEmpty()) {
-            content(state.data)
+        is UiState.Success -> if (effectiveState.data.isNotEmpty()) {
+            content(effectiveState.data)
         }
 
         is UiState.Locked -> ApiKeyLockedState(
@@ -178,7 +209,7 @@ private fun DealsSection(
         )
 
         is UiState.Error -> ErrorState(
-            message = state.message,
+            message = effectiveState.message,
             onRetry = onRefresh,
             modifier = Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
         )
@@ -193,6 +224,8 @@ private fun DealsRowSection(
     state: UiState<List<Deal>>,
     onDealClick: (String) -> Unit,
     onSeeAll: () -> Unit,
+    onLoadMore: () -> Unit = {},
+    isLoadingMore: Boolean = false,
 ) {
     when (state) {
         is UiState.Success -> if (state.data.isNotEmpty()) {
@@ -201,6 +234,8 @@ private fun DealsRowSection(
                 deals = state.data,
                 onDealClick = onDealClick,
                 onSeeAll = onSeeAll,
+                onLoadMore = onLoadMore,
+                isLoadingMore = isLoadingMore,
             )
         }
         is UiState.Loading -> Box(
@@ -217,6 +252,8 @@ private fun DealsRow(
     deals: List<Deal>,
     onDealClick: (String) -> Unit,
     onSeeAll: () -> Unit,
+    onLoadMore: () -> Unit = {},
+    isLoadingMore: Boolean = false,
 ) {
     Column {
         Row(
@@ -234,7 +271,23 @@ private fun DealsRow(
             }
         }
         Spacer(Modifier.height(8.dp))
+        val listState = rememberLazyListState()
+
+        // Continuously detect when user scrolls near the end
+        LaunchedEffect(listState, isLoadingMore) {
+            snapshotFlow {
+                val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                val totalItems = listState.layoutInfo.totalItemsCount
+                lastVisible >= totalItems - 3 && totalItems > 0
+            }.collect { nearEnd ->
+                if (nearEnd && !isLoadingMore) {
+                    onLoadMore()
+                }
+            }
+        }
+
         LazyRow(
+            state = listState,
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -244,6 +297,21 @@ private fun DealsRow(
                     onClick = { onDealClick(deal.gameId) },
                     modifier = Modifier.width(170.dp),
                 )
+            }
+            if (isLoadingMore) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .width(60.dp)
+                            .height(180.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                }
             }
         }
     }

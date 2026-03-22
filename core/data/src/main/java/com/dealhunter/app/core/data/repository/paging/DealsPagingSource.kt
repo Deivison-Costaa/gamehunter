@@ -24,9 +24,8 @@ class DealsPagingSource(
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Deal> {
         val offset = params.key ?: 0
         return try {
-            // For LOWEST_PRICE filter, force sort by price ascending
             val effectiveSort = when (filter.flagFilter) {
-                DealFlagFilter.LOWEST_PRICE -> "price"
+                DealFlagFilter.LOWEST_STORE_PRICE -> "price"
                 else -> filter.sortBy
             }
 
@@ -48,9 +47,12 @@ class DealsPagingSource(
                         val meetsMinPrice = minPrice == null || deal.deal.price.amount >= minPrice
                         val meetsFlag = when (filter.flagFilter) {
                             DealFlagFilter.NONE -> true
-                            DealFlagFilter.ALL_TIME_LOW -> deal.deal.flag == "L"
-                            DealFlagFilter.NEW_HISTORICAL_LOW -> deal.deal.flag == "H" || deal.deal.flag == "L"
-                            DealFlagFilter.LOWEST_PRICE -> true // handled by sort
+                            // H = Historical low (menor preço histórico)
+                            DealFlagFilter.HISTORICAL_LOW -> deal.deal.flag == "H"
+                            // N = New historical low (novo menor preço histórico)
+                            DealFlagFilter.NEW_HISTORICAL_LOW -> deal.deal.flag == "N"
+                            // S = Lowest store price
+                            DealFlagFilter.LOWEST_STORE_PRICE -> deal.deal.flag == "S"
                         }
                         meetsDiscount && meetsMaxPrice && meetsMinPrice && meetsFlag
                     }

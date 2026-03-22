@@ -52,13 +52,18 @@ fun HeroCarousel(
 ) {
     if (deals.isEmpty()) return
 
-    val pagerState = rememberPagerState(pageCount = { deals.size })
+    // Large virtual page count for infinite circular scrolling
+    val virtualPageCount = deals.size * 1000
+    val startPage = (virtualPageCount / 2) - ((virtualPageCount / 2) % deals.size)
+    val pagerState = rememberPagerState(
+        initialPage = startPage,
+        pageCount = { virtualPageCount },
+    )
 
     LaunchedEffect(pagerState) {
         while (true) {
             delay(4_000)
-            val next = (pagerState.currentPage + 1) % deals.size
-            pagerState.animateScrollToPage(next)
+            pagerState.animateScrollToPage(pagerState.currentPage + 1)
         }
     }
 
@@ -69,12 +74,14 @@ fun HeroCarousel(
                 .fillMaxWidth()
                 .height(220.dp),
         ) { page ->
+            val realIndex = page % deals.size
             HeroCard(
-                deal = deals[page],
-                onClick = { onDealClick(deals[page].gameId) },
+                deal = deals[realIndex],
+                onClick = { onDealClick(deals[realIndex].gameId) },
             )
         }
         // Page indicators
+        val currentRealIndex = pagerState.currentPage % deals.size
         Row(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
@@ -84,10 +91,10 @@ fun HeroCarousel(
                 Box(
                     modifier = Modifier
                         .padding(horizontal = 3.dp)
-                        .size(if (index == pagerState.currentPage) 8.dp else 6.dp)
+                        .size(if (index == currentRealIndex) 8.dp else 6.dp)
                         .clip(CircleShape)
                         .background(
-                            if (index == pagerState.currentPage) Color(0xFF00E5C8)
+                            if (index == currentRealIndex) Color(0xFF00E5C8)
                             else Color.White.copy(alpha = 0.3f)
                         ),
                 )

@@ -69,3 +69,18 @@ val PriceSmallTextStyle = TextStyle(
     fontSize = 12.sp,
     lineHeight = 16.sp,
 )
+
+/** Compact price style for GameCard (fits in ~170dp card width) */
+val PriceCardTextStyle = TextStyle(
+    fontFamily = JetbrainsMonoFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 13.sp,
+    lineHeight = 18.sp,
+)
+
+val PriceCardSmallTextStyle = TextStyle(
+    fontFamily = JetbrainsMonoFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 10.sp,
+    lineHeight = 14.sp,
+)

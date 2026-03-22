@@ -1,0 +1,130 @@
+package com.dealhunter.app.core.data.repository.paging
+
+import androidx.paging.PagingSource
+import androidx.paging.PagingState
+import com.dealhunter.app.core.domain.model.Deal
+import com.dealhunter.app.core.domain.repository.DealsFilter
+import com.dealhunter.app.core.network.service.ItadApiService
+import timber.log.Timber
+
+/**
+ * PagingSource that uses ITAD's most-popular endpoint cross-referenced
+ * with active deals to show truly popular games on sale.
+ */
+class PopularDealsPagingSource(
+    private val itadApiService: ItadApiService,
+    private val filter: DealsFilter,
+    private val pageSize: Int = 20,
+) : PagingSource<Int, Deal>() {
+
+    companion object {
+        private const val POPULAR_BATCH = 50
+        private const val PRICES_CHUNK = 50
+    }
+
+    override fun getRefreshKey(state: PagingState<Int, Deal>): Int? =
+        state.anchorPosition?.let { anchor ->
+            state.closestPageToPosition(anchor)?.prevKey?.plus(1)
+                ?: state.closestPageToPosition(anchor)?.nextKey?.minus(1)
+        }
+
+    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Deal> {
+        val page = params.key ?: 0
+        val popularOffset = page * POPULAR_BATCH
+        return try {
+            val popular = itadApiService.getMostPopular(
+                offset = popularOffset,
+                limit = POPULAR_BATCH,
+            )
+
+            if (popular.isEmpty()) {
+                return LoadResult.Page(data = emptyList(), prevKey = null, nextKey = null)
+            }
+
+            val rankMap = popular.associate { it.id to it.position }
+            val titleMap = popular.associate { it.id to it.title }
+            val ids = popular.map { it.id }
+
+            // Fetch prices in chunks to avoid 400 errors from too many IDs
+            val pricesWithDeals = ids.chunked(PRICES_CHUNK).flatMap { chunk ->
+                itadApiService.getPrices(
+                    deals = true,
+                    country = filter.country,
+                    ids = chunk,
+                )
+            }
+
+            val maxPrice = filter.maxPrice
+            val minPrice = filter.minPrice
+
+            val deals = pricesWithDeals
+                .filter { it.deals.isNotEmpty() }
+                .mapNotNull { priceDto ->
+                    val bestDeal = priceDto.deals.minByOrNull { it.price.amount }
+                        ?: return@mapNotNull null
+                    Deal(
+                        id = priceDto.id,
+                        gameId = priceDto.id,
+                        title = titleMap[priceDto.id] ?: "",
+                        coverUrl = null,
+                        salePrice = bestDeal.price.amount,
+                        normalPrice = bestDeal.regular.amount,
+                        savings = bestDeal.cut,
+                        storeName = bestDeal.shop.name,
+                        storeId = bestDeal.shop.id.toString(),
+                        dealUrl = bestDeal.url,
+                        isAllTimeLow = bestDeal.flag == "H",
+                        isFree = bestDeal.price.amount == 0.0,
+                        isHotDeal = false,
+                        lastChange = parseTimestamp(bestDeal.timestamp),
+                        currency = bestDeal.price.currency,
+                        rank = rankMap[priceDto.id] ?: Int.MAX_VALUE,
+                    )
+                }
+                .filter { deal ->
+                    val meetsDiscount = deal.savings >= filter.minDiscount
+                    val meetsMaxPrice = maxPrice == null || deal.salePrice <= maxPrice
+                    val meetsMinPrice = minPrice == null || deal.salePrice >= minPrice
+                    val meetsStore = filter.storeIds.isEmpty() || deal.storeId in filter.storeIds
+                    meetsDiscount && meetsMaxPrice && meetsMinPrice && meetsStore
+                }
+                .sortedBy { it.rank }
+
+            // Enrich with covers
+            val enriched = deals.map { deal ->
+                try {
+                    val info = itadApiService.getGameInfo(deal.id)
+                    val coverUrl = info.assets?.banner600
+                        ?: info.assets?.banner400
+                        ?: info.assets?.banner300
+                        ?: info.assets?.banner145
+                        ?: info.assets?.boxart
+                        ?: info.appid?.let {
+                            "https://cdn.akamai.steamstatic.com/steam/apps/$it/header.jpg"
+                        }
+                    deal.copy(coverUrl = coverUrl)
+                } catch (_: Exception) {
+                    deal
+                }
+            }
+
+            LoadResult.Page(
+                data = enriched,
+                prevKey = if (page == 0) null else page - 1,
+                nextKey = if (popular.size < POPULAR_BATCH || enriched.isEmpty()) null else page + 1,
+            )
+        } catch (e: Exception) {
+            Timber.e(e, "PopularDealsPagingSource error at page=$page")
+            LoadResult.Error(e)
+        }
+    }
+
+    private fun parseTimestamp(timestamp: String?): Long {
+        if (timestamp == null) return 0L
+        return try {
+            java.time.Instant.parse(timestamp).toEpochMilli()
+        } catch (_: Exception) {
+            0L
+        }
+    }
+}

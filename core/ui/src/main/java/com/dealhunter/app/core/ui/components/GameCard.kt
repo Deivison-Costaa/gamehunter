@@ -38,7 +38,8 @@ import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.ui.theme.Background
 import com.dealhunter.app.core.ui.theme.DealHunterShapes
 import com.dealhunter.app.core.ui.theme.DealHunterTheme
-import com.dealhunter.app.core.ui.theme.PriceSmallTextStyle
+import com.dealhunter.app.core.ui.theme.PriceCardSmallTextStyle
+import com.dealhunter.app.core.ui.theme.PriceCardTextStyle
 import com.dealhunter.app.core.ui.theme.SurfaceVariant
 import com.dealhunter.app.core.ui.util.PriceFormatter
 
@@ -157,12 +158,14 @@ fun GameCard(
                     text = deal.storeName,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(6.dp))
                 // Price: current + original on same line
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (deal.isFree) {
                         PriceTag(price = "GRÁTIS", type = PriceTagType.FREE)
@@ -170,12 +173,13 @@ fun GameCard(
                         PriceTag(
                             price = PriceFormatter.format(deal.salePrice, deal.currency),
                             type = PriceTagType.CURRENT,
+                            style = PriceCardTextStyle,
                         )
                         if (deal.savings > 0 && deal.normalPrice > deal.salePrice) {
                             PriceTag(
                                 price = PriceFormatter.format(deal.normalPrice, deal.currency),
                                 type = PriceTagType.ORIGINAL,
-                                style = PriceSmallTextStyle,
+                                style = PriceCardSmallTextStyle,
                             )
                         }
                     }

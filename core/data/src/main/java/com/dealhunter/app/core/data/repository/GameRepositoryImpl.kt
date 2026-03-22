@@ -10,6 +10,7 @@ import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.repository.paging.DealsPagingSource
 import com.dealhunter.app.core.data.repository.paging.GameSearchPagingSource
+import com.dealhunter.app.core.data.repository.paging.PopularDealsPagingSource
 import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.CriticTier
 import com.dealhunter.app.core.domain.model.Deal
@@ -236,29 +237,37 @@ class GameRepositoryImpl @Inject constructor(
 
     override fun getDeals(filter: DealsFilter): Flow<PagingData<Deal>> = Pager(
         config = PagingConfig(pageSize = 20, enablePlaceholders = false),
-        pagingSourceFactory = { DealsPagingSource(itadApiService, filter) },
+        pagingSourceFactory = {
+            if (filter.sortBy == "trending") {
+                PopularDealsPagingSource(itadApiService, filter)
+            } else {
+                DealsPagingSource(itadApiService, filter)
+            }
+        },
     ).flow
 
-    override suspend fun getTopDeals(limit: Int): List<Deal> {
-        val cached = dealDao.getTopDeals(limit)
-        if (cached.isNotEmpty() && !isCacheExpired(cached.first().cachedAt, DEALS_TTL_MS)) {
-            return cached.map { it.toDomain() }
+    override suspend fun getTopDeals(limit: Int, offset: Int): List<Deal> {
+        if (offset == 0) {
+            val cached = dealDao.getTopDeals(limit)
+            if (cached.isNotEmpty() && !isCacheExpired(cached.first().cachedAt, DEALS_TTL_MS)) {
+                return cached.map { it.toDomain() }
+            }
         }
         return try {
-            val response = itadApiService.getDeals(offset = 0, limit = limit, sort = "trending")
+            val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "trending")
             val deals = with(ItadMapper) { response.list.take(limit).map { it.toDomain() } }
             val enriched = enrichDealsWithCovers(deals)
-            dealDao.upsertAll(enriched.map { it.toEntity() })
+            if (offset == 0) dealDao.upsertAll(enriched.map { it.toEntity() })
             enriched
         } catch (e: Exception) {
             Timber.e(e, "getTopDeals failed")
-            cached.map { it.toDomain() }
+            if (offset == 0) dealDao.getTopDeals(limit).map { it.toDomain() } else emptyList()
         }
     }
 
-    override suspend fun getNewestDeals(limit: Int): List<Deal> = try {
+    override suspend fun getNewestDeals(limit: Int, offset: Int): List<Deal> = try {
         // API has no time-based sort, fetch extra deals and sort by timestamp client-side
-        val response = itadApiService.getDeals(offset = 0, limit = limit * 3)
+        val response = itadApiService.getDeals(offset = offset, limit = limit * 3)
         val deals = with(ItadMapper) {
             response.list
                 .sortedByDescending { it.deal.timestamp }
@@ -271,8 +280,8 @@ class GameRepositoryImpl @Inject constructor(
         emptyList()
     }
 
-    override suspend fun getLowestPriceDeals(limit: Int): List<Deal> = try {
-        val response = itadApiService.getDeals(offset = 0, limit = limit, sort = "price")
+    override suspend fun getLowestPriceDeals(limit: Int, offset: Int): List<Deal> = try {
+        val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "price")
         val deals = with(ItadMapper) {
             response.list
                 .filter { it.deal.price.amount > 0 } // exclude free
@@ -285,26 +294,75 @@ class GameRepositoryImpl @Inject constructor(
         emptyList()
     }
 
-    override suspend fun getAllTimeLowDeals(limit: Int): List<Deal> {
-        val cached = dealDao.getAllTimeLowDeals(limit)
-        if (cached.isNotEmpty() && !isCacheExpired(cached.first().cachedAt, DEALS_TTL_MS)) {
-            return cached.map { it.toDomain() }
+    override suspend fun getAllTimeLowDeals(limit: Int, offset: Int): List<Deal> {
+        if (offset == 0) {
+            val cached = dealDao.getAllTimeLowDeals(limit)
+            if (cached.isNotEmpty() && !isCacheExpired(cached.first().cachedAt, DEALS_TTL_MS)) {
+                return cached.map { it.toDomain() }
+            }
         }
         return try {
-            val response = itadApiService.getDeals(offset = 0, limit = limit, sort = "-cut")
+            val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "-cut")
             val deals = with(ItadMapper) {
                 response.list
                     .filter { it.deal.cut >= 50 }
                     .take(limit)
-                    .map { it.toDomain().copy(isAllTimeLow = it.deal.flag == "L") }
+                    .map { it.toDomain().copy(isAllTimeLow = it.deal.flag == "H") }
             }
             val enriched = enrichDealsWithCovers(deals)
-            dealDao.upsertAll(enriched.map { it.toEntity() })
+            if (offset == 0) dealDao.upsertAll(enriched.map { it.toEntity() })
             enriched
         } catch (e: Exception) {
             Timber.e(e, "getAllTimeLowDeals failed")
-            cached.map { it.toDomain() }
+            if (offset == 0) dealDao.getAllTimeLowDeals(limit).map { it.toDomain() } else emptyList()
         }
+    }
+
+    override suspend fun getPopularDeals(limit: Int, offset: Int): List<Deal> = try {
+        // 1. Fetch most popular games (fetch extra to have enough after filtering)
+        val popular = itadApiService.getMostPopular(offset = offset * 5, limit = limit * 5)
+        if (popular.isEmpty()) emptyList() else {
+
+        // Build rank lookup: gameId -> position
+        val rankMap = popular.associate { it.id to it.position }
+        val titleMap = popular.associate { it.id to it.title }
+        val ids = popular.map { it.id }
+
+        // 2. Fetch prices with deals=true (only returns games with active discounts)
+        val pricesWithDeals = itadApiService.getPrices(deals = true, ids = ids)
+
+        // 3. Convert to Deal domain objects, sorted by rank
+        val deals = pricesWithDeals
+            .filter { it.deals.isNotEmpty() }
+            .mapNotNull { priceDto ->
+                val bestDeal = priceDto.deals.minByOrNull { it.price.amount } ?: return@mapNotNull null
+                Deal(
+                    id = priceDto.id,
+                    gameId = priceDto.id,
+                    title = titleMap[priceDto.id] ?: "",
+                    coverUrl = null,
+                    salePrice = bestDeal.price.amount,
+                    normalPrice = bestDeal.regular.amount,
+                    savings = bestDeal.cut,
+                    storeName = bestDeal.shop.name,
+                    storeId = bestDeal.shop.id.toString(),
+                    dealUrl = bestDeal.url,
+                    isAllTimeLow = bestDeal.flag == "H",
+                    isFree = bestDeal.price.amount == 0.0,
+                    isHotDeal = false,
+                    lastChange = parseTimestamp(bestDeal.timestamp),
+                    currency = bestDeal.price.currency,
+                    rank = rankMap[priceDto.id] ?: Int.MAX_VALUE,
+                )
+            }
+            .sortedBy { it.rank }
+            .take(limit)
+
+        enrichDealsWithCovers(deals)
+        }
+    } catch (e: Exception) {
+        Timber.e(e, "getPopularDeals failed")
+        emptyList()
     }
 
     override suspend fun getFreeGames(): List<Deal> = try {
