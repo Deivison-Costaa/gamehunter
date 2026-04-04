@@ -95,6 +95,18 @@
                 <data android:scheme="dealHunter" android:host="price-alert" />
             </intent-filter>
         </activity>
+
+        <!-- Desabilita auto-init do WorkManager para usar HiltWorkerFactory via Configuration.Provider -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
     </application>
 
 </manifest>

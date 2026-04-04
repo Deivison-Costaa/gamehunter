@@ -26,6 +26,9 @@ interface SavedGameDao {
     @Query("SELECT * FROM saved_games ORDER BY savedAt DESC")
     fun getAll(): Flow<List<SavedGameEntity>>
 
+    @Query("SELECT * FROM saved_games ORDER BY savedAt DESC")
+    suspend fun getAllOnce(): List<SavedGameEntity>
+
     @Query("SELECT * FROM saved_games WHERE gameId = :gameId LIMIT 1")
     suspend fun getByGameId(gameId: String): SavedGameEntity?
 

@@ -60,7 +60,12 @@ class PopularDealsPagingSource(
             val deals = pricesWithDeals
                 .filter { it.deals.isNotEmpty() }
                 .mapNotNull { priceDto ->
-                    val bestDeal = priceDto.deals.minByOrNull { it.price.amount }
+                    val bestDeal = priceDto.deals
+                        .filter { d ->
+                            !d.shop.name.contains("Epic", ignoreCase = true) &&
+                                (d.drm.isEmpty() || d.drm.any { it.name.contains("Steam", ignoreCase = true) })
+                        }
+                        .minByOrNull { it.price.amount }
                         ?: return@mapNotNull null
                     Deal(
                         id = priceDto.id,

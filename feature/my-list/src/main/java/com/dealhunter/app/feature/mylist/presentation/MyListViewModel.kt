@@ -2,35 +2,121 @@ package com.dealhunter.app.feature.mylist.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dealhunter.app.core.domain.model.AlertType
+import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.SavedGame
+import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.repository.MyListRepository
+import com.dealhunter.app.core.domain.repository.PriceAlertRepository
+import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
+import com.dealhunter.app.core.domain.usecase.GetStoresUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
+data class AlertDialogState(
+    val gameId: String?,      // null = alerta global
+    val gameTitle: String?,
+    val currentAlert: PriceAlert?,
+)
+
 data class MyListUiState(
     val games: List<SavedGame> = emptyList(),
     val isLoading: Boolean = true,
+    val globalAlert: PriceAlert? = null,
+    val gameAlerts: Map<String, PriceAlert> = emptyMap(),
+    val matchingAlertGameIds: Set<String> = emptySet(),
+    val alertDialogState: AlertDialogState? = null,
+    val stores: List<Store> = emptyList(),
 )
 
 @HiltViewModel
 class MyListViewModel @Inject constructor(
     private val myListRepository: MyListRepository,
+    private val priceAlertRepository: PriceAlertRepository,
+    private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase,
+    private val getStoresUseCase: GetStoresUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MyListUiState())
     val uiState: StateFlow<MyListUiState> = _uiState.asStateFlow()
 
     init {
+        observeData()
+        loadStores()
+    }
+
+    private fun observeData() {
+        // Fluxo principal: sempre define isLoading = false ao emitir
         viewModelScope.launch {
-            myListRepository.getSavedGames().collect { games ->
-                _uiState.update { it.copy(games = games, isLoading = false) }
+            myListRepository.getSavedGames()
+                .catch { e -> Timber.e(e, "Erro ao carregar jogos") }
+                .collect { games ->
+                    _uiState.update { state ->
+                        val matchingIds = computeMatchingIds(
+                            games = games,
+                            globalAlert = state.globalAlert,
+                            gameAlertsMap = state.gameAlerts,
+                        )
+                        state.copy(
+                            games = games,
+                            isLoading = false,
+                            matchingAlertGameIds = matchingIds,
+                        )
+                    }
+                }
+        }
+
+        // Fluxo secundário: alertas — não bloqueia o carregamento principal
+        viewModelScope.launch {
+            combine(
+                priceAlertRepository.getGlobalAlert(),
+                priceAlertRepository.getAllGameAlerts(),
+            ) { globalAlert, gameAlertsList ->
+                globalAlert to gameAlertsList.associateBy { it.gameId }
             }
+                .catch { e -> Timber.e(e, "Erro ao observar alertas") }
+                .collect { (globalAlert, gameAlertsMap) ->
+                    _uiState.update { state ->
+                        val matchingIds = computeMatchingIds(
+                            games = state.games,
+                            globalAlert = globalAlert,
+                            gameAlertsMap = gameAlertsMap,
+                        )
+                        state.copy(
+                            globalAlert = globalAlert,
+                            gameAlerts = gameAlertsMap,
+                            matchingAlertGameIds = matchingIds,
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun computeMatchingIds(
+        games: List<SavedGame>,
+        globalAlert: PriceAlert?,
+        gameAlertsMap: Map<String, PriceAlert>,
+    ): Set<String> = games
+        .filter { game ->
+            val alert = gameAlertsMap[game.gameId] ?: globalAlert ?: return@filter false
+            checkPriceAlertsUseCase(game.prices, alert).isNotEmpty()
+        }
+        .map { it.gameId }
+        .toSet()
+
+    private fun loadStores() {
+        viewModelScope.launch {
+            runCatching { getStoresUseCase() }
+                .onSuccess { stores -> _uiState.update { it.copy(stores = stores) } }
+                .onFailure { Timber.e(it, "Erro ao carregar lojas") }
         }
     }
 
@@ -38,6 +124,60 @@ class MyListViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { myListRepository.deleteGame(gameId) }
                 .onFailure { Timber.e(it, "delete failed for $gameId") }
+        }
+    }
+
+    fun openGlobalAlertDialog() {
+        _uiState.update { state ->
+            state.copy(
+                alertDialogState = AlertDialogState(
+                    gameId = null,
+                    gameTitle = null,
+                    currentAlert = state.globalAlert,
+                )
+            )
+        }
+    }
+
+    fun openGameAlertDialog(gameId: String, gameTitle: String) {
+        _uiState.update { state ->
+            state.copy(
+                alertDialogState = AlertDialogState(
+                    gameId = gameId,
+                    gameTitle = gameTitle,
+                    currentAlert = state.gameAlerts[gameId],
+                )
+            )
+        }
+    }
+
+    fun dismissAlertDialog() {
+        _uiState.update { it.copy(alertDialogState = null) }
+    }
+
+    fun saveAlert(alert: PriceAlert) {
+        viewModelScope.launch {
+            runCatching {
+                if (alert.gameId.isEmpty()) {
+                    priceAlertRepository.saveGlobalAlert(alert)
+                } else {
+                    priceAlertRepository.saveGameAlert(alert)
+                }
+            }.onFailure { Timber.e(it, "Erro ao salvar alerta") }
+            dismissAlertDialog()
+        }
+    }
+
+    fun deleteAlert(gameId: String?) {
+        viewModelScope.launch {
+            runCatching {
+                if (gameId == null || gameId.isEmpty()) {
+                    priceAlertRepository.clearGlobalAlert()
+                } else {
+                    priceAlertRepository.deleteGameAlert(gameId)
+                }
+            }.onFailure { Timber.e(it, "Erro ao remover alerta") }
+            dismissAlertDialog()
         }
     }
 }

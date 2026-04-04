@@ -64,7 +64,7 @@ fun HomeScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "DealHunter",
+                        "GameHunter",
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )

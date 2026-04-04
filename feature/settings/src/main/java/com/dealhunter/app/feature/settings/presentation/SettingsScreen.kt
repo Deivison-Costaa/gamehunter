@@ -12,16 +12,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -41,6 +47,14 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.notificationTestTriggered) {
+        if (uiState.notificationTestTriggered) {
+            snackbarHostState.showSnackbar("Verificação de alertas iniciada. Notificação chegará em instantes se houver deals.")
+            viewModel.onDismissNotificationTestFeedback()
+        }
+    }
 
     if (uiState.showRestartDialog) {
         RestartDialog(
@@ -54,6 +68,7 @@ fun SettingsScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Configurações") },
@@ -112,6 +127,26 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            // ── Notificações section ───────────────────────────────────────────
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Notificações",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+            Button(
+                onClick = viewModel::onTestPriceAlerts,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Notifications,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+                Text("Testar alertas de preço agora")
+            }
+
             // ── About section ──────────────────────────────────────────────────
             Spacer(Modifier.height(8.dp))
             Text(
@@ -121,7 +156,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(
-                text = "DealHunter v2.0 — Rastreador de preços de jogos",
+                text = "GameHunter v2.0 — Rastreador de preços de jogos",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

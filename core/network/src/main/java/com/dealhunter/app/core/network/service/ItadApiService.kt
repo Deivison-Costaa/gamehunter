@@ -30,6 +30,7 @@ interface ItadApiService {
     suspend fun getPrices(
         @Query("country") country: String = "BR",
         @Query("deals") deals: Boolean? = null,
+        @Query("shops") shops: String? = null,
         @Body ids: List<String>,
     ): List<ItadPriceDto>
 

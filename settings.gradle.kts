@@ -19,7 +19,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DealHunter"
+rootProject.name = "GameHunter"
 
 include(":app")
 

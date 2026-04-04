@@ -11,4 +11,10 @@ data class AlertLogEntity(
     val currentPrice: Double,
     val channels: String = "[]",  // JSON List<String>
     val sentAt: Long = System.currentTimeMillis(),
+    val storeName: String = "",
+    val storeId: String = "",
+    val alertType: String = "",   // "PERCENTAGE" ou "MAX_PRICE"
+    val threshold: Double = 0.0,
+    val discount: Int = 0,
+    val dealUrl: String = "",
 )

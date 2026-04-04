@@ -6,6 +6,7 @@ import com.dealhunter.app.core.data.database.DealHunterDatabase
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
 import com.dealhunter.app.core.data.database.dao.DealDao
 import com.dealhunter.app.core.data.database.dao.GameDao
+import com.dealhunter.app.core.data.database.dao.PriceAlertDao
 import com.dealhunter.app.core.data.database.dao.PriceHistoryDao
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
 import com.dealhunter.app.core.data.database.dao.SearchHistoryDao
@@ -35,4 +36,5 @@ object DatabaseModule {
     @Provides fun provideSearchHistoryDao(db: DealHunterDatabase): SearchHistoryDao = db.searchHistoryDao()
     @Provides fun provideAlertLogDao(db: DealHunterDatabase): AlertLogDao = db.alertLogDao()
     @Provides fun providePriceHistoryDao(db: DealHunterDatabase): PriceHistoryDao = db.priceHistoryDao()
+    @Provides fun providePriceAlertDao(db: DealHunterDatabase): PriceAlertDao = db.priceAlertDao()
 }

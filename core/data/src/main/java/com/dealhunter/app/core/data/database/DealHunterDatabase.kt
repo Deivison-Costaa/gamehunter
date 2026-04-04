@@ -7,6 +7,7 @@ import com.dealhunter.app.core.data.database.converter.Converters
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
 import com.dealhunter.app.core.data.database.dao.DealDao
 import com.dealhunter.app.core.data.database.dao.GameDao
+import com.dealhunter.app.core.data.database.dao.PriceAlertDao
 import com.dealhunter.app.core.data.database.dao.PriceHistoryDao
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
 import com.dealhunter.app.core.data.database.dao.SearchHistoryDao
@@ -14,6 +15,7 @@ import com.dealhunter.app.core.data.database.dao.WishlistDao
 import com.dealhunter.app.core.data.database.entity.AlertLogEntity
 import com.dealhunter.app.core.data.database.entity.DealEntity
 import com.dealhunter.app.core.data.database.entity.GameEntity
+import com.dealhunter.app.core.data.database.entity.PriceAlertEntity
 import com.dealhunter.app.core.data.database.entity.PriceHistoryEntity
 import com.dealhunter.app.core.data.database.entity.SavedGameEntity
 import com.dealhunter.app.core.data.database.entity.SearchHistoryEntity
@@ -28,8 +30,9 @@ import com.dealhunter.app.core.data.database.entity.WishlistEntity
         SearchHistoryEntity::class,
         AlertLogEntity::class,
         PriceHistoryEntity::class,
+        PriceAlertEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -41,4 +44,5 @@ abstract class DealHunterDatabase : RoomDatabase() {
     abstract fun searchHistoryDao(): SearchHistoryDao
     abstract fun alertLogDao(): AlertLogDao
     abstract fun priceHistoryDao(): PriceHistoryDao
+    abstract fun priceAlertDao(): PriceAlertDao
 }

@@ -25,6 +25,7 @@ import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.network.mapper.EpicMapper
 import com.dealhunter.app.core.network.mapper.FreeToGameMapper
 import com.dealhunter.app.core.network.mapper.GamerPowerMapper
+import com.dealhunter.app.core.network.dto.itad.ItadDealDto
 import com.dealhunter.app.core.network.mapper.ItadMapper
 import com.dealhunter.app.core.network.service.EpicFreeGamesApiService
 import com.dealhunter.app.core.network.service.FreeToGameApiService
@@ -124,6 +125,10 @@ class GameRepositoryImpl @Inject constructor(
 
         pricesResponse.firstOrNull { it.id == gameId }
             ?.deals
+            ?.filter { item ->
+                !item.shop.name.contains("Epic", ignoreCase = true) &&
+                    (item.drm.isEmpty() || item.drm.any { it.name.contains("Steam", ignoreCase = true) })
+            }
             ?.map { item ->
                 val (slPrice, slCut) = storeLowMap[item.shop.id] ?: (null to 0)
                 Price(
@@ -255,7 +260,12 @@ class GameRepositoryImpl @Inject constructor(
         }
         return try {
             val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "trending")
-            val deals = with(ItadMapper) { response.list.take(limit).map { it.toDomain() } }
+            val deals = with(ItadMapper) {
+                response.list
+                    .filter { it.isSteamNonEpic() }
+                    .take(limit)
+                    .map { it.toDomain() }
+            }
             val enriched = enrichDealsWithCovers(deals)
             if (offset == 0) dealDao.upsertAll(enriched.map { it.toEntity() })
             enriched
@@ -270,6 +280,7 @@ class GameRepositoryImpl @Inject constructor(
         val response = itadApiService.getDeals(offset = offset, limit = limit * 3)
         val deals = with(ItadMapper) {
             response.list
+                .filter { it.isSteamNonEpic() }
                 .sortedByDescending { it.deal.timestamp }
                 .take(limit)
                 .map { it.toDomain() }
@@ -284,7 +295,7 @@ class GameRepositoryImpl @Inject constructor(
         val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "price")
         val deals = with(ItadMapper) {
             response.list
-                .filter { it.deal.price.amount > 0 } // exclude free
+                .filter { it.deal.price.amount > 0 && it.isSteamNonEpic() } // exclude free and non-Steam/Epic
                 .take(limit)
                 .map { it.toDomain() }
         }
@@ -305,7 +316,7 @@ class GameRepositoryImpl @Inject constructor(
             val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "-cut")
             val deals = with(ItadMapper) {
                 response.list
-                    .filter { it.deal.cut >= 50 }
+                    .filter { it.deal.cut >= 50 && it.isSteamNonEpic() }
                     .take(limit)
                     .map { it.toDomain().copy(isAllTimeLow = it.deal.flag == "H") }
             }
@@ -335,7 +346,12 @@ class GameRepositoryImpl @Inject constructor(
         val deals = pricesWithDeals
             .filter { it.deals.isNotEmpty() }
             .mapNotNull { priceDto ->
-                val bestDeal = priceDto.deals.minByOrNull { it.price.amount } ?: return@mapNotNull null
+                val bestDeal = priceDto.deals
+                    .filter { d ->
+                        !d.shop.name.contains("Epic", ignoreCase = true) &&
+                            (d.drm.isEmpty() || d.drm.any { it.name.contains("Steam", ignoreCase = true) })
+                    }
+                    .minByOrNull { it.price.amount } ?: return@mapNotNull null
                 Deal(
                     id = priceDto.id,
                     gameId = priceDto.id,
@@ -432,6 +448,14 @@ class GameRepositoryImpl @Inject constructor(
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    // Aceita deals sem DRM listado (Nuuvem, GMG, etc.) ou com Steam DRM explícito.
+    // Exclui apenas se DRM for explicitamente não-Steam (GOG, Epic DRM, etc.) ou loja Epic.
+    private fun ItadDealDto.isSteamNonEpic(): Boolean {
+        val isNotEpicStore = !deal.shop.name.contains("Epic", ignoreCase = true)
+        val isSteamDrm = deal.drm.isEmpty() || deal.drm.any { it.name.contains("Steam", ignoreCase = true) }
+        return isNotEpicStore && isSteamDrm
+    }
 
     private fun isCacheExpired(cachedAt: Long, ttlMs: Long): Boolean =
         System.currentTimeMillis() - cachedAt > ttlMs

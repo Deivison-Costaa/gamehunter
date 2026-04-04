@@ -1,6 +1,9 @@
 package com.dealhunter.app.feature.mylist.presentation
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkRemove
+import androidx.compose.material.icons.filled.NotificationAdd
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +59,9 @@ import com.dealhunter.app.core.ui.theme.PriceCardSmallTextStyle
 import com.dealhunter.app.core.ui.theme.PriceCardTextStyle
 import com.dealhunter.app.core.ui.theme.SurfaceVariant
 import com.dealhunter.app.core.ui.util.PriceFormatter
+import com.dealhunter.app.feature.mylist.presentation.components.PriceAlertDialog
+
+private val CyanAccent = Color(0xFF00E5C8)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +72,19 @@ fun MyListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    // Dialog de alerta
+    uiState.alertDialogState?.let { dialogState ->
+        PriceAlertDialog(
+            gameId = dialogState.gameId,
+            gameTitle = dialogState.gameTitle,
+            currentAlert = dialogState.currentAlert,
+            stores = uiState.stores,
+            onSave = { alert -> viewModel.saveAlert(alert) },
+            onDelete = { viewModel.deleteAlert(dialogState.gameId) },
+            onDismiss = { viewModel.dismissAlertDialog() },
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -70,6 +93,20 @@ fun MyListScreen(
                         "Minha Lista (${uiState.games.size})",
                         color = MaterialTheme.colorScheme.onBackground,
                     )
+                },
+                actions = {
+                    // Botão de alerta global
+                    IconButton(onClick = { viewModel.openGlobalAlertDialog() }) {
+                        Icon(
+                            imageVector = if (uiState.globalAlert?.isEnabled == true)
+                                Icons.Default.Notifications
+                            else
+                                Icons.Default.NotificationAdd,
+                            contentDescription = "Alerta global",
+                            tint = if (uiState.globalAlert?.isEnabled == true) CyanAccent
+                            else MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -124,8 +161,10 @@ fun MyListScreen(
                     items(uiState.games, key = { it.gameId }) { game ->
                         SavedGameCard(
                             game = game,
+                            hasMatchingAlert = game.gameId in uiState.matchingAlertGameIds,
                             onClick = { onGameClick(game.gameId) },
                             onDelete = { viewModel.deleteGame(game.gameId) },
+                            onAlertClick = { viewModel.openGameAlertDialog(game.gameId, game.title) },
                         )
                     }
                 }
@@ -134,17 +173,25 @@ fun MyListScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SavedGameCard(
     game: SavedGame,
+    hasMatchingAlert: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
+    onAlertClick: () -> Unit,
 ) {
     val cheapest = game.prices.minByOrNull { it.current }
     val discount = cheapest?.cut ?: 0
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onAlertClick,
+            ),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = SurfaceVariant,
@@ -188,6 +235,20 @@ private fun SavedGameCard(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(8.dp),
+                    )
+                }
+                // Alert indicator bottom-right
+                if (hasMatchingAlert) {
+                    Icon(
+                        imageVector = Icons.Default.Notifications,
+                        contentDescription = "Promoção no seu alerta",
+                        tint = CyanAccent,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(6.dp)
+                            .size(26.dp)
+                            .background(Color(0xCC080B14), CircleShape)
+                            .padding(4.dp),
                     )
                 }
             }

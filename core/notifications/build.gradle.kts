@@ -37,6 +37,8 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 
     api(project(":core:domain"))
+    implementation(project(":core:data"))
+    implementation(project(":core:network"))
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)

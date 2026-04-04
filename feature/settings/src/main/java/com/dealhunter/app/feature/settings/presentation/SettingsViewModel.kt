@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.usecase.CheckApiKeyUseCase
 import com.dealhunter.app.core.domain.usecase.SaveApiKeyUseCase
+import com.dealhunter.app.core.notifications.PriceAlertScheduler
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,7 @@ data class SettingsUiState(
     val currentItadKey: String = "",
     val showRestartDialog: Boolean = false,
     val savedGamesCount: Int = 0,
+    val notificationTestTriggered: Boolean = false,
 )
 
 @HiltViewModel
@@ -29,6 +31,7 @@ class SettingsViewModel @Inject constructor(
     private val saveApiKeyUseCase: SaveApiKeyUseCase,
     private val checkApiKeyUseCase: CheckApiKeyUseCase,
     private val apiKeyRepository: ApiKeyRepository,
+    private val priceAlertScheduler: PriceAlertScheduler,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -73,5 +76,14 @@ class SettingsViewModel @Inject constructor(
     fun onConfirmRestart(rebirth: () -> Unit) {
         _uiState.update { it.copy(showRestartDialog = false) }
         rebirth()
+    }
+
+    fun onTestPriceAlerts() {
+        priceAlertScheduler.runNow()
+        _uiState.update { it.copy(notificationTestTriggered = true) }
+    }
+
+    fun onDismissNotificationTestFeedback() {
+        _uiState.update { it.copy(notificationTestTriggered = false) }
     }
 }

@@ -54,7 +54,9 @@ class DealsPagingSource(
                             // S = Lowest store price
                             DealFlagFilter.LOWEST_STORE_PRICE -> deal.deal.flag == "S"
                         }
-                        meetsDiscount && meetsMaxPrice && meetsMinPrice && meetsFlag
+                        val isNotEpic = !deal.deal.shop.name.contains("Epic", ignoreCase = true)
+                        val isSteamDrm = deal.deal.drm.isEmpty() || deal.deal.drm.any { it.name.contains("Steam", ignoreCase = true) }
+                        meetsDiscount && meetsMaxPrice && meetsMinPrice && meetsFlag && isNotEpic && isSteamDrm
                     }
                     .map { it.toDomain() }
             }
