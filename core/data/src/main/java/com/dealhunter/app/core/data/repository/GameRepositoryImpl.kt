@@ -32,8 +32,13 @@ import com.dealhunter.app.core.network.service.FreeToGameApiService
 import com.dealhunter.app.core.network.service.GamerPowerApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.RawgApiService
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -58,7 +63,10 @@ class GameRepositoryImpl @Inject constructor(
     private companion object {
         const val DEALS_TTL_MS = 5 * 60 * 1_000L       // 5 min
         const val GAME_TTL_MS = 24 * 60 * 60 * 1_000L  // 24h
+        const val MAX_COVER_ENRICHMENTS = 5
     }
+
+    private val coverSemaphore = Semaphore(3)
 
     override suspend fun getGame(gameId: String): Game? {
         val cached = gameDao.getById(gameId)
@@ -244,7 +252,7 @@ class GameRepositoryImpl @Inject constructor(
         config = PagingConfig(pageSize = 20, enablePlaceholders = false),
         pagingSourceFactory = {
             if (filter.sortBy == "trending") {
-                PopularDealsPagingSource(itadApiService, filter)
+                PopularDealsPagingSource(itadApiService, filter, gameDao)
             } else {
                 DealsPagingSource(itadApiService, filter)
             }
@@ -422,28 +430,64 @@ class GameRepositoryImpl @Inject constructor(
     }
 
     /**
-     * For deals missing a cover image, try to fetch info from ITAD
-     * to get banners or fallback to Steam CDN via appid.
+     * For deals missing a cover image, check the local DB cache first,
+     * then fetch from ITAD (limited to [MAX_COVER_ENRICHMENTS] per batch,
+     * with concurrency capped by [coverSemaphore] to avoid rate limiting).
      */
     private suspend fun enrichDealsWithCovers(deals: List<Deal>): List<Deal> {
         val missing = deals.filter { it.coverUrl.isNullOrBlank() }
         if (missing.isEmpty()) return deals
 
-        return deals.map { deal ->
-            if (!deal.coverUrl.isNullOrBlank()) return@map deal
-            try {
-                val info = itadApiService.getGameInfo(deal.id)
-                val coverUrl = info.assets?.banner600
-                    ?: info.assets?.banner400
-                    ?: info.assets?.banner300
-                    ?: info.assets?.banner145
-                    ?: info.assets?.boxart
-                    ?: info.appid?.let { "https://cdn.akamai.steamstatic.com/steam/apps/$it/header.jpg" }
-                deal.copy(coverUrl = coverUrl)
-            } catch (e: Exception) {
-                Timber.d(e, "Could not enrich cover for deal=${deal.id}")
-                deal
+        // 1. Try to resolve covers from local DB cache (no network)
+        val cachedCovers = mutableMapOf<String, String>()
+        for (deal in missing) {
+            val cached = gameDao.getById(deal.id)
+            if (!cached?.coverUrl.isNullOrBlank()) {
+                cachedCovers[deal.id] = cached!!.coverUrl!!
             }
+        }
+
+        // 2. For remaining, fetch from API (capped to avoid rate limits)
+        val stillMissing = missing.filter { it.id !in cachedCovers }
+            .take(MAX_COVER_ENRICHMENTS)
+
+        val fetchedCovers = coroutineScope {
+            stillMissing.map { deal ->
+                async {
+                    coverSemaphore.withPermit {
+                        try {
+                            val info = itadApiService.getGameInfo(deal.id)
+                            val coverUrl = info.assets?.banner600
+                                ?: info.assets?.banner400
+                                ?: info.assets?.banner300
+                                ?: info.assets?.banner145
+                                ?: info.assets?.boxart
+                                ?: info.appid?.let { "https://cdn.akamai.steamstatic.com/steam/apps/$it/header.jpg" }
+                            if (coverUrl != null) {
+                                gameDao.upsert(
+                                    GameEntity(
+                                        id = deal.id,
+                                        title = deal.title,
+                                        coverUrl = coverUrl,
+                                        cachedAt = System.currentTimeMillis(),
+                                    ),
+                                )
+                            }
+                            deal.id to coverUrl
+                        } catch (e: Exception) {
+                            Timber.d(e, "Could not enrich cover for deal=${deal.id}")
+                            deal.id to null
+                        }
+                    }
+                }
+            }.awaitAll().toMap()
+        }
+
+        val allCovers = cachedCovers + fetchedCovers.filterValues { it != null }.mapValues { it.value!! }
+
+        return deals.map { deal ->
+            val cover = allCovers[deal.id]
+            if (cover != null) deal.copy(coverUrl = cover) else deal
         }
     }
 

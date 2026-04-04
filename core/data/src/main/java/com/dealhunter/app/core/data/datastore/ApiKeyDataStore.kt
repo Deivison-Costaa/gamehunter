@@ -71,20 +71,41 @@ class ApiKeyDataStore @Inject constructor(
         _steamKey.value = key
     }
 
-    private fun createEncryptedPrefs(): SharedPreferences = try {
+    private fun createEncryptedPrefs(): SharedPreferences {
+        return try {
+            buildEncryptedPrefs()
+        } catch (e: Exception) {
+            Timber.e(e, "EncryptedSharedPreferences corrupted, attempting recovery")
+            recoverEncryptedPrefs()
+        }
+    }
+
+    private fun buildEncryptedPrefs(): SharedPreferences {
         val masterKey = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
-        EncryptedSharedPreferences.create(
+        return EncryptedSharedPreferences.create(
             context,
             PREFS_FILE_NAME,
             masterKey,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
         )
-    } catch (e: Exception) {
-        Timber.e(e, "Failed to create EncryptedSharedPreferences, falling back to plain")
-        context.getSharedPreferences(PREFS_FILE_NAME + "_plain", Context.MODE_PRIVATE)
+    }
+
+    private fun recoverEncryptedPrefs(): SharedPreferences {
+        try {
+            context.deleteSharedPreferences(PREFS_FILE_NAME)
+        } catch (_: Exception) {
+            val prefsFile = java.io.File(context.filesDir.parent, "shared_prefs/$PREFS_FILE_NAME.xml")
+            prefsFile.delete()
+        }
+        return try {
+            buildEncryptedPrefs()
+        } catch (e: Exception) {
+            Timber.e(e, "EncryptedSharedPreferences recovery failed, falling back to plain prefs")
+            context.getSharedPreferences(PREFS_FILE_NAME + "_plain", Context.MODE_PRIVATE)
+        }
     }
 
     private companion object {

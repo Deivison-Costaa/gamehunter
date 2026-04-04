@@ -16,4 +16,7 @@ interface AlertLogDao {
 
     @Query("SELECT COUNT(*) FROM alert_log WHERE gameId = :gameId")
     suspend fun countByGame(gameId: String): Int
+
+    @Query("DELETE FROM alert_log WHERE sentAt < :beforeMillis")
+    suspend fun deleteOlderThan(beforeMillis: Long)
 }

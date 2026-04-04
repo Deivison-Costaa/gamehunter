@@ -2,6 +2,8 @@ package com.dealhunter.app.core.data.repository.paging
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
+import com.dealhunter.app.core.data.database.dao.GameDao
+import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.network.service.ItadApiService
@@ -14,12 +16,14 @@ import timber.log.Timber
 class PopularDealsPagingSource(
     private val itadApiService: ItadApiService,
     private val filter: DealsFilter,
+    private val gameDao: GameDao,
     private val pageSize: Int = 20,
 ) : PagingSource<Int, Deal>() {
 
     companion object {
         private const val POPULAR_BATCH = 50
         private const val PRICES_CHUNK = 50
+        private const val MAX_COVER_ENRICHMENTS = 5
     }
 
     override fun getRefreshKey(state: PagingState<Int, Deal>): Int? =
@@ -95,8 +99,16 @@ class PopularDealsPagingSource(
                 }
                 .sortedBy { it.rank }
 
-            // Enrich with covers
-            val enriched = deals.map { deal ->
+            // Enrich with covers: DB cache first, then limited API calls
+            val cachedCovers = mutableMapOf<String, String>()
+            for (deal in deals) {
+                val cached = gameDao.getById(deal.id)
+                if (!cached?.coverUrl.isNullOrBlank()) {
+                    cachedCovers[deal.id] = cached!!.coverUrl!!
+                }
+            }
+            val toFetch = deals.filter { it.id !in cachedCovers }.take(MAX_COVER_ENRICHMENTS)
+            for (deal in toFetch) {
                 try {
                     val info = itadApiService.getGameInfo(deal.id)
                     val coverUrl = info.assets?.banner600
@@ -107,10 +119,15 @@ class PopularDealsPagingSource(
                         ?: info.appid?.let {
                             "https://cdn.akamai.steamstatic.com/steam/apps/$it/header.jpg"
                         }
-                    deal.copy(coverUrl = coverUrl)
-                } catch (_: Exception) {
-                    deal
-                }
+                    if (coverUrl != null) {
+                        cachedCovers[deal.id] = coverUrl
+                        gameDao.upsert(GameEntity(id = deal.id, title = deal.title, coverUrl = coverUrl, cachedAt = System.currentTimeMillis()))
+                    }
+                } catch (_: Exception) { /* skip */ }
+            }
+            val enriched = deals.map { deal ->
+                val cover = cachedCovers[deal.id]
+                if (cover != null) deal.copy(coverUrl = cover) else deal
             }
 
             LoadResult.Page(
