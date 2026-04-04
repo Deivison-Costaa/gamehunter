@@ -90,7 +90,7 @@ fun MyListScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "Minha Lista (${uiState.games.size})",
+                        "Lista (${uiState.games.size})",
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                 },

@@ -144,9 +144,7 @@ fun DealHunterNavGraph(
 
         composable(route = Screen.Stores.route) {
             StoresScreen(
-                onStoreClick = { storeId ->
-                    navController.navigate("${Screen.Deals.route}?storeId=$storeId")
-                },
+                onStoreClick = { navController.navigate(Screen.Deals.route) },
             )
         }
 

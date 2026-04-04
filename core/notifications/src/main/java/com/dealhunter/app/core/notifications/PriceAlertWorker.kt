@@ -1,8 +1,13 @@
 package com.dealhunter.app.core.notifications
 
+import android.app.Notification
 import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
@@ -49,9 +54,34 @@ class PriceAlertWorker @AssistedInject constructor(
 
     companion object {
         const val KEY_BYPASS_DEDUP = "bypass_dedup"
+        private const val WORKER_NOTIFICATION_ID = 2001
     }
 
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val notification = buildWorkerNotification()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(
+                WORKER_NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            )
+        } else {
+            ForegroundInfo(WORKER_NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun buildWorkerNotification(): Notification =
+        NotificationCompat.Builder(applicationContext, PriceAlertNotificationChannel.WORKER_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("GameHunter")
+            .setContentText("Verificando preços...")
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setSilent(true)
+            .build()
+
     override suspend fun doWork(): Result = runCatching {
+        runCatching { setForeground(getForegroundInfo()) }
+            .onFailure { Timber.w(it, "Nao foi possivel promover worker para foreground") }
         val bypassDedup = inputData.getBoolean(KEY_BYPASS_DEDUP, false)
         val allGames = savedGameDao.getAllOnce()
         if (allGames.isEmpty()) return Result.success()

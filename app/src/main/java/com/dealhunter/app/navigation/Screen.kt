@@ -57,7 +57,7 @@ val bottomNavItems = listOf(
     ),
     BottomNavItem(
         screen = Screen.MyList,
-        label = "Minha Lista",
+        label = "Lista",
         icon = Icons.Rounded.BookmarkBorder,
     ),
     BottomNavItem(

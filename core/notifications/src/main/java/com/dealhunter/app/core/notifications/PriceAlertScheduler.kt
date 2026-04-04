@@ -5,6 +5,7 @@ import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -44,6 +45,7 @@ class PriceAlertScheduler @Inject constructor(
     /** Dispara o worker imediatamente ignorando o dedup de 22h (para testes). */
     fun runNow() {
         val request = OneTimeWorkRequestBuilder<PriceAlertWorker>()
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .setInputData(workDataOf(PriceAlertWorker.KEY_BYPASS_DEDUP to true))
             .build()
         WorkManager.getInstance(context).enqueue(request)

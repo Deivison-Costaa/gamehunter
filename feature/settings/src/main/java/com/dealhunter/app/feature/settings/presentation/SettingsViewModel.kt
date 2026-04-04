@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.usecase.CheckApiKeyUseCase
 import com.dealhunter.app.core.domain.usecase.SaveApiKeyUseCase
+import com.dealhunter.app.core.notifications.PriceAlertNotifier
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,6 +33,7 @@ class SettingsViewModel @Inject constructor(
     private val checkApiKeyUseCase: CheckApiKeyUseCase,
     private val apiKeyRepository: ApiKeyRepository,
     private val priceAlertScheduler: PriceAlertScheduler,
+    private val priceAlertNotifier: PriceAlertNotifier,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -79,6 +81,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onTestPriceAlerts() {
+        priceAlertNotifier.notifyTest()
         priceAlertScheduler.runNow()
         _uiState.update { it.copy(notificationTestTriggered = true) }
     }

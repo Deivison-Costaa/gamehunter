@@ -3,12 +3,6 @@ package com.dealhunter.app.navigation
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -58,7 +52,6 @@ fun BottomNavBar(
         modifier = modifier,
         containerColor = containerColor,
         tonalElevation = 0.dp,
-        windowInsets = WindowInsets(0),
     ) {
         bottomNavItems.forEach { item ->
             val selected = activeTabRoute == item.screen.route

@@ -96,6 +96,21 @@
             </intent-filter>
         </activity>
 
+        <!-- Re-agenda o worker após reboot do dispositivo -->
+        <receiver
+            android:name="com.dealhunter.app.core.notifications.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Declara foregroundServiceType para o WorkManager (obrigatório no Android 14+ / API 34+) -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
         <!-- Desabilita auto-init do WorkManager para usar HiltWorkerFactory via Configuration.Provider -->
         <provider
             android:name="androidx.startup.InitializationProvider"

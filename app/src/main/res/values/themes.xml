@@ -4,6 +4,5 @@
     <!-- Base theme: no action bar — Compose takes over from here -->
     <style name="Theme.DealHunter" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
-        <item name="android:windowTranslucentNavigation">true</item>
     </style>
 </resources>

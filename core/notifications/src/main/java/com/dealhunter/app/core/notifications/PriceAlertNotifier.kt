@@ -24,6 +24,18 @@ class PriceAlertNotifier @Inject constructor(
     private val notificationManager =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
+    fun notifyTest() {
+        val notification = NotificationCompat.Builder(context, PriceAlertNotificationChannel.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("🔔 Notificação de teste")
+            .setContentText("As notificações do GameHunter estão funcionando!")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+
+        notificationManager.notify(NOTIFICATION_ID + 1, notification)
+    }
+
     fun notifyDeals(matches: List<MatchingDeal>) {
         if (matches.isEmpty()) return
 

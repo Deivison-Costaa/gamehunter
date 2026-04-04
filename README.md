@@ -25,7 +25,7 @@ Aplicativo Android para rastreamento de preços de jogos, ofertas históricas, j
 - **Bundles ativos** — lista bundles que contêm o jogo com data de expiração
 - **Jogos grátis** — Epic Games Store (semanal), GamerPower giveaways e Free-to-Play
 - **Avaliações** — Steam (barra de progresso colorida) + OpenCritic (tier badge)
-- **Minha Lista** — salva jogos localmente com snapshot de preços
+- **Lista** — salva jogos localmente com snapshot de preços
 - **Busca** — pesquisa paginada no catálogo ITAD
 - **Vouchers** — exibe cupons disponíveis em cada loja
 - **Pull-to-refresh** em todas as telas principais

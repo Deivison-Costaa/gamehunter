@@ -114,7 +114,6 @@ dependencies {
 
     // Logging
     implementation(libs.timber)
-    debugImplementation(libs.leakcanary.android)
 
     // Process restart
     implementation(libs.process.phoenix)
