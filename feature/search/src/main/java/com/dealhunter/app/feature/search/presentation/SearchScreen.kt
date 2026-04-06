@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -141,6 +142,18 @@ fun SearchScreen(
                                         modifier = Modifier.fillMaxWidth().padding(8.dp),
                                         contentAlignment = Alignment.Center,
                                     ) { CircularProgressIndicator() }
+                                }
+                            }
+                            if (results.loadState.append is LoadState.Error) {
+                                item {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        TextButton(onClick = { results.retry() }) {
+                                            Text("Tentar novamente")
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -32,6 +32,8 @@ data class AlertDialogState(
 data class MyListUiState(
     val games: List<SavedGame> = emptyList(),
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
+    val error: String? = null,
     val globalAlert: PriceAlert? = null,
     val gameAlerts: Map<String, PriceAlert> = emptyMap(),
     val matchingAlertGameIds: Set<String> = emptySet(),
@@ -63,7 +65,10 @@ class MyListViewModel @Inject constructor(
         // Fluxo principal: sempre define isLoading = false ao emitir
         viewModelScope.launch {
             myListRepository.getSavedGames()
-                .catch { e -> Timber.e(e, "Erro ao carregar jogos") }
+                .catch { e ->
+                    Timber.e(e, "Erro ao carregar jogos")
+                    _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar jogos") }
+                }
                 .collect { games ->
                     _uiState.update { state ->
                         val matchingIds = computeMatchingIds(
@@ -118,30 +123,40 @@ class MyListViewModel @Inject constructor(
         .map { it.gameId }
         .toSet()
 
-    private fun refreshStalePrices() {
+    fun onRefresh() {
         viewModelScope.launch {
-            val games = runCatching { myListRepository.getSavedGames().first() }.getOrNull()
-                ?: return@launch
-
-            val now = System.currentTimeMillis()
-            val staleIds = games
-                .filter { game ->
-                    val updatedAt = game.pricesUpdatedAt?.toEpochMilli() ?: 0L
-                    game.prices.isEmpty() || (now - updatedAt) > PRICE_STALE_THRESHOLD_MS
-                }
-                .map { it.gameId }
-
-            if (staleIds.isEmpty()) return@launch
-
-            runCatching {
-                val batchPrices = gameRepository.getGamePricesBatch(staleIds)
-                batchPrices.forEach { (gameId, prices) ->
-                    if (prices.isNotEmpty()) {
-                        myListRepository.savePriceSnapshot(gameId, prices)
-                    }
-                }
-            }.onFailure { Timber.e(it, "Erro ao atualizar preços em batch") }
+            _uiState.update { it.copy(isRefreshing = true) }
+            refreshStalePricesInternal()
+            _uiState.update { it.copy(isRefreshing = false) }
         }
+    }
+
+    private fun refreshStalePrices() {
+        viewModelScope.launch { refreshStalePricesInternal() }
+    }
+
+    private suspend fun refreshStalePricesInternal() {
+        val games = runCatching { myListRepository.getSavedGames().first() }.getOrNull()
+            ?: return
+
+        val now = System.currentTimeMillis()
+        val staleIds = games
+            .filter { game ->
+                val updatedAt = game.pricesUpdatedAt?.toEpochMilli() ?: 0L
+                game.prices.isEmpty() || (now - updatedAt) > PRICE_STALE_THRESHOLD_MS
+            }
+            .map { it.gameId }
+
+        if (staleIds.isEmpty()) return
+
+        runCatching {
+            val batchPrices = gameRepository.getGamePricesBatch(staleIds)
+            batchPrices.forEach { (gameId, prices) ->
+                if (prices.isNotEmpty()) {
+                    myListRepository.savePriceSnapshot(gameId, prices)
+                }
+            }
+        }.onFailure { Timber.e(it, "Erro ao atualizar preços em batch") }
     }
 
     private fun loadStores() {

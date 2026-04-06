@@ -4,6 +4,7 @@ import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.network.service.ItadApiService
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import timber.log.Timber
 import javax.inject.Inject
@@ -18,15 +19,20 @@ class ApiKeyRepositoryImpl @Inject constructor(
     override fun isItadConfigured(): Flow<Boolean> =
         apiKeyDataStore.getItadKey().map { !it.isNullOrBlank() }
 
-    override suspend fun validateItadKey(key: String): Boolean = try {
-        // Temporarily use the provided key in a search call; the interceptor uses stored key,
-        // so we call the service with a different approach — we validate by appending the key
-        // directly. Here we just do a real API call and check it doesn't throw.
-        val results = itadApiService.searchGames("a", results = 1)
-        true
-    } catch (e: Exception) {
-        Timber.w(e, "ITAD key validation failed")
-        false
+    override suspend fun validateItadKey(key: String): Boolean {
+        // The ApiKeyInterceptor reads the key from DataStore, so we temporarily swap
+        // the stored key to validate the candidate key directly against the API.
+        val previousKey = apiKeyDataStore.getItadKey().first()
+        apiKeyDataStore.saveItadKey(key)
+        return try {
+            itadApiService.searchGames("a", results = 1)
+            true
+        } catch (e: Exception) {
+            Timber.w(e, "ITAD key validation failed for provided key")
+            // Restore previous key so we don't overwrite a working key with an invalid one
+            if (previousKey != null) apiKeyDataStore.saveItadKey(previousKey) else apiKeyDataStore.clearItadKey()
+            false
+        }
     }
 
     override suspend fun saveItadKey(key: String) = apiKeyDataStore.saveItadKey(key)

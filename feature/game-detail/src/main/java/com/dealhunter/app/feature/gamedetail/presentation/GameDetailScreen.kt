@@ -164,6 +164,7 @@ fun GameDetailScreen(
                     GameDetailContent(
                         game = uiState.game,
                         prices = uiState.prices,
+                        pricesError = uiState.pricesError,
                         allTimeLow = uiState.allTimeLow,
                         priceHistory = uiState.priceHistory,
                         screenshots = uiState.screenshots,
@@ -180,6 +181,7 @@ fun GameDetailScreen(
 private fun GameDetailContent(
     game: Game?,
     prices: List<Price>,
+    pricesError: Boolean = false,
     allTimeLow: AllTimeLow?,
     priceHistory: List<PriceHistory>,
     screenshots: List<String>,
@@ -317,9 +319,11 @@ private fun GameDetailContent(
                 }
             } else {
                 Text(
-                    text = "Nenhum preço disponível no momento",
+                    text = if (pricesError) "Erro ao carregar preços. Tente novamente mais tarde."
+                    else "Nenhum preço disponível no momento",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    color = if (pricesError) MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+                    else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                 )
             }
 

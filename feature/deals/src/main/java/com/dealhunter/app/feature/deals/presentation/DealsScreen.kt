@@ -2,9 +2,12 @@ package com.dealhunter.app.feature.deals.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -18,8 +21,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -89,16 +94,38 @@ fun DealsScreen(
             return@Scaffold
         }
 
-        Box(
+        PullToRefreshBox(
+            isRefreshing = deals.loadState.refresh is LoadState.Loading && deals.itemCount > 0,
+            onRefresh = { deals.refresh() },
             modifier = modifier.fillMaxSize().padding(paddingValues),
         ) {
-            when (deals.loadState.refresh) {
-                is LoadState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                is LoadState.Error -> ErrorState(
-                    message = (deals.loadState.refresh as LoadState.Error).error.message ?: "Erro",
-                    onRetry = { deals.retry() },
-                    modifier = Modifier.align(Alignment.Center),
-                )
+            when {
+                deals.loadState.refresh is LoadState.Loading && deals.itemCount == 0 ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                deals.loadState.refresh is LoadState.Error ->
+                    ErrorState(
+                        message = (deals.loadState.refresh as LoadState.Error).error.message ?: "Erro",
+                        onRetry = { deals.retry() },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                deals.loadState.refresh is LoadState.NotLoading && deals.itemCount == 0 ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "Nenhum deal encontrado",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Tente ajustar os filtros",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                            )
+                        }
+                    }
                 else -> {
                     if (uiState.viewMode == ViewMode.GRID) {
                         DealsGrid(deals = deals, onGameClick = onGameClick)
@@ -142,6 +169,13 @@ private fun DealsGrid(
                 }
             }
         }
+        if (deals.loadState.append is LoadState.Error) {
+            item {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TextButton(onClick = { deals.retry() }) { Text("Tentar novamente") }
+                }
+            }
+        }
     }
 }
 
@@ -171,6 +205,13 @@ private fun DealsList(
             item {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
+                }
+            }
+        }
+        if (deals.loadState.append is LoadState.Error) {
+            item {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TextButton(onClick = { deals.retry() }) { Text("Tentar novamente") }
                 }
             }
         }

@@ -129,6 +129,7 @@ fun HomeScreen(
                     onSeeAll = onNavigateToDeals,
                     onLoadMore = viewModel::loadMorePopular,
                     isLoadingMore = uiState.isLoadingMorePopular,
+                    onRetry = viewModel::onRefresh,
                 )
 
                 // Melhores Promoções (Trending)
@@ -139,6 +140,7 @@ fun HomeScreen(
                     onSeeAll = onNavigateToDeals,
                     onLoadMore = viewModel::loadMoreHero,
                     isLoadingMore = uiState.isLoadingMoreHero,
+                    onRetry = viewModel::onRefresh,
                 )
 
                 // Menores Preços Históricos (ATL)
@@ -149,6 +151,7 @@ fun HomeScreen(
                     onSeeAll = onNavigateToDeals,
                     onLoadMore = viewModel::loadMoreAtl,
                     isLoadingMore = uiState.isLoadingMoreAtl,
+                    onRetry = viewModel::onRefresh,
                 )
 
                 // Deals Mais Recentes
@@ -159,6 +162,7 @@ fun HomeScreen(
                     onSeeAll = onNavigateToDeals,
                     onLoadMore = viewModel::loadMoreNewest,
                     isLoadingMore = uiState.isLoadingMoreNewest,
+                    onRetry = viewModel::onRefresh,
                 )
 
                 // Menores Preços
@@ -169,6 +173,7 @@ fun HomeScreen(
                     onSeeAll = onNavigateToDeals,
                     onLoadMore = viewModel::loadMoreLowest,
                     isLoadingMore = uiState.isLoadingMoreLowest,
+                    onRetry = viewModel::onRefresh,
                 )
 
                 Spacer(Modifier.height(16.dp))
@@ -226,6 +231,7 @@ private fun DealsRowSection(
     onSeeAll: () -> Unit,
     onLoadMore: () -> Unit = {},
     isLoadingMore: Boolean = false,
+    onRetry: () -> Unit = {},
 ) {
     when (state) {
         is UiState.Success -> if (state.data.isNotEmpty()) {
@@ -242,6 +248,11 @@ private fun DealsRowSection(
             modifier = Modifier.fillMaxWidth().height(180.dp),
             contentAlignment = Alignment.Center,
         ) { CircularProgressIndicator() }
+        is UiState.Error -> ErrorState(
+            message = state.message,
+            onRetry = onRetry,
+            modifier = Modifier.fillMaxWidth().height(180.dp).padding(16.dp),
+        )
         else -> Unit
     }
 }

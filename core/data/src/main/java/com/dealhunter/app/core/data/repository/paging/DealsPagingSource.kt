@@ -15,14 +15,25 @@ class DealsPagingSource(
     private val pageSize: Int = 20,
 ) : PagingSource<Int, Deal>() {
 
+    companion object {
+        // Number of consecutive empty-after-filtering pages before stopping
+        private const val MAX_EMPTY_PAGES = 3
+        // Encoded in key: offset | (emptyCount << 20)
+        private fun encodeKey(offset: Int, emptyCount: Int) = offset or (emptyCount shl 20)
+        private fun decodeOffset(key: Int) = key and 0xFFFFF
+        private fun decodeEmptyCount(key: Int) = (key ushr 20) and 0xF
+    }
+
     override fun getRefreshKey(state: PagingState<Int, Deal>): Int? =
         state.anchorPosition?.let { anchor ->
-            state.closestPageToPosition(anchor)?.prevKey?.plus(pageSize)
-                ?: state.closestPageToPosition(anchor)?.nextKey?.minus(pageSize)
+            state.closestPageToPosition(anchor)?.prevKey?.let { encodeKey(decodeOffset(it) + pageSize, 0) }
+                ?: state.closestPageToPosition(anchor)?.nextKey?.let { encodeKey(maxOf(0, decodeOffset(it) - pageSize), 0) }
         }
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Deal> {
-        val offset = params.key ?: 0
+        val key = params.key ?: 0
+        val offset = decodeOffset(key)
+        val emptyCount = decodeEmptyCount(key)
         return try {
             val effectiveSort = when (filter.flagFilter) {
                 DealFlagFilter.LOWEST_STORE_PRICE -> "price"
@@ -61,10 +72,14 @@ class DealsPagingSource(
                     .map { it.toDomain() }
             }
 
+            val nextOffset = offset + params.loadSize
+            val newEmptyCount = if (deals.isEmpty()) emptyCount + 1 else 0
+            val hasNextPage = response.hasMore && newEmptyCount < MAX_EMPTY_PAGES
+
             LoadResult.Page(
                 data = deals,
-                prevKey = if (offset == 0) null else maxOf(0, offset - params.loadSize),
-                nextKey = if (!response.hasMore || deals.isEmpty()) null else offset + params.loadSize,
+                prevKey = if (offset == 0) null else encodeKey(maxOf(0, offset - params.loadSize), 0),
+                nextKey = if (hasNextPage) encodeKey(nextOffset, newEmptyCount) else null,
             )
         } catch (e: Exception) {
             Timber.e(e, "DealsPagingSource error at offset=$offset")

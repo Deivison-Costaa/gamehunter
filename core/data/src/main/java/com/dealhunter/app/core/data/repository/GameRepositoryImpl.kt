@@ -68,6 +68,9 @@ class GameRepositoryImpl @Inject constructor(
 
     private val coverSemaphore = Semaphore(3)
 
+    @Volatile
+    private var cachedStores: Pair<List<Store>, Long>? = null
+
     override suspend fun getGame(gameId: String): Game? {
         val cached = gameDao.getById(gameId)
         if (cached != null && !isCacheExpired(cached.cachedAt, GAME_TTL_MS)) {
@@ -121,7 +124,7 @@ class GameRepositoryImpl @Inject constructor(
         pagingSourceFactory = { GameSearchPagingSource(itadApiService, query) },
     ).flow
 
-    override suspend fun getGamePrices(gameId: String): List<Price> = try {
+    override suspend fun getGamePrices(gameId: String): List<Price> {
         val pricesResponse = itadApiService.getPrices(ids = listOf(gameId))
         val storeLowMap = runCatching {
             itadApiService.getStoreLow(ids = listOf(gameId))
@@ -131,7 +134,7 @@ class GameRepositoryImpl @Inject constructor(
                 ?: emptyMap()
         }.getOrDefault(emptyMap())
 
-        pricesResponse.firstOrNull { it.id == gameId }
+        return pricesResponse.firstOrNull { it.id == gameId }
             ?.deals
             ?.filter { item ->
                 !item.shop.name.contains("Epic", ignoreCase = true) &&
@@ -153,9 +156,6 @@ class GameRepositoryImpl @Inject constructor(
                     currency = item.price.currency,
                 )
             } ?: emptyList()
-    } catch (e: Exception) {
-        Timber.e(e, "getGamePrices failed for id=$gameId")
-        emptyList()
     }
 
     override suspend fun getGamePricesBatch(gameIds: List<String>): Map<String, List<Price>> {
@@ -313,7 +313,7 @@ class GameRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getNewestDeals(limit: Int, offset: Int): List<Deal> = try {
+    override suspend fun getNewestDeals(limit: Int, offset: Int): List<Deal> {
         // API has no time-based sort, fetch extra deals and sort by timestamp client-side
         val response = itadApiService.getDeals(offset = offset, limit = limit * 3)
         val deals = with(ItadMapper) {
@@ -323,13 +323,10 @@ class GameRepositoryImpl @Inject constructor(
                 .take(limit)
                 .map { it.toDomain() }
         }
-        enrichDealsWithCovers(deals)
-    } catch (e: Exception) {
-        Timber.e(e, "getNewestDeals failed")
-        emptyList()
+        return enrichDealsWithCovers(deals)
     }
 
-    override suspend fun getLowestPriceDeals(limit: Int, offset: Int): List<Deal> = try {
+    override suspend fun getLowestPriceDeals(limit: Int, offset: Int): List<Deal> {
         val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "price")
         val deals = with(ItadMapper) {
             response.list
@@ -337,10 +334,7 @@ class GameRepositoryImpl @Inject constructor(
                 .take(limit)
                 .map { it.toDomain() }
         }
-        enrichDealsWithCovers(deals)
-    } catch (e: Exception) {
-        Timber.e(e, "getLowestPriceDeals failed")
-        emptyList()
+        return enrichDealsWithCovers(deals)
     }
 
     override suspend fun getAllTimeLowDeals(limit: Int, offset: Int): List<Deal> {
@@ -367,10 +361,10 @@ class GameRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getPopularDeals(limit: Int, offset: Int): List<Deal> = try {
+    override suspend fun getPopularDeals(limit: Int, offset: Int): List<Deal> {
         // 1. Fetch most popular games (fetch extra to have enough after filtering)
         val popular = itadApiService.getMostPopular(offset = offset * 5, limit = limit * 5)
-        if (popular.isEmpty()) emptyList() else {
+        if (popular.isEmpty()) return emptyList()
 
         // Build rank lookup: gameId -> position
         val rankMap = popular.associate { it.id to it.position }
@@ -412,14 +406,10 @@ class GameRepositoryImpl @Inject constructor(
             .sortedBy { it.rank }
             .take(limit)
 
-        enrichDealsWithCovers(deals)
-        }
-    } catch (e: Exception) {
-        Timber.e(e, "getPopularDeals failed")
-        emptyList()
+        return enrichDealsWithCovers(deals)
     }
 
-    override suspend fun getFreeGames(): List<Deal> = try {
+    override suspend fun getFreeGames(): List<Deal> {
         val epicGames = with(EpicMapper) {
             epicService.getFreeGames()
                 .data?.catalog?.searchStore?.elements
@@ -428,35 +418,39 @@ class GameRepositoryImpl @Inject constructor(
                 ?: emptyList()
         }
 
-        val gamerPower = with(GamerPowerMapper) {
-            gamerPowerService.getGiveaways(type = "game")
-                .filter { it.status == "Active" }
-                .take(10)
-                .map { it.toDomain() }
-        }
+        val gamerPower = runCatching {
+            with(GamerPowerMapper) {
+                gamerPowerService.getGiveaways(type = "game")
+                    .filter { it.status == "Active" }
+                    .take(10)
+                    .map { it.toDomain() }
+            }
+        }.getOrDefault(emptyList())
 
-        epicGames + gamerPower
-    } catch (e: Exception) {
-        Timber.e(e, "getFreeGames failed")
-        emptyList()
+        return epicGames + gamerPower
     }
 
-    override suspend fun getF2PGames(): List<Game> = try {
-        with(FreeToGameMapper) {
+    override suspend fun getF2PGames(): List<Game> {
+        return with(FreeToGameMapper) {
             f2pService.getGames(sortBy = "popularity")
                 .take(20)
                 .map { it.toDomain() }
         }
-    } catch (e: Exception) {
-        Timber.e(e, "getF2PGames failed")
-        emptyList()
     }
 
-    override suspend fun getStores(): List<Store> = try {
-        with(ItadMapper) { itadApiService.getShops().map { it.toDomain() } }
-    } catch (e: Exception) {
-        Timber.e(e, "getStores failed")
-        emptyList()
+    override suspend fun getStores(): List<Store> {
+        val now = System.currentTimeMillis()
+        cachedStores?.let { (stores, cachedAt) ->
+            if (now - cachedAt < GAME_TTL_MS) return stores
+        }
+        return try {
+            val stores = with(ItadMapper) { itadApiService.getShops().map { it.toDomain() } }
+            cachedStores = stores to now
+            stores
+        } catch (e: Exception) {
+            Timber.e(e, "getStores failed")
+            cachedStores?.first ?: emptyList()
+        }
     }
 
     /**

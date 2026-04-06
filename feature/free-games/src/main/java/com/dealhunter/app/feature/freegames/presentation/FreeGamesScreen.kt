@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.UiState
+import com.dealhunter.app.core.ui.components.ErrorState
 import com.dealhunter.app.core.ui.components.GameCard
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,6 +85,7 @@ fun FreeGamesScreen(
                 SectionHeader(title = "🎁 Epic Games — Grátis Esta Semana")
                 when (val state = uiState.epicGames) {
                     is UiState.Loading -> LoadingRow()
+                    is UiState.Error -> ErrorSection(state.message, viewModel::onRefresh)
                     is UiState.Success -> {
                         if (state.data.isEmpty()) {
                             EmptySection("Nenhum jogo gratuito na Epic esta semana")
@@ -109,6 +111,7 @@ fun FreeGamesScreen(
                 SectionHeader(title = "🎮 Giveaways Ativos")
                 when (val state = uiState.giveaways) {
                     is UiState.Loading -> LoadingRow()
+                    is UiState.Error -> ErrorSection(state.message, viewModel::onRefresh)
                     is UiState.Success -> {
                         if (state.data.isEmpty()) {
                             EmptySection("Nenhum giveaway ativo no momento")
@@ -134,6 +137,7 @@ fun FreeGamesScreen(
                 SectionHeader(title = "🆓 Free to Play")
                 when (val state = uiState.f2pGames) {
                     is UiState.Loading -> LoadingRow()
+                    is UiState.Error -> ErrorSection(state.message, viewModel::onRefresh)
                     is UiState.Success -> {
                         if (state.data.isEmpty()) {
                             EmptySection("Nenhum jogo F2P disponível")
@@ -187,6 +191,15 @@ private fun EmptySection(message: String) {
             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
         )
     }
+}
+
+@Composable
+private fun ErrorSection(message: String, onRetry: () -> Unit) {
+    ErrorState(
+        message = message,
+        onRetry = onRetry,
+        modifier = Modifier.fillMaxWidth().height(160.dp).padding(16.dp),
+    )
 }
 
 @Composable

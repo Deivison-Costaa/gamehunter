@@ -36,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -53,6 +54,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.dealhunter.app.core.domain.model.SavedGame
+import com.dealhunter.app.core.ui.components.ErrorState
 import com.dealhunter.app.core.ui.components.PriceTag
 import com.dealhunter.app.core.ui.components.PriceTagType
 import com.dealhunter.app.core.ui.theme.PriceCardSmallTextStyle
@@ -116,56 +118,70 @@ fun MyListScreen(
         containerColor = MaterialTheme.colorScheme.background,
         modifier = modifier,
     ) { paddingValues ->
-        when {
-            uiState.isLoading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(paddingValues),
-                    contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator() }
-            }
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = viewModel::onRefresh,
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+        ) {
+            when {
+                uiState.isLoading -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) { CircularProgressIndicator() }
+                }
 
-            uiState.games.isEmpty() -> {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(paddingValues).padding(32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "💾",
-                            style = MaterialTheme.typography.displayMedium,
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = "Nenhum jogo salvo ainda",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "Abra um jogo e toque em 💾 para salvar para ver depois, mesmo sem internet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                        )
+                uiState.error != null -> {
+                    ErrorState(
+                        message = uiState.error ?: "",
+                        onRetry = viewModel::onRefresh,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                uiState.games.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "💾",
+                                style = MaterialTheme.typography.displayMedium,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                text = "Nenhum jogo salvo ainda",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Abra um jogo e toque em 💾 para salvar para ver depois, mesmo sem internet.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                            )
+                        }
                     }
                 }
-            }
 
-            else -> {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize().padding(paddingValues),
-                ) {
-                    items(uiState.games, key = { it.gameId }) { game ->
-                        SavedGameCard(
-                            game = game,
-                            hasMatchingAlert = game.gameId in uiState.matchingAlertGameIds,
-                            onClick = { onGameClick(game.gameId) },
-                            onDelete = { viewModel.deleteGame(game.gameId) },
-                            onAlertClick = { viewModel.openGameAlertDialog(game.gameId, game.title) },
-                        )
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        contentPadding = PaddingValues(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(uiState.games, key = { it.gameId }) { game ->
+                            SavedGameCard(
+                                game = game,
+                                hasMatchingAlert = game.gameId in uiState.matchingAlertGameIds,
+                                onClick = { onGameClick(game.gameId) },
+                                onDelete = { viewModel.deleteGame(game.gameId) },
+                                onAlertClick = { viewModel.openGameAlertDialog(game.gameId, game.title) },
+                            )
+                        }
                     }
                 }
             }
@@ -184,6 +200,9 @@ private fun SavedGameCard(
 ) {
     val cheapest = game.prices.minByOrNull { it.current }
     val discount = cheapest?.cut ?: 0
+    val isStale = game.prices.isNotEmpty() && game.pricesUpdatedAt?.let {
+        System.currentTimeMillis() - it.toEpochMilli() > 24 * 60 * 60 * 1000L
+    } ?: true
 
     Card(
         modifier = Modifier
@@ -270,11 +289,23 @@ private fun SavedGameCard(
                 Spacer(Modifier.height(4.dp))
                 // Store
                 if (cheapest != null) {
-                    Text(
-                        text = cheapest.storeName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = cheapest.storeName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (isStale) {
+                            Text(
+                                text = "· desatualizado",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(6.dp))
                     // Price row: current + original
                     Row(
@@ -295,6 +326,12 @@ private fun SavedGameCard(
                             )
                         }
                     }
+                } else {
+                    Text(
+                        text = "Carregando preços...",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    )
                 }
             }
         }

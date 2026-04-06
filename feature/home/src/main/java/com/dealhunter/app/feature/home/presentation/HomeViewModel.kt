@@ -7,6 +7,7 @@ import com.dealhunter.app.core.domain.model.UiState
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.repository.GameRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +35,8 @@ class HomeViewModel @Inject constructor(
     private var lowestPage = 0
     private var atlPage = 0
 
+    private var loadContentJob: Job? = null
+
     init {
         observeApiKeyStatus()
         loadContent()
@@ -59,13 +62,8 @@ class HomeViewModel @Inject constructor(
     }
 
     fun loadContent() {
-        heroPage = 0
-        popularPage = 0
-        newestPage = 0
-        lowestPage = 0
-        atlPage = 0
-
-        viewModelScope.launch {
+        loadContentJob?.cancel()
+        loadContentJob = viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
 
             val heroDeferred = async { loadDeals { gameRepository.getTopDeals(PAGE_SIZE) } }
@@ -84,6 +82,7 @@ class HomeViewModel @Inject constructor(
                     isRefreshing = false,
                 )
             }
+            // Reset page counters only after content has loaded
             heroPage = 1
             popularPage = 1
             newestPage = 1
@@ -151,7 +150,7 @@ class HomeViewModel @Inject constructor(
         update: (HomeUiState, List<Deal>) -> HomeUiState,
         incrementPage: () -> Unit,
     ) {
-        if (isLoading(_uiState.value)) return
+        if (isLoading(_uiState.value) || _uiState.value.isRefreshing) return
 
         viewModelScope.launch {
             _uiState.update { setLoading(it, true) }

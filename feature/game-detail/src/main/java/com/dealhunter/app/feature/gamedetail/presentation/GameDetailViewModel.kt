@@ -27,6 +27,7 @@ data class GameDetailUiState(
     val isLoading: Boolean = true,
     val game: Game? = null,
     val prices: List<Price> = emptyList(),
+    val pricesError: Boolean = false,
     val allTimeLow: AllTimeLow? = null,
     val priceHistory: List<PriceHistory> = emptyList(),
     val screenshots: List<String> = emptyList(),
@@ -102,14 +103,14 @@ class GameDetailViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
                 val gameDeferred = async { gameRepository.getGame(gameId) }
-                val pricesDeferred = async { gameRepository.getGamePrices(gameId) }
+                val pricesDeferred = async { runCatching { gameRepository.getGamePrices(gameId) } }
                 val atlDeferred = async { gameRepository.getAllTimeLow(gameId) }
                 val historyDeferred = async { gameRepository.getPriceHistory(gameId) }
                 val subsDeferred = async { runCatching { gameRepository.getSubscriptions(gameId) }.getOrDefault(emptyList()) }
                 val bundlesDeferred = async { runCatching { gameRepository.getBundles(gameId) }.getOrDefault(emptyList()) }
 
                 val game = gameDeferred.await()
-                val prices = pricesDeferred.await()
+                val pricesResult = pricesDeferred.await()
                 val atl = atlDeferred.await()
                 val history = historyDeferred.await()
                 val subs = subsDeferred.await()
@@ -119,7 +120,8 @@ class GameDetailViewModel @Inject constructor(
                     it.copy(
                         isLoading = false,
                         game = game,
-                        prices = prices,
+                        prices = pricesResult.getOrDefault(emptyList()),
+                        pricesError = pricesResult.isFailure,
                         allTimeLow = atl,
                         priceHistory = history,
                         subscriptions = subs,
