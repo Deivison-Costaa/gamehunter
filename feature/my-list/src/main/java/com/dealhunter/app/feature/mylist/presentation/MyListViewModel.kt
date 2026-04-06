@@ -70,14 +70,17 @@ class MyListViewModel @Inject constructor(
                     _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar jogos") }
                 }
                 .collect { games ->
+                    val sorted = games.sortedByDescending { game ->
+                        game.prices.minByOrNull { it.current }?.cut ?: 0
+                    }
                     _uiState.update { state ->
                         val matchingIds = computeMatchingIds(
-                            games = games,
+                            games = sorted,
                             globalAlert = state.globalAlert,
                             gameAlertsMap = state.gameAlerts,
                         )
                         state.copy(
-                            games = games,
+                            games = sorted,
                             isLoading = false,
                             matchingAlertGameIds = matchingIds,
                         )
