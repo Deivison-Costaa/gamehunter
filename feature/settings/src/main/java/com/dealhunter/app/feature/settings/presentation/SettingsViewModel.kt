@@ -2,7 +2,10 @@ package com.dealhunter.app.feature.settings.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
+import com.dealhunter.app.core.data.datastore.NotificationMode
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
+import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckApiKeyUseCase
 import com.dealhunter.app.core.domain.usecase.SaveApiKeyUseCase
 import com.dealhunter.app.core.notifications.PriceAlertNotifier
@@ -10,13 +13,11 @@ import com.dealhunter.app.core.notifications.PriceAlertScheduler
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import javax.inject.Inject
 
 data class SettingsUiState(
@@ -25,6 +26,10 @@ data class SettingsUiState(
     val showRestartDialog: Boolean = false,
     val savedGamesCount: Int = 0,
     val notificationTestTriggered: Boolean = false,
+    val notifHour: Int = 12,
+    val notifMinute: Int = 0,
+    val notifMode: NotificationMode = NotificationMode.DAILY,
+    val notifWeekday: DayOfWeek = DayOfWeek.MONDAY,
 )
 
 @HiltViewModel
@@ -34,6 +39,8 @@ class SettingsViewModel @Inject constructor(
     private val apiKeyRepository: ApiKeyRepository,
     private val priceAlertScheduler: PriceAlertScheduler,
     private val priceAlertNotifier: PriceAlertNotifier,
+    private val notificationConfigDataStore: NotificationConfigDataStore,
+    private val priceAlertRepository: PriceAlertRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -47,6 +54,18 @@ class SettingsViewModel @Inject constructor(
                         currentItadKey = key ?: "",
                         itadKeyStatus = if (key.isNullOrBlank()) ApiKeyStatus.UNCONFIGURED
                         else ApiKeyStatus.VALID,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            notificationConfigDataStore.getSchedule().collect { schedule ->
+                _uiState.update {
+                    it.copy(
+                        notifHour = schedule.hour,
+                        notifMinute = schedule.minute,
+                        notifMode = schedule.mode,
+                        notifWeekday = schedule.weekday,
                     )
                 }
             }
@@ -88,5 +107,13 @@ class SettingsViewModel @Inject constructor(
 
     fun onDismissNotificationTestFeedback() {
         _uiState.update { it.copy(notificationTestTriggered = false) }
+    }
+
+    fun onScheduleChanged(hour: Int, minute: Int, mode: NotificationMode, weekday: DayOfWeek) {
+        viewModelScope.launch {
+            notificationConfigDataStore.setSchedule(hour, minute, mode, weekday)
+            priceAlertRepository.clearAlertLog()
+            priceAlertScheduler.schedule()
+        }
     }
 }

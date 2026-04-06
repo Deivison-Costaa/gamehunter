@@ -1,5 +1,6 @@
 package com.dealhunter.app.core.data.repository
 
+import com.dealhunter.app.core.data.database.dao.AlertLogDao
 import com.dealhunter.app.core.data.database.dao.PriceAlertDao
 import com.dealhunter.app.core.data.database.entity.PriceAlertEntity
 import com.dealhunter.app.core.data.datastore.PriceAlertPreferences
@@ -18,6 +19,7 @@ import javax.inject.Singleton
 class PriceAlertRepositoryImpl @Inject constructor(
     private val priceAlertDao: PriceAlertDao,
     private val priceAlertPreferences: PriceAlertPreferences,
+    private val alertLogDao: AlertLogDao,
 ) : PriceAlertRepository {
 
     override fun getAlertForGame(gameId: String): Flow<PriceAlert?> =
@@ -44,6 +46,10 @@ class PriceAlertRepositoryImpl @Inject constructor(
 
     override suspend fun clearGlobalAlert() {
         priceAlertPreferences.clearGlobalAlert()
+    }
+
+    override suspend fun clearAlertLog() {
+        alertLogDao.deleteAll()
     }
 
     override fun getEffectiveAlert(gameId: String): Flow<PriceAlert?> =

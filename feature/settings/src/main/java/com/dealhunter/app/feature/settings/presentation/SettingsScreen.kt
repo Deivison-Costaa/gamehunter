@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyCard
+import com.dealhunter.app.feature.settings.presentation.components.NotificationScheduleCard
 import com.dealhunter.app.feature.settings.presentation.components.OfflineStorageCard
 import com.dealhunter.app.feature.settings.presentation.components.RestartDialog
 import com.jakewharton.processphoenix.ProcessPhoenix
@@ -134,6 +135,14 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(vertical = 4.dp),
+            )
+            NotificationScheduleCard(
+                hour = uiState.notifHour,
+                minute = uiState.notifMinute,
+                mode = uiState.notifMode,
+                weekday = uiState.notifWeekday,
+                onScheduleChanged = viewModel::onScheduleChanged,
+                modifier = Modifier.fillMaxWidth(),
             )
             Button(
                 onClick = viewModel::onTestPriceAlerts,

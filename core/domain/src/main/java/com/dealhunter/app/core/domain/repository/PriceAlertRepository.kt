@@ -14,4 +14,7 @@ interface PriceAlertRepository {
     suspend fun clearGlobalAlert()
     /** Retorna alerta per-game se existir, senão o global. */
     fun getEffectiveAlert(gameId: String): Flow<PriceAlert?>
+
+    /** Apaga todo o histórico de alertas enviados (reseta o dedup). */
+    suspend fun clearAlertLog()
 }

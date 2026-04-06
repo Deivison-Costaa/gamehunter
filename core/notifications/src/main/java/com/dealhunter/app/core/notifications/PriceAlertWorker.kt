@@ -161,20 +161,22 @@ class PriceAlertWorker @AssistedInject constructor(
         if (allMatches.isNotEmpty()) {
             notifier.notifyDeals(allMatches)
 
-            allMatches.forEach { match ->
-                alertLogDao.insert(
-                    AlertLogEntity(
-                        gameId = match.gameId,
-                        gameName = match.gameTitle,
-                        currentPrice = match.price,
-                        storeName = match.storeName,
-                        storeId = match.storeId,
-                        alertType = match.alert.alertType.name,
-                        threshold = match.alert.threshold,
-                        discount = match.discount,
-                        dealUrl = match.dealUrl,
+            if (!bypassDedup) {
+                allMatches.forEach { match ->
+                    alertLogDao.insert(
+                        AlertLogEntity(
+                            gameId = match.gameId,
+                            gameName = match.gameTitle,
+                            currentPrice = match.price,
+                            storeName = match.storeName,
+                            storeId = match.storeId,
+                            alertType = match.alert.alertType.name,
+                            threshold = match.alert.threshold,
+                            discount = match.discount,
+                            dealUrl = match.dealUrl,
+                        )
                     )
-                )
+                }
             }
         }
 

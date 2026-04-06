@@ -34,7 +34,7 @@ class DealHunterApp : Application(), Configuration.Provider {
             Timber.plant(Timber.DebugTree())
         }
         PriceAlertNotificationChannel.createChannel(this)
-        priceAlertScheduler.schedule()
+        appScope.launch { priceAlertScheduler.schedule() }
         appScope.launch { databaseCleanup.pruneOldData() }
     }
 }

@@ -19,4 +19,7 @@ interface AlertLogDao {
 
     @Query("DELETE FROM alert_log WHERE sentAt < :beforeMillis")
     suspend fun deleteOlderThan(beforeMillis: Long)
+
+    @Query("DELETE FROM alert_log")
+    suspend fun deleteAll()
 }

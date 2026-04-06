@@ -3,13 +3,9 @@ package com.dealhunter.app.core.notifications
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.work.Constraints
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.runBlocking
 import timber.log.Timber
-import java.util.concurrent.TimeUnit
 
 class BootReceiver : BroadcastReceiver() {
 
@@ -19,19 +15,12 @@ class BootReceiver : BroadcastReceiver() {
         try {
             PriceAlertNotificationChannel.createChannel(context)
 
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
+            val scheduler = EntryPointAccessors.fromApplication(
+                context.applicationContext,
+                BootEntryPoint::class.java,
+            ).priceAlertScheduler()
 
-            val request = PeriodicWorkRequestBuilder<PriceAlertWorker>(24, TimeUnit.HOURS)
-                .setConstraints(constraints)
-                .build()
-
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                "price_alert_check",
-                ExistingPeriodicWorkPolicy.KEEP,
-                request,
-            )
+            runBlocking { scheduler.schedule() }
         } catch (e: Exception) {
             Timber.e(e, "BootReceiver falhou ao re-agendar worker")
         }

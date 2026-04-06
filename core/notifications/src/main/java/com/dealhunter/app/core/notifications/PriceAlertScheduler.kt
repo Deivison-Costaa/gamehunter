@@ -9,7 +9,12 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
+import com.dealhunter.app.core.data.datastore.NotificationMode
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
+import timber.log.Timber
+import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,24 +22,46 @@ import javax.inject.Singleton
 @Singleton
 class PriceAlertScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val notificationConfigDataStore: NotificationConfigDataStore,
 ) {
     companion object {
-        private const val WORK_NAME = "price_alert_check"
+        const val WORK_NAME = "price_alert_check"
+        private const val DAY_MS = 24L * 60 * 60 * 1000
+        private const val WEEK_MS = 7L * DAY_MS
     }
 
-    fun schedule() {
+    suspend fun schedule() {
+        val schedule = notificationConfigDataStore.getSchedule().first()
+        val initialDelayMs = NextRunCalculator.computeDelayMillis(ZonedDateTime.now(), schedule)
+        val repeatIntervalMs = when (schedule.mode) {
+            NotificationMode.DAILY -> DAY_MS
+            NotificationMode.WEEKLY -> WEEK_MS
+        }
+
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
-        val request = PeriodicWorkRequestBuilder<PriceAlertWorker>(24, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<PriceAlertWorker>(
+            repeatIntervalMs, TimeUnit.MILLISECONDS,
+        )
             .setConstraints(constraints)
+            .setInitialDelay(initialDelayMs, TimeUnit.MILLISECONDS)
             .build()
 
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.REPLACE,
             request,
+        )
+
+        Timber.d(
+            "PriceAlert agendado: %s %02d:%02d (delay inicial=%d ms, repetição=%d ms)",
+            schedule.mode,
+            schedule.hour,
+            schedule.minute,
+            initialDelayMs,
+            repeatIntervalMs,
         )
     }
 
