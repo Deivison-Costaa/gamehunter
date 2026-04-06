@@ -158,6 +158,36 @@ class GameRepositoryImpl @Inject constructor(
         emptyList()
     }
 
+    override suspend fun getGamePricesBatch(gameIds: List<String>): Map<String, List<Price>> {
+        if (gameIds.isEmpty()) return emptyMap()
+        return try {
+        val pricesResponse = itadApiService.getPrices(ids = gameIds)
+        pricesResponse.associate { priceDto ->
+            val prices = priceDto.deals
+                .filter { item ->
+                    !item.shop.name.contains("Epic", ignoreCase = true) &&
+                        (item.drm.isEmpty() || item.drm.any { it.name.contains("Steam", ignoreCase = true) })
+                }
+                .map { item ->
+                    Price(
+                        current = item.price.amount,
+                        regular = item.regular.amount,
+                        cut = item.cut,
+                        storeName = item.shop.name,
+                        storeId = item.shop.id.toString(),
+                        url = item.url,
+                        drm = item.drm.firstOrNull()?.name ?: "",
+                        currency = item.price.currency,
+                    )
+                }
+            priceDto.id to prices
+        }
+        } catch (e: Exception) {
+            Timber.e(e, "getGamePricesBatch failed")
+            emptyMap()
+        }
+    }
+
     override suspend fun getAllTimeLow(gameId: String): AllTimeLow? = try {
         val response = itadApiService.getHistoryLow(ids = listOf(gameId))
         val low = response.firstOrNull { it.id == gameId }?.low ?: return null

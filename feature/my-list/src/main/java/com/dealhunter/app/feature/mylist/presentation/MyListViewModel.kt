@@ -6,6 +6,7 @@ import com.dealhunter.app.core.domain.model.AlertType
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -37,12 +39,15 @@ data class MyListUiState(
     val stores: List<Store> = emptyList(),
 )
 
+private val PRICE_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000L // 24h
+
 @HiltViewModel
 class MyListViewModel @Inject constructor(
     private val myListRepository: MyListRepository,
     private val priceAlertRepository: PriceAlertRepository,
     private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase,
     private val getStoresUseCase: GetStoresUseCase,
+    private val gameRepository: GameRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MyListUiState())
@@ -51,6 +56,7 @@ class MyListViewModel @Inject constructor(
     init {
         observeData()
         loadStores()
+        refreshStalePrices()
     }
 
     private fun observeData() {
@@ -111,6 +117,32 @@ class MyListViewModel @Inject constructor(
         }
         .map { it.gameId }
         .toSet()
+
+    private fun refreshStalePrices() {
+        viewModelScope.launch {
+            val games = runCatching { myListRepository.getSavedGames().first() }.getOrNull()
+                ?: return@launch
+
+            val now = System.currentTimeMillis()
+            val staleIds = games
+                .filter { game ->
+                    val updatedAt = game.pricesUpdatedAt?.toEpochMilli() ?: 0L
+                    game.prices.isEmpty() || (now - updatedAt) > PRICE_STALE_THRESHOLD_MS
+                }
+                .map { it.gameId }
+
+            if (staleIds.isEmpty()) return@launch
+
+            runCatching {
+                val batchPrices = gameRepository.getGamePricesBatch(staleIds)
+                batchPrices.forEach { (gameId, prices) ->
+                    if (prices.isNotEmpty()) {
+                        myListRepository.savePriceSnapshot(gameId, prices)
+                    }
+                }
+            }.onFailure { Timber.e(it, "Erro ao atualizar preços em batch") }
+        }
+    }
 
     private fun loadStores() {
         viewModelScope.launch {

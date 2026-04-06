@@ -130,7 +130,9 @@ class PriceAlertWorker @AssistedInject constructor(
                                     (p.drm.isEmpty() || p.drm.contains("Steam", ignoreCase = true))
                             }
 
-                        savedGameDao.updatePrices(priceDto.id, serializePrices(freshPrices), System.currentTimeMillis())
+                        if (freshPrices.isNotEmpty()) {
+                            savedGameDao.updatePrices(priceDto.id, serializePrices(freshPrices), System.currentTimeMillis())
+                        }
 
                         if (priceDto.id in recentlyNotified) continue
 

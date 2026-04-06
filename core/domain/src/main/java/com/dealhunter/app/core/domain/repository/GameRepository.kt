@@ -15,6 +15,7 @@ interface GameRepository {
     suspend fun getGame(gameId: String): Game?
     fun searchGames(query: String): Flow<PagingData<Game>>
     suspend fun getGamePrices(gameId: String): List<Price>
+    suspend fun getGamePricesBatch(gameIds: List<String>): Map<String, List<Price>>
     suspend fun getAllTimeLow(gameId: String): AllTimeLow?
     suspend fun getPriceHistory(gameId: String): List<PriceHistory>
     suspend fun getGameScreenshots(gameId: String, title: String): List<String>
