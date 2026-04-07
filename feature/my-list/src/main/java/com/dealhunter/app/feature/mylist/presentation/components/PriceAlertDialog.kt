@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -19,12 +18,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,10 +55,17 @@ fun PriceAlertDialog(
 ) {
     var isEnabled by remember { mutableStateOf(currentAlert?.isEnabled ?: true) }
     var alertType by remember { mutableStateOf(currentAlert?.alertType ?: AlertType.PERCENTAGE) }
-    var thresholdText by remember {
-        mutableStateOf(currentAlert?.threshold?.let {
-            if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString()
-        } ?: "")
+    val initialDiscount = currentAlert?.threshold
+        ?.takeIf { currentAlert.alertType == AlertType.PERCENTAGE }
+        ?.toFloat()?.coerceIn(0f, 100f) ?: 0f
+    var discountSlider by remember { mutableFloatStateOf(initialDiscount) }
+    var priceText by remember {
+        mutableStateOf(
+            currentAlert?.threshold
+                ?.takeIf { currentAlert.alertType == AlertType.MAX_PRICE }
+                ?.let { if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString() }
+                ?: ""
+        )
     }
     var selectedStoreIds by remember {
         mutableStateOf(currentAlert?.storeIds?.toSet() ?: emptySet<Int>())
@@ -123,15 +132,33 @@ fun PriceAlertDialog(
                 }
 
                 // Valor
-                val label = if (alertType == AlertType.PERCENTAGE) "Desconto mínimo (%)" else "Preço máximo (R$)"
-                OutlinedTextField(
-                    value = thresholdText,
-                    onValueChange = { thresholdText = it.filter { c -> c.isDigit() || c == '.' } },
-                    label = { Text(label) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (alertType == AlertType.PERCENTAGE) {
+                    Text(
+                        "Desconto mínimo: ${discountSlider.toInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CyanAccent,
+                    )
+                    Slider(
+                        value = discountSlider,
+                        onValueChange = { discountSlider = (it / 5f).toInt() * 5f },
+                        valueRange = 0f..100f,
+                        steps = 19,
+                        colors = SliderDefaults.colors(
+                            thumbColor = CyanAccent,
+                            activeTrackColor = CyanAccent,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = priceText,
+                        onValueChange = { priceText = it.filter { c -> c.isDigit() || c == '.' } },
+                        label = { Text("Preço máximo (R$)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
 
                 // Seleção de lojas
                 if (stores.isNotEmpty()) {
@@ -181,7 +208,11 @@ fun PriceAlertDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val threshold = thresholdText.toDoubleOrNull() ?: return@TextButton
+                    val threshold = if (alertType == AlertType.PERCENTAGE) {
+                        discountSlider.toDouble()
+                    } else {
+                        priceText.toDoubleOrNull() ?: return@TextButton
+                    }
                     val effectiveGameId = gameId ?: ""
                     onSave(
                         PriceAlert(

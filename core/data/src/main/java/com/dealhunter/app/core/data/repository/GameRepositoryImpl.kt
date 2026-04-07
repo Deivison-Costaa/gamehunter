@@ -444,7 +444,20 @@ class GameRepositoryImpl @Inject constructor(
             if (now - cachedAt < GAME_TTL_MS) return stores
         }
         return try {
-            val stores = with(ItadMapper) { itadApiService.getShops().map { it.toDomain() } }
+            val stores = with(ItadMapper) {
+                itadApiService.getShops()
+                    .map { it.toDomain() }
+                    .filter { store ->
+                        val name = store.name.lowercase()
+                        !name.contains("epic") &&
+                        !name.contains("ea app") && !name.contains("ea store") && !name.contains("origin") &&
+                        !name.contains("blizzard") &&
+                        !name.contains("ubisoft") &&
+                        !name.contains("zoom") &&
+                        !name.contains("gog") &&
+                        !name.contains("microsoft")
+                    }
+            }
             cachedStores = stores to now
             stores
         } catch (e: Exception) {

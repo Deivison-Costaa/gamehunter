@@ -127,9 +127,9 @@ fun FilterBottomSheet(
             )
             Slider(
                 value = minDiscount,
-                onValueChange = { minDiscount = it },
-                valueRange = 0f..95f,
-                steps = 18,
+                onValueChange = { minDiscount = (it / 5f).toInt() * 5f },
+                valueRange = 0f..100f,
+                steps = 19,
                 modifier = Modifier.fillMaxWidth(),
             )
 
