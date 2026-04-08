@@ -9,6 +9,7 @@ import com.dealhunter.app.core.domain.model.GameSubscription
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.model.StoreCoupons
 import kotlinx.coroutines.flow.Flow
 
 interface GameRepository {
@@ -30,6 +31,7 @@ interface GameRepository {
     suspend fun getFreeGames(): List<Deal>
     suspend fun getF2PGames(): List<Game>
     suspend fun getStores(): List<Store>
+    suspend fun getCoupons(): List<StoreCoupons>
 }
 
 data class DealsFilter(

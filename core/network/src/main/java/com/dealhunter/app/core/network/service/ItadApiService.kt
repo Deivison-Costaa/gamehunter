@@ -31,6 +31,7 @@ interface ItadApiService {
         @Query("country") country: String = "BR",
         @Query("deals") deals: Boolean? = null,
         @Query("shops") shops: String? = null,
+        @Query("vouchers") vouchers: Boolean? = null,
         @Body ids: List<String>,
     ): List<ItadPriceDto>
 
@@ -47,6 +48,7 @@ interface ItadApiService {
         @Query("sort") sort: String = "trending",
         @Query("shops") shops: String? = null,
         @Query("country") country: String = "BR",
+        @Query("vouchers") vouchers: Boolean? = null,
     ): ItadDealsResponseDto
 
     @GET("games/info/v2")

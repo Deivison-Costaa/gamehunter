@@ -29,6 +29,7 @@ object ItadMapper {
         isHotDeal = deal.flag == "N",
         lastChange = parseTimestamp(deal.timestamp),
         currency = deal.price.currency,
+        voucher = deal.voucher?.takeIf { it.isNotBlank() },
     )
 
     fun ItadPriceDto.toPriceList(): List<Price> = deals.map { item ->
@@ -40,6 +41,7 @@ object ItadMapper {
             storeId = item.shop.id.toString(),
             url = item.url,
             drm = item.drm.firstOrNull()?.name ?: "",
+            voucher = item.voucher?.takeIf { it.isNotBlank() },
             currency = item.price.currency,
         )
     }

@@ -111,7 +111,6 @@ fun HomeScreen(
                 // Hero Carousel — popular games on sale
                 DealsSection(
                     state = uiState.popularDeals,
-                    fallback = uiState.heroDeals,
                     onNavigateToSettings = onNavigateToSettings,
                     onRefresh = viewModel::onRefresh,
                 ) { deals ->
@@ -132,28 +131,6 @@ fun HomeScreen(
                     onRetry = viewModel::onRefresh,
                 )
 
-                // Melhores Promoções (Trending)
-                DealsRowSection(
-                    title = "Melhores Promoções",
-                    state = uiState.heroDeals,
-                    onDealClick = onGameClick,
-                    onSeeAll = onNavigateToDeals,
-                    onLoadMore = viewModel::loadMoreHero,
-                    isLoadingMore = uiState.isLoadingMoreHero,
-                    onRetry = viewModel::onRefresh,
-                )
-
-                // Menores Preços Históricos (ATL)
-                DealsRowSection(
-                    title = "Menores Preços Históricos",
-                    state = uiState.atlDeals,
-                    onDealClick = onGameClick,
-                    onSeeAll = onNavigateToDeals,
-                    onLoadMore = viewModel::loadMoreAtl,
-                    isLoadingMore = uiState.isLoadingMoreAtl,
-                    onRetry = viewModel::onRefresh,
-                )
-
                 // Deals Mais Recentes
                 DealsRowSection(
                     title = "Deals Mais Recentes",
@@ -162,17 +139,6 @@ fun HomeScreen(
                     onSeeAll = onNavigateToDeals,
                     onLoadMore = viewModel::loadMoreNewest,
                     isLoadingMore = uiState.isLoadingMoreNewest,
-                    onRetry = viewModel::onRefresh,
-                )
-
-                // Menores Preços
-                DealsRowSection(
-                    title = "Menores Preços",
-                    state = uiState.lowestPriceDeals,
-                    onDealClick = onGameClick,
-                    onSeeAll = onNavigateToDeals,
-                    onLoadMore = viewModel::loadMoreLowest,
-                    isLoadingMore = uiState.isLoadingMoreLowest,
                     onRetry = viewModel::onRefresh,
                 )
 
@@ -185,26 +151,18 @@ fun HomeScreen(
 @Composable
 private fun DealsSection(
     state: UiState<List<Deal>>,
-    fallback: UiState<List<Deal>>? = null,
     onNavigateToSettings: () -> Unit,
     onRefresh: () -> Unit,
     content: @Composable (List<Deal>) -> Unit,
 ) {
-    // Use fallback if primary state failed/empty
-    val effectiveState = when {
-        state is UiState.Success && state.data.isNotEmpty() -> state
-        fallback is UiState.Success && fallback.data.isNotEmpty() -> fallback
-        else -> state
-    }
-
-    when (effectiveState) {
+    when (state) {
         is UiState.Loading -> Box(
             modifier = Modifier.fillMaxWidth().height(220.dp),
             contentAlignment = Alignment.Center,
         ) { CircularProgressIndicator() }
 
-        is UiState.Success -> if (effectiveState.data.isNotEmpty()) {
-            content(effectiveState.data)
+        is UiState.Success -> if (state.data.isNotEmpty()) {
+            content(state.data)
         }
 
         is UiState.Locked -> ApiKeyLockedState(
@@ -214,7 +172,7 @@ private fun DealsSection(
         )
 
         is UiState.Error -> ErrorState(
-            message = effectiveState.message,
+            message = state.message,
             onRetry = onRefresh,
             modifier = Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
         )

@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.dealhunter.app.core.domain.model.Store
-import com.dealhunter.app.core.domain.repository.DealFlagFilter
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.ui.util.PriceFormatter
 
@@ -56,8 +55,6 @@ fun FilterBottomSheet(
         mutableStateOf(currentFilter.minPrice != null || currentFilter.maxPrice != null)
     }
     val selectedStores = remember { mutableStateListOf<String>().also { it.addAll(currentFilter.storeIds) } }
-    var sortBy by remember { mutableStateOf(currentFilter.sortBy) }
-    var flagFilter by remember { mutableStateOf(currentFilter.flagFilter) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -73,52 +70,6 @@ fun FilterBottomSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Filtros", style = MaterialTheme.typography.titleLarge)
-
-            // ── Ordenação ──────────────────────────────────────
-            Text("Ordenar por", style = MaterialTheme.typography.titleSmall)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf(
-                    "trending" to "Em Alta",
-                    "price" to "Menor Preço",
-                    "-price" to "Maior Preço",
-                    "-cut" to "Maior Desconto",
-                    "cut" to "Menor Desconto",
-                    "title" to "A-Z",
-                ).forEach { (value, label) ->
-                    FilterChip(
-                        selected = sortBy == value,
-                        onClick = { sortBy = value },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                    )
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // ── Filtro por Tipo ────────────────────────────────
-            Text("Filtrar por", style = MaterialTheme.typography.titleSmall)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf(
-                    DealFlagFilter.NONE to "Todas",
-                    DealFlagFilter.HISTORICAL_LOW to "Menor Preço Histórico",
-                    DealFlagFilter.NEW_HISTORICAL_LOW to "Novo Menor Preço Histórico",
-                    DealFlagFilter.LOWEST_STORE_PRICE to "Menor Preço da Loja",
-                ).forEach { (value, label) ->
-                    FilterChip(
-                        selected = flagFilter == value,
-                        onClick = { flagFilter = value },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                    )
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             // ── Desconto Mínimo ────────────────────────────────
             Text(
@@ -215,8 +166,6 @@ fun FilterBottomSheet(
                     priceRange = 0f..500f
                     priceFilterEnabled = false
                     selectedStores.clear()
-                    sortBy = "trending"
-                    flagFilter = DealFlagFilter.NONE
                 }) {
                     Text("Limpar tudo")
                 }
@@ -227,8 +176,6 @@ fun FilterBottomSheet(
                             minPrice = if (priceFilterEnabled && priceRange.start > 0f) priceRange.start.toDouble() else null,
                             maxPrice = if (priceFilterEnabled && priceRange.endInclusive < 500f) priceRange.endInclusive.toDouble() else null,
                             storeIds = selectedStores.toList(),
-                            sortBy = sortBy,
-                            flagFilter = flagFilter,
                         )
                     )
                 }) {

@@ -20,4 +20,5 @@ data class Deal(
     val lastChange: Long = 0,
     val currency: String = "BRL",
     val rank: Int = 0,
+    val voucher: String? = null,
 )

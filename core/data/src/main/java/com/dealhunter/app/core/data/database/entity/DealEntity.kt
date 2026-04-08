@@ -20,4 +20,5 @@ data class DealEntity(
     val isHot: Boolean = false,
     val cachedAt: Long = System.currentTimeMillis(),
     val currency: String = "BRL",
+    val voucher: String? = null,
 )

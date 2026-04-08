@@ -56,6 +56,7 @@ class PopularDealsPagingSource(
             val pricesWithDeals = ids.chunked(PRICES_CHUNK).flatMap { chunk ->
                 itadApiService.getPrices(
                     deals = true,
+                    vouchers = true,
                     country = filter.country,
                     ids = chunk,
                 )
@@ -91,6 +92,7 @@ class PopularDealsPagingSource(
                         lastChange = parseTimestamp(bestDeal.timestamp),
                         currency = bestDeal.price.currency,
                         rank = rankMap[priceDto.id] ?: Int.MAX_VALUE,
+                        voucher = bestDeal.voucher?.takeIf { it.isNotBlank() },
                     )
                 }
                 .filter { deal ->

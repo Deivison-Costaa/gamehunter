@@ -28,12 +28,8 @@ class HomeViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    // Track loaded page counts per section
-    private var heroPage = 0
     private var popularPage = 0
     private var newestPage = 0
-    private var lowestPage = 0
-    private var atlPage = 0
 
     private var loadContentJob: Job? = null
 
@@ -49,11 +45,8 @@ class HomeViewModel @Inject constructor(
                 if (!configured) {
                     _uiState.update { state ->
                         state.copy(
-                            heroDeals = UiState.Locked,
                             popularDeals = UiState.Locked,
                             newestDeals = UiState.Locked,
-                            lowestPriceDeals = UiState.Locked,
-                            atlDeals = UiState.Locked,
                         )
                     }
                 }
@@ -66,40 +59,20 @@ class HomeViewModel @Inject constructor(
         loadContentJob = viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
 
-            val heroDeferred = async { loadDeals { gameRepository.getTopDeals(PAGE_SIZE) } }
             val popularDeferred = async { loadDeals { gameRepository.getPopularDeals(PAGE_SIZE) } }
             val newestDeferred = async { loadDeals { gameRepository.getNewestDeals(PAGE_SIZE) } }
-            val lowestPriceDeferred = async { loadDeals { gameRepository.getLowestPriceDeals(PAGE_SIZE) } }
-            val atlDeferred = async { loadDeals { gameRepository.getAllTimeLowDeals(PAGE_SIZE * 2) } }
 
             _uiState.update { state ->
                 state.copy(
-                    heroDeals = heroDeferred.await(),
                     popularDeals = popularDeferred.await(),
                     newestDeals = newestDeferred.await(),
-                    lowestPriceDeals = lowestPriceDeferred.await(),
-                    atlDeals = atlDeferred.await(),
                     isRefreshing = false,
                 )
             }
-            // Reset page counters only after content has loaded
-            heroPage = 1
             popularPage = 1
             newestPage = 1
-            lowestPage = 1
-            atlPage = 1
         }
     }
-
-    fun loadMoreHero() = loadMoreSection(
-        isLoading = { it.isLoadingMoreHero },
-        setLoading = { state, v -> state.copy(isLoadingMoreHero = v) },
-        currentDeals = { (it.heroDeals as? UiState.Success)?.data ?: emptyList() },
-        page = { heroPage },
-        fetch = { offset -> gameRepository.getTopDeals(PAGE_SIZE, offset) },
-        update = { state, deals -> state.copy(heroDeals = UiState.Success(deals)) },
-        incrementPage = { heroPage++ },
-    )
 
     fun loadMorePopular() = loadMoreSection(
         isLoading = { it.isLoadingMorePopular },
@@ -119,26 +92,6 @@ class HomeViewModel @Inject constructor(
         fetch = { offset -> gameRepository.getNewestDeals(PAGE_SIZE, offset) },
         update = { state, deals -> state.copy(newestDeals = UiState.Success(deals)) },
         incrementPage = { newestPage++ },
-    )
-
-    fun loadMoreLowest() = loadMoreSection(
-        isLoading = { it.isLoadingMoreLowest },
-        setLoading = { state, v -> state.copy(isLoadingMoreLowest = v) },
-        currentDeals = { (it.lowestPriceDeals as? UiState.Success)?.data ?: emptyList() },
-        page = { lowestPage },
-        fetch = { offset -> gameRepository.getLowestPriceDeals(PAGE_SIZE, offset) },
-        update = { state, deals -> state.copy(lowestPriceDeals = UiState.Success(deals)) },
-        incrementPage = { lowestPage++ },
-    )
-
-    fun loadMoreAtl() = loadMoreSection(
-        isLoading = { it.isLoadingMoreAtl },
-        setLoading = { state, v -> state.copy(isLoadingMoreAtl = v) },
-        currentDeals = { (it.atlDeals as? UiState.Success)?.data ?: emptyList() },
-        page = { atlPage },
-        fetch = { offset -> gameRepository.getAllTimeLowDeals(PAGE_SIZE, offset) },
-        update = { state, deals -> state.copy(atlDeals = UiState.Success(deals)) },
-        incrementPage = { atlPage++ },
     )
 
     private fun loadMoreSection(

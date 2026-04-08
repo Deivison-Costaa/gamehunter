@@ -47,6 +47,7 @@ class MyListRepositoryImpl @Inject constructor(
                 "url" to price.url,
                 "drm" to price.drm,
                 "currency" to price.currency,
+                "voucher" to (price.voucher ?: ""),
             )
         })
         savedGameDao.updatePrices(gameId, pricesJson, System.currentTimeMillis())
@@ -103,6 +104,7 @@ class MyListRepositoryImpl @Inject constructor(
                 url = map["url"] ?: "",
                 drm = map["drm"] ?: "",
                 currency = map["currency"] ?: "BRL",
+                voucher = map["voucher"]?.takeIf { it.isNotBlank() },
             )
         }
     }.getOrDefault(emptyList())
@@ -118,6 +120,7 @@ class MyListRepositoryImpl @Inject constructor(
                 "url" to price.url,
                 "drm" to price.drm,
                 "currency" to price.currency,
+                "voucher" to (price.voucher ?: ""),
             )
         }
     )

@@ -19,7 +19,9 @@ import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameSubscription
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
+import com.dealhunter.app.core.domain.model.Coupon
 import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.model.StoreCoupons
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.network.mapper.EpicMapper
@@ -125,7 +127,7 @@ class GameRepositoryImpl @Inject constructor(
     ).flow
 
     override suspend fun getGamePrices(gameId: String): List<Price> {
-        val pricesResponse = itadApiService.getPrices(ids = listOf(gameId))
+        val pricesResponse = itadApiService.getPrices(ids = listOf(gameId), vouchers = true)
         val storeLowMap = runCatching {
             itadApiService.getStoreLow(ids = listOf(gameId))
                 .firstOrNull { it.id == gameId }
@@ -161,7 +163,7 @@ class GameRepositoryImpl @Inject constructor(
     override suspend fun getGamePricesBatch(gameIds: List<String>): Map<String, List<Price>> {
         if (gameIds.isEmpty()) return emptyMap()
         return try {
-        val pricesResponse = itadApiService.getPrices(ids = gameIds)
+        val pricesResponse = itadApiService.getPrices(ids = gameIds, vouchers = true)
         pricesResponse.associate { priceDto ->
             val prices = priceDto.deals
                 .filter { item ->
@@ -177,6 +179,7 @@ class GameRepositoryImpl @Inject constructor(
                         storeId = item.shop.id.toString(),
                         url = item.url,
                         drm = item.drm.firstOrNull()?.name ?: "",
+                        voucher = item.voucher?.takeIf { it.isNotBlank() },
                         currency = item.price.currency,
                     )
                 }
@@ -371,8 +374,8 @@ class GameRepositoryImpl @Inject constructor(
         val titleMap = popular.associate { it.id to it.title }
         val ids = popular.map { it.id }
 
-        // 2. Fetch prices with deals=true (only returns games with active discounts)
-        val pricesWithDeals = itadApiService.getPrices(deals = true, ids = ids)
+        // 2. Fetch prices with deals=true and vouchers=true
+        val pricesWithDeals = itadApiService.getPrices(deals = true, vouchers = true, ids = ids)
 
         // 3. Convert to Deal domain objects, sorted by rank
         val deals = pricesWithDeals
@@ -401,6 +404,7 @@ class GameRepositoryImpl @Inject constructor(
                     lastChange = parseTimestamp(bestDeal.timestamp),
                     currency = bestDeal.price.currency,
                     rank = rankMap[priceDto.id] ?: Int.MAX_VALUE,
+                    voucher = bestDeal.voucher?.takeIf { it.isNotBlank() },
                 )
             }
             .sortedBy { it.rank }
@@ -463,6 +467,106 @@ class GameRepositoryImpl @Inject constructor(
         } catch (e: Exception) {
             Timber.e(e, "getStores failed")
             cachedStores?.first ?: emptyList()
+        }
+    }
+
+    override suspend fun getCoupons(): List<StoreCoupons> {
+        return try {
+        // 1. Cast a wide net: 4 sources in parallel
+        data class Sources(
+            val pop1: List<com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto>,
+            val pop2: List<com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto>,
+            val trending: com.dealhunter.app.core.network.dto.itad.ItadDealsResponseDto,
+            val bestCuts: com.dealhunter.app.core.network.dto.itad.ItadDealsResponseDto,
+            val voucherDeals: com.dealhunter.app.core.network.dto.itad.ItadDealsResponseDto,
+        )
+        val src = coroutineScope {
+            val d1 = async { itadApiService.getMostPopular(offset = 0, limit = 100) }
+            val d2 = async { itadApiService.getMostPopular(offset = 100, limit = 100) }
+            val d3 = async { itadApiService.getDeals(offset = 0, limit = 200, sort = "trending") }
+            val d4 = async { itadApiService.getDeals(offset = 0, limit = 200, sort = "-cut") }
+            val d5 = async { itadApiService.getDeals(offset = 0, limit = 200, vouchers = true) }
+            Sources(d1.await(), d2.await(), d3.await(), d4.await(), d5.await())
+        }
+        val popularTitleMap = (src.pop1 + src.pop2).associate { it.id to it.title }
+        val dealsTitleMap = (src.trending.list + src.bestCuts.list + src.voucherDeals.list).associate { it.id to it.title }
+        val titleMap = dealsTitleMap + popularTitleMap  // popular takes precedence
+        val ids = (popularTitleMap.keys + dealsTitleMap.keys).distinct()
+        if (ids.isEmpty()) return emptyList()
+
+        // 2. Fetch prices with vouchers=true in chunks
+        val prices = coroutineScope {
+            ids.chunked(50).map { chunk ->
+                async { itadApiService.getPrices(deals = true, vouchers = true, ids = chunk) }
+            }.flatMap { it.await() }
+        }
+
+        // 3. Collect deal items with a voucher code
+        data class VoucherEntry(
+            val gameId: String,
+            val gameTitle: String,
+            val shopId: Int,
+            val shopName: String,
+            val voucher: String,
+            val cut: Int,
+            val priceAmount: Double,
+            val currency: String,
+            val url: String,
+        )
+
+        val entries = prices.flatMap { priceDto ->
+            priceDto.deals
+                .filter { !it.voucher.isNullOrBlank() }
+                .map { deal ->
+                    VoucherEntry(
+                        gameId = priceDto.id,
+                        gameTitle = titleMap[priceDto.id] ?: "",
+                        shopId = deal.shop.id,
+                        shopName = deal.shop.name,
+                        voucher = deal.voucher!!,
+                        cut = deal.cut,
+                        priceAmount = deal.price.amount,
+                        currency = deal.price.currency,
+                        url = deal.url,
+                    )
+                }
+        }
+
+        // 4. Group by store, then deduplicate by voucher code (one entry per unique code)
+        entries
+            .groupBy { it.shopId }
+            .map { (_, shopEntries) ->
+                val first = shopEntries.first()
+                val store = Store(
+                    id = first.shopId.toString(),
+                    name = first.shopName,
+                    logoUrl = "",
+                    color = 0xFF00E5C8L,
+                )
+                // Each unique code → best-discount representative + how many games use it
+                val coupons = shopEntries
+                    .groupBy { it.voucher }
+                    .map { (code, codeEntries) ->
+                        val best = codeEntries.maxByOrNull { it.cut }!!
+                        Coupon(
+                            code = code,
+                            gameTitle = best.gameTitle,
+                            gameId = best.gameId,
+                            discountPct = best.cut,
+                            priceAmount = best.priceAmount,
+                            currency = best.currency,
+                            dealUrl = best.url,
+                            gamesCount = codeEntries.map { it.gameId }.distinct().size,
+                        )
+                    }
+                    .sortedByDescending { it.discountPct }
+                StoreCoupons(store = store, coupons = coupons)
+            }
+            .filter { it.coupons.isNotEmpty() }
+            .sortedByDescending { it.coupons.maxOf { c -> c.discountPct } }
+        } catch (e: Exception) {
+            Timber.e(e, "getCoupons failed")
+            emptyList()
         }
     }
 
@@ -580,6 +684,7 @@ class GameRepositoryImpl @Inject constructor(
         isFree = isFree,
         isHotDeal = isHot,
         currency = currency,
+        voucher = voucher,
     )
 
     private fun Deal.toEntity(): DealEntity = DealEntity(
@@ -597,5 +702,6 @@ class GameRepositoryImpl @Inject constructor(
         isFree = isFree,
         isHot = isHotDeal,
         currency = currency,
+        voucher = voucher,
     )
 }

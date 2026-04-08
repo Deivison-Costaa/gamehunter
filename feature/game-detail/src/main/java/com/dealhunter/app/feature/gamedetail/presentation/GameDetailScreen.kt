@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,8 +63,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -791,94 +795,121 @@ private fun PriceHistoryChart(
 @Composable
 private fun PriceRow(price: Price) {
     val uriHandler = LocalUriHandler.current
+    val clipboard = LocalClipboardManager.current
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = price.storeName,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            if (price.drm.isNotEmpty()) {
-                Text(
-                    text = price.drm,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f),
-                )
-            }
-            if (!price.voucher.isNullOrEmpty()) {
-                Text(
-                    text = "Cupom: ${price.voucher}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFFFAA00),
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-            val sl = price.storeLow
-            if (sl != null && sl < price.current) {
-                Text(
-                    text = "Mín. loja: ${formatPrice(sl, price.currency)} (-${price.storeLowCut}%)",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                )
-            }
-        }
-
-        Spacer(Modifier.width(8.dp))
-
+        // Main row: store info on the left, price + button on the right
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            if (price.cut > 0) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "-${price.cut}%",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
-                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                    text = price.storeName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
-            }
-
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = formatPrice(price.current, price.currency),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (price.current == 0.0) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onBackground,
-                )
-                if (price.cut > 0) {
+                if (price.drm.isNotEmpty()) {
                     Text(
-                        text = formatPrice(price.regular, price.currency),
+                        text = price.drm,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f),
+                    )
+                }
+                val sl = price.storeLow
+                if (sl != null && sl < price.current) {
+                    Text(
+                        text = "Mín. loja: ${formatPrice(sl, price.currency)} (-${price.storeLowCut}%)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
                     )
                 }
             }
 
-            if (price.url.isNotEmpty()) {
+            Spacer(Modifier.width(8.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (price.cut > 0) {
+                    Text(
+                        text = "-${price.cut}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = formatPrice(price.current, price.currency),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (price.current == 0.0) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onBackground,
+                    )
+                    if (price.cut > 0) {
+                        Text(
+                            text = formatPrice(price.regular, price.currency),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+                        )
+                    }
+                }
+
+                if (price.url.isNotEmpty()) {
+                    IconButton(
+                        onClick = { runCatching { uriHandler.openUri(price.url) } },
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = "Abrir loja",
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Voucher chip — below price row when available
+        if (!price.voucher.isNullOrEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFFFFAA00).copy(alpha = 0.12f))
+                    .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                Text(
+                    text = "🏷 ${price.voucher}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = Color(0xFFFFAA00),
+                    fontWeight = FontWeight.Bold,
+                )
                 IconButton(
-                    onClick = {
-                        runCatching { uriHandler.openUri(price.url) }
-                    },
-                    modifier = Modifier.size(36.dp),
+                    onClick = { clipboard.setText(AnnotatedString(price.voucher!!)) },
+                    modifier = Modifier.size(28.dp),
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = "Abrir loja",
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                        modifier = Modifier.size(18.dp),
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = "Copiar cupom",
+                        tint = Color(0xFFFFAA00),
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
