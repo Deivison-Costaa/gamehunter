@@ -2,9 +2,11 @@ package com.dealhunter.app.feature.settings.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dealhunter.app.core.data.database.DatabaseCleanup
 import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
 import com.dealhunter.app.core.data.datastore.NotificationMode
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
+import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckApiKeyUseCase
 import com.dealhunter.app.core.domain.usecase.SaveApiKeyUseCase
@@ -25,6 +27,11 @@ data class SettingsUiState(
     val currentItadKey: String = "",
     val showRestartDialog: Boolean = false,
     val savedGamesCount: Int = 0,
+    val priceAlertsCount: Int = 0,
+    val databaseSizeBytes: Long = 0L,
+    val imageCacheSizeBytes: Long = 0L,
+    val isClearingCache: Boolean = false,
+    val cacheClearedFeedback: Boolean = false,
     val notificationTestTriggered: Boolean = false,
     val notifHour: Int = 12,
     val notifMinute: Int = 0,
@@ -41,6 +48,8 @@ class SettingsViewModel @Inject constructor(
     private val priceAlertNotifier: PriceAlertNotifier,
     private val notificationConfigDataStore: NotificationConfigDataStore,
     private val priceAlertRepository: PriceAlertRepository,
+    private val myListRepository: MyListRepository,
+    private val databaseCleanup: DatabaseCleanup,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -58,6 +67,17 @@ class SettingsViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch {
+            myListRepository.getSavedGames().collect { games ->
+                _uiState.update { it.copy(savedGamesCount = games.size) }
+            }
+        }
+        viewModelScope.launch {
+            priceAlertRepository.getAllGameAlerts().collect { alerts ->
+                _uiState.update { it.copy(priceAlertsCount = alerts.size) }
+            }
+        }
+        refreshStorageStats()
         viewModelScope.launch {
             notificationConfigDataStore.getSchedule().collect { schedule ->
                 _uiState.update {
@@ -107,6 +127,28 @@ class SettingsViewModel @Inject constructor(
 
     fun onDismissNotificationTestFeedback() {
         _uiState.update { it.copy(notificationTestTriggered = false) }
+    }
+
+    fun onClearCache() {
+        if (_uiState.value.isClearingCache) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isClearingCache = true) }
+            databaseCleanup.clearCache()
+            refreshStorageStats()
+            _uiState.update { it.copy(isClearingCache = false, cacheClearedFeedback = true) }
+        }
+    }
+
+    fun onDismissCacheClearedFeedback() {
+        _uiState.update { it.copy(cacheClearedFeedback = false) }
+    }
+
+    private fun refreshStorageStats() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val dbSize = databaseCleanup.getDatabaseSizeBytes()
+            val imgSize = databaseCleanup.getImageCacheSizeBytes()
+            _uiState.update { it.copy(databaseSizeBytes = dbSize, imageCacheSizeBytes = imgSize) }
+        }
     }
 
     fun onScheduleChanged(hour: Int, minute: Int, mode: NotificationMode, weekday: DayOfWeek) {

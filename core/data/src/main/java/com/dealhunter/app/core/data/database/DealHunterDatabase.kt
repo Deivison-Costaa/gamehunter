@@ -37,6 +37,10 @@ import com.dealhunter.app.core.data.database.entity.WishlistEntity
 )
 @TypeConverters(Converters::class)
 abstract class DealHunterDatabase : RoomDatabase() {
+    companion object {
+        const val DB_NAME = "dealhunter.db"
+    }
+
     abstract fun gameDao(): GameDao
     abstract fun dealDao(): DealDao
     abstract fun wishlistDao(): WishlistDao

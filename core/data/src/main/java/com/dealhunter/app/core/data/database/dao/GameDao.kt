@@ -25,4 +25,7 @@ interface GameDao {
 
     @Query("DELETE FROM games WHERE cachedAt < :beforeMillis")
     suspend fun deleteCachedBefore(beforeMillis: Long)
+
+    @Query("DELETE FROM games")
+    suspend fun deleteAll()
 }

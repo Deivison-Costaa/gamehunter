@@ -25,8 +25,10 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): DealHunterDatabase =
-        Room.databaseBuilder(context, DealHunterDatabase::class.java, "dealhunter.db")
-            .fallbackToDestructiveMigration()
+        Room.databaseBuilder(context, DealHunterDatabase::class.java, DealHunterDatabase.DB_NAME)
+            // Preserve user data (saved games, price alerts, wishlist) across app updates.
+            // Only destroy on downgrade — schema bumps must come with a Migration.
+            .fallbackToDestructiveMigrationOnDowngrade()
             .build()
 
     @Provides fun provideGameDao(db: DealHunterDatabase): GameDao = db.gameDao()

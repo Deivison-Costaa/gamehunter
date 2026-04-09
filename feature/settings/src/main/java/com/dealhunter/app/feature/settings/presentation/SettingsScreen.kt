@@ -57,6 +57,13 @@ fun SettingsScreen(
         }
     }
 
+    LaunchedEffect(uiState.cacheClearedFeedback) {
+        if (uiState.cacheClearedFeedback) {
+            snackbarHostState.showSnackbar("Cache limpo. Seus jogos salvos e alertas foram preservados.")
+            viewModel.onDismissCacheClearedFeedback()
+        }
+    }
+
     if (uiState.showRestartDialog) {
         RestartDialog(
             onConfirm = {
@@ -124,7 +131,11 @@ fun SettingsScreen(
 
             OfflineStorageCard(
                 savedGamesCount = uiState.savedGamesCount,
-                onClearCache = { /* TODO: clear cache use case */ },
+                priceAlertsCount = uiState.priceAlertsCount,
+                databaseSizeBytes = uiState.databaseSizeBytes,
+                imageCacheSizeBytes = uiState.imageCacheSizeBytes,
+                isClearingCache = uiState.isClearingCache,
+                onClearCache = viewModel::onClearCache,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -165,7 +176,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(
-                text = "GameHunter v1.2.0 — Rastreador de preços de jogos",
+                text = "GameHunter v1.3.0 — Rastreador de preços de jogos",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
