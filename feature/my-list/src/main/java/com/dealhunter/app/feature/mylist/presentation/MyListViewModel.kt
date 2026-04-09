@@ -129,31 +129,35 @@ class MyListViewModel @Inject constructor(
     fun onRefresh() {
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
-            refreshStalePricesInternal()
+            refreshStalePricesInternal(forceAll = true)
             _uiState.update { it.copy(isRefreshing = false) }
         }
     }
 
     private fun refreshStalePrices() {
-        viewModelScope.launch { refreshStalePricesInternal() }
+        viewModelScope.launch { refreshStalePricesInternal(forceAll = false) }
     }
 
-    private suspend fun refreshStalePricesInternal() {
+    private suspend fun refreshStalePricesInternal(forceAll: Boolean) {
         val games = runCatching { myListRepository.getSavedGames().first() }.getOrNull()
             ?: return
 
         val now = System.currentTimeMillis()
-        val staleIds = games
-            .filter { game ->
-                val updatedAt = game.pricesUpdatedAt?.toEpochMilli() ?: 0L
-                game.prices.isEmpty() || (now - updatedAt) > PRICE_STALE_THRESHOLD_MS
-            }
-            .map { it.gameId }
+        val idsToRefresh = if (forceAll) {
+            games.map { it.gameId }
+        } else {
+            games
+                .filter { game ->
+                    val updatedAt = game.pricesUpdatedAt?.toEpochMilli() ?: 0L
+                    game.prices.isEmpty() || (now - updatedAt) > PRICE_STALE_THRESHOLD_MS
+                }
+                .map { it.gameId }
+        }
 
-        if (staleIds.isEmpty()) return
+        if (idsToRefresh.isEmpty()) return
 
         runCatching {
-            val batchPrices = gameRepository.getGamePricesBatch(staleIds)
+            val batchPrices = gameRepository.getGamePricesBatch(idsToRefresh)
             batchPrices.forEach { (gameId, prices) ->
                 if (prices.isNotEmpty()) {
                     myListRepository.savePriceSnapshot(gameId, prices)
