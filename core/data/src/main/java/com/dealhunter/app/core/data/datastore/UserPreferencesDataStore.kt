@@ -29,6 +29,8 @@ class UserPreferencesDataStore @Inject constructor(
         val SHOW_ONLY_ON_SALE = booleanPreferencesKey("show_only_on_sale")
         val MIN_DISCOUNT = stringPreferencesKey("min_discount")
         val PRICE_RANGE_MAX = stringPreferencesKey("price_range_max")
+        val DEALS_VIEW_MODE = stringPreferencesKey("deals_view_mode")
+        val MY_LIST_VIEW_MODE = stringPreferencesKey("my_list_view_mode")
     }
 
     fun getDarkTheme(): Flow<Boolean> = dataStore.data.map { it[Keys.DARK_THEME] ?: true }
@@ -58,4 +60,14 @@ class UserPreferencesDataStore @Inject constructor(
             if (value == null) prefs.remove(Keys.PRICE_RANGE_MAX)
             else prefs[Keys.PRICE_RANGE_MAX] = value.toString()
         }
+
+    fun getDealsViewMode(): Flow<String> = dataStore.data.map { it[Keys.DEALS_VIEW_MODE] ?: "GRID" }
+
+    suspend fun saveDealsViewMode(mode: String) =
+        dataStore.edit { it[Keys.DEALS_VIEW_MODE] = mode }
+
+    fun getMyListViewMode(): Flow<String> = dataStore.data.map { it[Keys.MY_LIST_VIEW_MODE] ?: "GRID" }
+
+    suspend fun saveMyListViewMode(mode: String) =
+        dataStore.edit { it[Keys.MY_LIST_VIEW_MODE] = mode }
 }

@@ -2,6 +2,7 @@ package com.dealhunter.app.feature.deals.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.ui.components.ViewMode
 import com.dealhunter.app.core.domain.repository.DealsFilter
@@ -21,6 +22,7 @@ class DealsViewModel @Inject constructor(
     private val getDealsUseCase: GetDealsUseCase,
     private val getStoresUseCase: GetStoresUseCase,
     private val apiKeyRepository: ApiKeyRepository,
+    private val userPreferences: UserPreferencesDataStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DealsUiState())
@@ -29,6 +31,15 @@ class DealsViewModel @Inject constructor(
     init {
         observeApiKeyStatus()
         loadStores()
+        observeViewMode()
+    }
+
+    private fun observeViewMode() {
+        viewModelScope.launch {
+            userPreferences.getDealsViewMode().collect { mode ->
+                _uiState.update { it.copy(viewMode = ViewMode.valueOf(mode)) }
+            }
+        }
     }
 
     private fun observeApiKeyStatus() {
@@ -64,9 +75,9 @@ class DealsViewModel @Inject constructor(
     }
 
     fun onToggleViewMode() {
-        _uiState.update { state ->
-            state.copy(viewMode = if (state.viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID)
-        }
+        val newMode = if (_uiState.value.viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID
+        _uiState.update { it.copy(viewMode = newMode) }
+        viewModelScope.launch { userPreferences.saveDealsViewMode(newMode.name) }
     }
 
     fun onShowFilterSheet() = _uiState.update { it.copy(showFilterSheet = true) }

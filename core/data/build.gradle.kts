@@ -34,7 +34,7 @@ dependencies {
     api(libs.bundles.room.stack)
     ksp(libs.room.compiler)
     implementation(libs.room.paging)
-    implementation(libs.androidx.datastore.preferences)
+    api(libs.androidx.datastore.preferences)
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.work.runtime.ktx)

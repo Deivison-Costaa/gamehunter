@@ -2,6 +2,7 @@ package com.dealhunter.app.feature.mylist.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.domain.model.AlertType
 import com.dealhunter.app.core.ui.components.ViewMode
 import com.dealhunter.app.core.domain.model.PriceAlert
@@ -52,6 +53,7 @@ class MyListViewModel @Inject constructor(
     private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase,
     private val getStoresUseCase: GetStoresUseCase,
     private val gameRepository: GameRepository,
+    private val userPreferences: UserPreferencesDataStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MyListUiState())
@@ -61,6 +63,15 @@ class MyListViewModel @Inject constructor(
         observeData()
         loadStores()
         refreshStalePrices()
+        observeViewMode()
+    }
+
+    private fun observeViewMode() {
+        viewModelScope.launch {
+            userPreferences.getMyListViewMode().collect { mode ->
+                _uiState.update { it.copy(viewMode = ViewMode.valueOf(mode)) }
+            }
+        }
     }
 
     private fun observeData() {
@@ -184,9 +195,9 @@ class MyListViewModel @Inject constructor(
     }
 
     fun onToggleViewMode() {
-        _uiState.update { state ->
-            state.copy(viewMode = if (state.viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID)
-        }
+        val newMode = if (_uiState.value.viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID
+        _uiState.update { it.copy(viewMode = newMode) }
+        viewModelScope.launch { userPreferences.saveMyListViewMode(newMode.name) }
     }
 
     fun deleteGame(gameId: String) {
