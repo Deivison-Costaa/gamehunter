@@ -54,36 +54,16 @@ fun NotificationScheduleCard(
     modifier: Modifier = Modifier,
 ) {
     var showTimePicker by remember { mutableStateOf(false) }
-    val timePickerState = rememberTimePickerState(
-        initialHour = hour,
-        initialMinute = minute,
-        is24Hour = true,
-    )
 
     if (showTimePicker) {
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            title = { Text("Horário da verificação") },
-            text = {
-                TimePicker(
-                    state = timePickerState,
-                    colors = TimePickerDefaults.colors(
-                        clockDialColor = MaterialTheme.colorScheme.surfaceVariant,
-                        selectorColor = MaterialTheme.colorScheme.primary,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                )
+        TimePickerDialog(
+            currentHour = hour,
+            currentMinute = minute,
+            onConfirm = { selectedHour, selectedMinute ->
+                showTimePicker = false
+                onScheduleChanged(selectedHour, selectedMinute, mode, weekday)
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    showTimePicker = false
-                    onScheduleChanged(timePickerState.hour, timePickerState.minute, mode, weekday)
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text("Cancelar") }
-            },
-            containerColor = MaterialTheme.colorScheme.surface,
+            onDismiss = { showTimePicker = false },
         )
     }
 
@@ -187,4 +167,43 @@ fun NotificationScheduleCard(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimePickerDialog(
+    currentHour: Int,
+    currentMinute: Int,
+    onConfirm: (hour: Int, minute: Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val timePickerState = rememberTimePickerState(
+        initialHour = currentHour,
+        initialMinute = currentMinute,
+        is24Hour = true,
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Horário da verificação") },
+        text = {
+            TimePicker(
+                state = timePickerState,
+                colors = TimePickerDefaults.colors(
+                    clockDialColor = MaterialTheme.colorScheme.surfaceVariant,
+                    selectorColor = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onConfirm(timePickerState.hour, timePickerState.minute)
+            }) { Text("OK") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+    )
 }

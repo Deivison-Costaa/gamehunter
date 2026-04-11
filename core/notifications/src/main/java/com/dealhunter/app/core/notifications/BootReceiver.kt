@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 
@@ -15,14 +16,23 @@ class BootReceiver : BroadcastReceiver() {
         try {
             PriceAlertNotificationChannel.createChannel(context)
 
-            val scheduler = EntryPointAccessors.fromApplication(
+            val entryPoint = EntryPointAccessors.fromApplication(
                 context.applicationContext,
                 BootEntryPoint::class.java,
-            ).priceAlertScheduler()
+            )
 
-            runBlocking { scheduler.schedule() }
+            // Alarme sempre reagendado (notificações + cache)
+            runBlocking { entryPoint.priceAlertScheduler().schedule() }
+
+            // Foreground service só se habilitado pelo usuário
+            val pushEnabled = runBlocking {
+                entryPoint.notificationConfigDataStore().isPushEnabled().first()
+            }
+            if (pushEnabled) {
+                PriceMonitorService.start(context)
+            }
         } catch (e: Exception) {
-            Timber.e(e, "BootReceiver falhou ao re-agendar worker")
+            Timber.e(e, "BootReceiver falhou")
         }
     }
 }

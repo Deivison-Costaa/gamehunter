@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Media storage (scoped storage API 29+) -->
     <uses-permission
@@ -96,7 +98,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Re-agenda o worker após reboot do dispositivo -->
+        <!-- Re-agenda o alarme após reboot do dispositivo -->
         <receiver
             android:name="com.dealhunter.app.core.notifications.BootReceiver"
             android:exported="false">
@@ -104,6 +106,17 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- Receiver disparado pelo AlarmManager no horário exato -->
+        <receiver
+            android:name="com.dealhunter.app.core.notifications.PriceAlertAlarmReceiver"
+            android:exported="false" />
+
+        <!-- Foreground service que mantém o processo vivo para notificações -->
+        <service
+            android:name="com.dealhunter.app.core.notifications.PriceMonitorService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
 
         <!-- Declara foregroundServiceType para o WorkManager (obrigatório no Android 14+ / API 34+) -->
         <service

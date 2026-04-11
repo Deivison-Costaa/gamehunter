@@ -1,5 +1,7 @@
 package com.dealhunter.app.feature.settings.presentation
 
+import android.content.Context
+import android.os.PowerManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.data.database.DatabaseCleanup
@@ -12,6 +14,8 @@ import com.dealhunter.app.core.domain.usecase.CheckApiKeyUseCase
 import com.dealhunter.app.core.domain.usecase.SaveApiKeyUseCase
 import com.dealhunter.app.core.notifications.PriceAlertNotifier
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
+import com.dealhunter.app.core.notifications.PriceMonitorService
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +41,8 @@ data class SettingsUiState(
     val notifMinute: Int = 0,
     val notifMode: NotificationMode = NotificationMode.DAILY,
     val notifWeekday: DayOfWeek = DayOfWeek.MONDAY,
+    val isBatteryOptimizationDisabled: Boolean = false,
+    val isBackgroundMonitoringEnabled: Boolean = true,
 )
 
 @HiltViewModel
@@ -44,6 +50,7 @@ class SettingsViewModel @Inject constructor(
     private val saveApiKeyUseCase: SaveApiKeyUseCase,
     private val checkApiKeyUseCase: CheckApiKeyUseCase,
     private val apiKeyRepository: ApiKeyRepository,
+    @ApplicationContext private val appContext: Context,
     private val priceAlertScheduler: PriceAlertScheduler,
     private val priceAlertNotifier: PriceAlertNotifier,
     private val notificationConfigDataStore: NotificationConfigDataStore,
@@ -78,6 +85,12 @@ class SettingsViewModel @Inject constructor(
             }
         }
         refreshStorageStats()
+        refreshBatteryOptimizationStatus()
+        viewModelScope.launch {
+            notificationConfigDataStore.isPushEnabled().collect { enabled ->
+                _uiState.update { it.copy(isBackgroundMonitoringEnabled = enabled) }
+            }
+        }
         viewModelScope.launch {
             notificationConfigDataStore.getSchedule().collect { schedule ->
                 _uiState.update {
@@ -151,11 +164,28 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun onToggleBackgroundMonitoring(enabled: Boolean) {
+        viewModelScope.launch {
+            notificationConfigDataStore.setPushEnabled(enabled)
+            if (enabled) {
+                PriceMonitorService.start(appContext)
+            } else {
+                PriceMonitorService.stop(appContext)
+            }
+        }
+    }
+
+    fun refreshBatteryOptimizationStatus() {
+        val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val isIgnoring = powerManager.isIgnoringBatteryOptimizations(appContext.packageName)
+        _uiState.update { it.copy(isBatteryOptimizationDisabled = isIgnoring) }
+    }
+
     fun onScheduleChanged(hour: Int, minute: Int, mode: NotificationMode, weekday: DayOfWeek) {
         viewModelScope.launch {
             notificationConfigDataStore.setSchedule(hour, minute, mode, weekday)
             priceAlertRepository.clearAlertLog()
-            priceAlertScheduler.schedule()
+            priceAlertScheduler.reschedule()
         }
     }
 }

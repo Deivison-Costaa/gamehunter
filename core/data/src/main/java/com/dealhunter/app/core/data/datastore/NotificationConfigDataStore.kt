@@ -73,8 +73,9 @@ class NotificationConfigDataStore @Inject constructor(
         it[Keys.WHATSAPP_NUMBER] = number
     }
 
-    suspend fun setPushEnabled(enabled: Boolean) =
+    suspend fun setPushEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.PUSH_ENABLED] = enabled }
+    }
 
     suspend fun setCheckIntervalHours(hours: Int) =
         dataStore.edit { it[Keys.CHECK_INTERVAL_HOURS] = hours }
