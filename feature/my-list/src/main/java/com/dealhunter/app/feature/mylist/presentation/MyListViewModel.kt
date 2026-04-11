@@ -3,6 +3,7 @@ package com.dealhunter.app.feature.mylist.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.domain.model.AlertType
+import com.dealhunter.app.core.ui.components.ViewMode
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.Store
@@ -39,6 +40,7 @@ data class MyListUiState(
     val matchingAlertGameIds: Set<String> = emptySet(),
     val alertDialogState: AlertDialogState? = null,
     val stores: List<Store> = emptyList(),
+    val viewMode: ViewMode = ViewMode.GRID,
 )
 
 private val PRICE_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000L // 24h
@@ -178,6 +180,12 @@ class MyListViewModel @Inject constructor(
             runCatching { getStoresUseCase() }
                 .onSuccess { stores -> _uiState.update { it.copy(stores = stores) } }
                 .onFailure { Timber.e(it, "Erro ao carregar lojas") }
+        }
+    }
+
+    fun onToggleViewMode() {
+        _uiState.update { state ->
+            state.copy(viewMode = if (state.viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID)
         }
     }
 

@@ -4,10 +4,9 @@ import androidx.paging.PagingData
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.repository.DealsFilter
+import com.dealhunter.app.core.ui.components.ViewMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-
-enum class ViewMode { GRID, LIST }
 
 data class DealsUiState(
     val isItadConfigured: Boolean = false,

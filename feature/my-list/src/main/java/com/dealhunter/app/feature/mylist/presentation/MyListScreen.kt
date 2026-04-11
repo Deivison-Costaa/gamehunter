@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,6 +61,8 @@ import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.ErrorState
 import com.dealhunter.app.core.ui.components.PriceTag
 import com.dealhunter.app.core.ui.components.PriceTagType
+import com.dealhunter.app.core.ui.components.ViewMode
+import com.dealhunter.app.core.ui.components.ViewToggleFab
 import com.dealhunter.app.core.ui.theme.PriceCardSmallTextStyle
 import com.dealhunter.app.core.ui.theme.PriceCardTextStyle
 import com.dealhunter.app.core.ui.theme.SurfaceVariant
@@ -117,6 +121,14 @@ fun MyListScreen(
                 ),
             )
         },
+        floatingActionButton = {
+            if (uiState.games.isNotEmpty()) {
+                ViewToggleFab(
+                    currentMode = uiState.viewMode,
+                    onClick = viewModel::onToggleViewMode,
+                )
+            }
+        },
         containerColor = MaterialTheme.colorScheme.background,
         modifier = modifier,
     ) { paddingValues ->
@@ -168,25 +180,77 @@ fun MyListScreen(
                 }
 
                 else -> {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        contentPadding = PaddingValues(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(uiState.games, key = { it.gameId }) { game ->
-                            SavedGameCard(
-                                game = game,
-                                hasMatchingAlert = game.gameId in uiState.matchingAlertGameIds,
-                                onClick = { onGameClick(game.gameId) },
-                                onDelete = { viewModel.deleteGame(game.gameId) },
-                                onAlertClick = { viewModel.openGameAlertDialog(game.gameId, game.title) },
-                            )
-                        }
+                    if (uiState.viewMode == ViewMode.GRID) {
+                        SavedGamesGrid(
+                            games = uiState.games,
+                            matchingAlertGameIds = uiState.matchingAlertGameIds,
+                            onGameClick = onGameClick,
+                            onDelete = viewModel::deleteGame,
+                            onAlertClick = viewModel::openGameAlertDialog,
+                        )
+                    } else {
+                        SavedGamesList(
+                            games = uiState.games,
+                            matchingAlertGameIds = uiState.matchingAlertGameIds,
+                            onGameClick = onGameClick,
+                            onDelete = viewModel::deleteGame,
+                            onAlertClick = viewModel::openGameAlertDialog,
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SavedGamesGrid(
+    games: List<SavedGame>,
+    matchingAlertGameIds: Set<String>,
+    onGameClick: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onAlertClick: (String, String) -> Unit,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        items(games, key = { it.gameId }) { game ->
+            SavedGameCard(
+                game = game,
+                hasMatchingAlert = game.gameId in matchingAlertGameIds,
+                onClick = { onGameClick(game.gameId) },
+                onDelete = { onDelete(game.gameId) },
+                onAlertClick = { onAlertClick(game.gameId, game.title) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SavedGamesList(
+    games: List<SavedGame>,
+    matchingAlertGameIds: Set<String>,
+    onGameClick: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onAlertClick: (String, String) -> Unit,
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        items(games, key = { it.gameId }) { game ->
+            SavedGameCard(
+                game = game,
+                hasMatchingAlert = game.gameId in matchingAlertGameIds,
+                onClick = { onGameClick(game.gameId) },
+                onDelete = { onDelete(game.gameId) },
+                onAlertClick = { onAlertClick(game.gameId, game.title) },
+            )
         }
     }
 }

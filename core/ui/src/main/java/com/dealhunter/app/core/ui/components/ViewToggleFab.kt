@@ -1,4 +1,4 @@
-package com.dealhunter.app.feature.deals.presentation.components
+package com.dealhunter.app.core.ui.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
@@ -7,7 +7,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import com.dealhunter.app.feature.deals.presentation.ViewMode
 
 @Composable
 fun ViewToggleFab(

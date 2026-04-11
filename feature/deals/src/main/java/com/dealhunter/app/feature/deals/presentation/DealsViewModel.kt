@@ -3,6 +3,7 @@ package com.dealhunter.app.feature.deals.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
+import com.dealhunter.app.core.ui.components.ViewMode
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.domain.usecase.GetDealsUseCase
 import com.dealhunter.app.core.domain.usecase.GetStoresUseCase

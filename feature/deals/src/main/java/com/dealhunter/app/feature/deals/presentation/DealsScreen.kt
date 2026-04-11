@@ -41,7 +41,8 @@ import com.dealhunter.app.core.ui.components.ApiKeyLockedState
 import com.dealhunter.app.core.ui.components.ErrorState
 import com.dealhunter.app.core.ui.components.GameCard
 import com.dealhunter.app.feature.deals.presentation.components.FilterBottomSheet
-import com.dealhunter.app.feature.deals.presentation.components.ViewToggleFab
+import com.dealhunter.app.core.ui.components.ViewMode
+import com.dealhunter.app.core.ui.components.ViewToggleFab
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
