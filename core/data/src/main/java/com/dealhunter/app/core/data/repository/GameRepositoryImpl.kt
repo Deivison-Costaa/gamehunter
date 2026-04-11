@@ -181,6 +181,7 @@ class GameRepositoryImpl @Inject constructor(
                         drm = item.drm.firstOrNull()?.name ?: "",
                         voucher = item.voucher?.takeIf { it.isNotBlank() },
                         currency = item.price.currency,
+                        flag = item.flag,
                     )
                 }
             priceDto.id to prices
@@ -307,7 +308,7 @@ class GameRepositoryImpl @Inject constructor(
                     .take(limit)
                     .map { it.toDomain() }
             }
-            val enriched = enrichDealsWithCovers(deals)
+            val enriched = enrichDealsWithVoucherAtl(enrichDealsWithCovers(deals))
             if (offset == 0) dealDao.upsertAll(enriched.map { it.toEntity() })
             enriched
         } catch (e: Exception) {
@@ -326,7 +327,7 @@ class GameRepositoryImpl @Inject constructor(
                 .take(limit)
                 .map { it.toDomain() }
         }
-        return enrichDealsWithCovers(deals)
+        return enrichDealsWithVoucherAtl(enrichDealsWithCovers(deals))
     }
 
     override suspend fun getLowestPriceDeals(limit: Int, offset: Int): List<Deal> {
@@ -337,7 +338,7 @@ class GameRepositoryImpl @Inject constructor(
                 .take(limit)
                 .map { it.toDomain() }
         }
-        return enrichDealsWithCovers(deals)
+        return enrichDealsWithVoucherAtl(enrichDealsWithCovers(deals))
     }
 
     override suspend fun getAllTimeLowDeals(limit: Int, offset: Int): List<Deal> {
@@ -353,9 +354,9 @@ class GameRepositoryImpl @Inject constructor(
                 response.list
                     .filter { it.deal.cut >= 50 && it.isSteamNonEpic() }
                     .take(limit)
-                    .map { it.toDomain().copy(isAllTimeLow = it.deal.flag == "H") }
+                    .map { it.toDomain() }
             }
-            val enriched = enrichDealsWithCovers(deals)
+            val enriched = enrichDealsWithVoucherAtl(enrichDealsWithCovers(deals))
             if (offset == 0) dealDao.upsertAll(enriched.map { it.toEntity() })
             enriched
         } catch (e: Exception) {
@@ -400,7 +401,7 @@ class GameRepositoryImpl @Inject constructor(
                     dealUrl = bestDeal.url,
                     isAllTimeLow = bestDeal.flag == "H",
                     isFree = bestDeal.price.amount == 0.0,
-                    isHotDeal = false,
+                    isHotDeal = bestDeal.flag == "N",
                     lastChange = parseTimestamp(bestDeal.timestamp),
                     currency = bestDeal.price.currency,
                     rank = rankMap[priceDto.id] ?: Int.MAX_VALUE,
@@ -410,7 +411,7 @@ class GameRepositoryImpl @Inject constructor(
             .sortedBy { it.rank }
             .take(limit)
 
-        return enrichDealsWithCovers(deals)
+        return enrichDealsWithVoucherAtl(enrichDealsWithCovers(deals))
     }
 
     override suspend fun getFreeGames(): List<Deal> {
@@ -644,6 +645,33 @@ class GameRepositoryImpl @Inject constructor(
 
     private fun isCacheExpired(cachedAt: Long, ttlMs: Long): Boolean =
         System.currentTimeMillis() - cachedAt > ttlMs
+
+    /**
+     * Enriquece deals com informação de ATL considerando preço com voucher.
+     * Se o preço atual (já com voucher) <= menor preço histórico, marca isAllTimeLow/isHotDeal.
+     */
+    private suspend fun enrichDealsWithVoucherAtl(deals: List<Deal>): List<Deal> {
+        if (deals.isEmpty()) return deals
+        val ids = deals.map { it.gameId }.distinct()
+        val historyLows = try {
+            ids.chunked(50).flatMap { chunk ->
+                itadApiService.getHistoryLow(ids = chunk)
+            }.associate { it.id to it.low }
+        } catch (e: Exception) {
+            Timber.w(e, "enrichDealsWithVoucherAtl: falha ao buscar historyLow")
+            return deals
+        }
+        return deals.map { deal ->
+            val low = historyLows[deal.gameId] ?: return@map deal
+            val lowPrice = low.price.amount
+            if (deal.salePrice <= lowPrice && !deal.isAllTimeLow && !deal.isHotDeal) {
+                if (deal.salePrice < lowPrice) deal.copy(isHotDeal = true)
+                else deal.copy(isAllTimeLow = true)
+            } else {
+                deal
+            }
+        }
+    }
 
     private fun parseTimestamp(timestamp: String?): Long {
         if (timestamp == null) return 0L

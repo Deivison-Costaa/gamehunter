@@ -43,6 +43,7 @@ object ItadMapper {
             drm = item.drm.firstOrNull()?.name ?: "",
             voucher = item.voucher?.takeIf { it.isNotBlank() },
             currency = item.price.currency,
+            flag = item.flag,
         )
     }
 

@@ -49,7 +49,7 @@ class NotificationConfigDataStore @Inject constructor(
     fun getSmtpPass(): Flow<String> = dataStore.data.map { it[Keys.EMAIL_SMTP_PASS] ?: "" }
     fun isWhatsAppEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.WHATSAPP_ENABLED] ?: false }
     fun getWhatsAppNumber(): Flow<String> = dataStore.data.map { it[Keys.WHATSAPP_NUMBER] ?: "" }
-    fun isPushEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.PUSH_ENABLED] ?: true }
+    fun isPushEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.PUSH_ENABLED] ?: false }
     fun getCheckIntervalHours(): Flow<Int> = dataStore.data.map { it[Keys.CHECK_INTERVAL_HOURS] ?: 6 }
 
     suspend fun setEmailConfig(

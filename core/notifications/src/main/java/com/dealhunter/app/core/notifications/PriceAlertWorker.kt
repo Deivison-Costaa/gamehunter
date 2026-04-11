@@ -80,8 +80,6 @@ class PriceAlertWorker @AssistedInject constructor(
             .build()
 
     override suspend fun doWork(): Result = runCatching {
-        runCatching { setForeground(getForegroundInfo()) }
-            .onFailure { Timber.w(it, "Nao foi possivel promover worker para foreground") }
         val bypassDedup = inputData.getBoolean(KEY_BYPASS_DEDUP, false)
         val allGames = savedGameDao.getAllOnce()
         if (allGames.isEmpty()) {
@@ -191,7 +189,28 @@ class PriceAlertWorker @AssistedInject constructor(
             }
         }
 
-        // 3) Enviar notificações dos matches encontrados
+        // 3) Atualizar allTimeLow de todos os jogos
+        runCatching {
+            val allIds = allGames.map { it.gameId }
+            val historyLows = allIds.chunked(BATCH_SIZE).flatMap { chunk ->
+                itadApiService.getHistoryLow(ids = chunk)
+            }
+            for (hl in historyLows) {
+                val low = hl.low ?: continue
+                val dateMs = try {
+                    java.time.Instant.parse(low.timestamp).toEpochMilli()
+                } catch (_: Exception) { 0L }
+                val atlJson = Json.encodeToString(mapOf(
+                    "price" to low.price.amount.toString(),
+                    "date" to dateMs.toString(),
+                    "storeName" to low.shop.name,
+                    "cut" to low.cut.toString(),
+                ))
+                savedGameDao.updateAllTimeLow(hl.id, atlJson)
+            }
+        }.onFailure { Timber.w(it, "Erro ao atualizar allTimeLow") }
+
+        // 4) Enviar notificações dos matches encontrados
         if (allMatches.isNotEmpty()) {
             Timber.d("PriceAlertWorker: %d ofertas encontradas, notificando", allMatches.size)
             notifier.notifyDeals(allMatches)
@@ -236,6 +255,7 @@ class PriceAlertWorker @AssistedInject constructor(
                 "drm" to p.drm,
                 "currency" to p.currency,
                 "voucher" to (p.voucher ?: ""),
+                "flag" to (p.flag ?: ""),
             )
         })
 }

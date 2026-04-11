@@ -163,6 +163,13 @@ class MyListViewModel @Inject constructor(
                     myListRepository.savePriceSnapshot(gameId, prices)
                 }
             }
+            // Atualizar allTimeLow para jogos refreshed
+            idsToRefresh.forEach { gameId ->
+                runCatching {
+                    val atl = gameRepository.getAllTimeLow(gameId)
+                    myListRepository.saveAllTimeLow(gameId, atl)
+                }
+            }
         }.onFailure { Timber.e(it, "Erro ao atualizar preços em batch") }
     }
 

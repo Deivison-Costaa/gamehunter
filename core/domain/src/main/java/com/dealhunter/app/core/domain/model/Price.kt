@@ -15,6 +15,7 @@ data class Price(
     val storeLow: Double? = null,   // this store's historical low
     val storeLowCut: Int = 0,       // cut at store low
     val currency: String = "BRL",
+    val flag: String? = null,       // ITAD flag: "H" = historical low, "N" = new historical low
 )
 
 @Immutable

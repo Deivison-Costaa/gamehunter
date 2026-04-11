@@ -1,5 +1,6 @@
 package com.dealhunter.app.core.domain.repository
 
+import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.SavedGame
 import kotlinx.coroutines.flow.Flow
@@ -11,6 +12,7 @@ interface MyListRepository {
     suspend fun isGameSaved(gameId: String): Boolean
     suspend fun saveMetadata(gameId: String, game: SavedGame)
     suspend fun savePriceSnapshot(gameId: String, prices: List<Price>)
+    suspend fun saveAllTimeLow(gameId: String, atl: AllTimeLow?)
     suspend fun saveCoverPath(gameId: String, path: String?)
     suspend fun markAsSaved(gameId: String, savedAt: Instant)
     suspend fun updateNote(gameId: String, note: String)

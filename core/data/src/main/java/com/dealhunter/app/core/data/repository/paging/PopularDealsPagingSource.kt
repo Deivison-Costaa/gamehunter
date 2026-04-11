@@ -88,7 +88,7 @@ class PopularDealsPagingSource(
                         dealUrl = bestDeal.url,
                         isAllTimeLow = bestDeal.flag == "H",
                         isFree = bestDeal.price.amount == 0.0,
-                        isHotDeal = false,
+                        isHotDeal = bestDeal.flag == "N",
                         lastChange = parseTimestamp(bestDeal.timestamp),
                         currency = bestDeal.price.currency,
                         rank = rankMap[priceDto.id] ?: Int.MAX_VALUE,
@@ -136,10 +136,11 @@ class PopularDealsPagingSource(
                     }.awaitAll()
                 }
             }
-            val enriched = deals.map { deal ->
+            val withCovers = deals.map { deal ->
                 val cover = cachedCovers[deal.id]
                 if (cover != null) deal.copy(coverUrl = cover) else deal
             }
+            val enriched = enrichWithVoucherAtl(withCovers)
 
             LoadResult.Page(
                 data = enriched,
@@ -149,6 +150,26 @@ class PopularDealsPagingSource(
         } catch (e: Exception) {
             Timber.e(e, "PopularDealsPagingSource error at page=$page")
             LoadResult.Error(e)
+        }
+    }
+
+    private suspend fun enrichWithVoucherAtl(deals: List<Deal>): List<Deal> {
+        if (deals.isEmpty()) return deals
+        val ids = deals.map { it.gameId }.distinct()
+        val historyLows = try {
+            ids.chunked(50).flatMap { chunk ->
+                itadApiService.getHistoryLow(ids = chunk)
+            }.associate { it.id to it.low }
+        } catch (_: Exception) {
+            return deals
+        }
+        return deals.map { deal ->
+            val low = historyLows[deal.gameId] ?: return@map deal
+            val lowPrice = low.price.amount
+            if (deal.salePrice <= lowPrice && !deal.isAllTimeLow && !deal.isHotDeal) {
+                if (deal.salePrice < lowPrice) deal.copy(isHotDeal = true)
+                else deal.copy(isAllTimeLow = true)
+            } else deal
         }
     }
 

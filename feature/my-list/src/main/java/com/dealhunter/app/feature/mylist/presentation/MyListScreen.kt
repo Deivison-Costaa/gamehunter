@@ -54,6 +54,8 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.dealhunter.app.core.domain.model.SavedGame
+import com.dealhunter.app.core.ui.components.BadgeType
+import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.ErrorState
 import com.dealhunter.app.core.ui.components.PriceTag
 import com.dealhunter.app.core.ui.components.PriceTagType
@@ -245,6 +247,29 @@ private fun SavedGameCard(
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(18.dp),
                     )
+                }
+                // Badges (HOT, ATL, FREE)
+                if (cheapest != null) {
+                    val atlPrice = game.allTimeLow?.price
+                    val anyFlagN = game.prices.any { it.flag == "N" }
+                    val anyFlagH = game.prices.any { it.flag == "H" }
+                    val isHot = anyFlagN ||
+                        (atlPrice != null && cheapest.current < atlPrice)
+                    val isAtl = !isHot && (anyFlagH ||
+                        (atlPrice != null && cheapest.current == atlPrice))
+                    val isFree = cheapest.current == 0.0
+                    if (isHot || isAtl || isFree) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (isAtl) DealBadge(BadgeType.ATL)
+                            if (isFree) DealBadge(BadgeType.FREE)
+                            if (isHot) DealBadge(BadgeType.HOT)
+                        }
+                    }
                 }
                 // Discount badge top-right
                 if (discount > 0) {

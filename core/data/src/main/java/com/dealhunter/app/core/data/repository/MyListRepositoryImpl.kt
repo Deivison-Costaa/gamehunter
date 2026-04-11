@@ -48,9 +48,14 @@ class MyListRepositoryImpl @Inject constructor(
                 "drm" to price.drm,
                 "currency" to price.currency,
                 "voucher" to (price.voucher ?: ""),
+                "flag" to (price.flag ?: ""),
             )
         })
         savedGameDao.updatePrices(gameId, pricesJson, System.currentTimeMillis())
+    }
+
+    override suspend fun saveAllTimeLow(gameId: String, atl: AllTimeLow?) {
+        savedGameDao.updateAllTimeLow(gameId, serializeAllTimeLow(atl))
     }
 
     override suspend fun saveCoverPath(gameId: String, path: String?) {
@@ -105,6 +110,7 @@ class MyListRepositoryImpl @Inject constructor(
                 drm = map["drm"] ?: "",
                 currency = map["currency"] ?: "BRL",
                 voucher = map["voucher"]?.takeIf { it.isNotBlank() },
+                flag = map["flag"]?.takeIf { it.isNotBlank() },
             )
         }
     }.getOrDefault(emptyList())
@@ -121,6 +127,7 @@ class MyListRepositoryImpl @Inject constructor(
                 "drm" to price.drm,
                 "currency" to price.currency,
                 "voucher" to (price.voucher ?: ""),
+                "flag" to (price.flag ?: ""),
             )
         }
     )

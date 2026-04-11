@@ -30,6 +30,26 @@ class DealsPagingSource(
                 ?: state.closestPageToPosition(anchor)?.nextKey?.let { encodeKey(maxOf(0, decodeOffset(it) - pageSize), 0) }
         }
 
+    private suspend fun enrichWithVoucherAtl(deals: List<Deal>): List<Deal> {
+        if (deals.isEmpty()) return deals
+        val ids = deals.map { it.gameId }.distinct()
+        val historyLows = try {
+            ids.chunked(50).flatMap { chunk ->
+                itadApiService.getHistoryLow(ids = chunk)
+            }.associate { it.id to it.low }
+        } catch (_: Exception) {
+            return deals
+        }
+        return deals.map { deal ->
+            val low = historyLows[deal.gameId] ?: return@map deal
+            val lowPrice = low.price.amount
+            if (deal.salePrice <= lowPrice && !deal.isAllTimeLow && !deal.isHotDeal) {
+                if (deal.salePrice < lowPrice) deal.copy(isHotDeal = true)
+                else deal.copy(isAllTimeLow = true)
+            } else deal
+        }
+    }
+
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Deal> {
         val key = params.key ?: 0
         val offset = decodeOffset(key)
@@ -50,7 +70,7 @@ class DealsPagingSource(
 
             val maxPrice = filter.maxPrice
             val minPrice = filter.minPrice
-            val deals = with(ItadMapper) {
+            var deals = with(ItadMapper) {
                 response.list
                     .filter { deal ->
                         val meetsDiscount = deal.deal.cut >= filter.minDiscount
@@ -71,6 +91,9 @@ class DealsPagingSource(
                     }
                     .map { it.toDomain() }
             }
+
+            // Enriquecer com ATL via voucher
+            deals = enrichWithVoucherAtl(deals)
 
             val nextOffset = offset + params.loadSize
             val newEmptyCount = if (deals.isEmpty()) emptyCount + 1 else 0

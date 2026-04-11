@@ -41,6 +41,9 @@ interface SavedGameDao {
     @Query("UPDATE saved_games SET prices = :pricesJson, pricesUpdatedAt = :updatedAt, hasFreshPrices = 1 WHERE gameId = :gameId")
     suspend fun updatePrices(gameId: String, pricesJson: String, updatedAt: Long)
 
+    @Query("UPDATE saved_games SET allTimeLow = :atlJson WHERE gameId = :gameId")
+    suspend fun updateAllTimeLow(gameId: String, atlJson: String?)
+
     @Query("UPDATE saved_games SET localCoverPath = :path WHERE gameId = :gameId")
     suspend fun updateCoverPath(gameId: String, path: String?)
 }
