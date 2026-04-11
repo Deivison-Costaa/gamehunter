@@ -25,6 +25,9 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
+enum class SortField { DISCOUNT, PRICE, ALPHABETICAL }
+enum class SortDirection { ASCENDING, DESCENDING }
+
 data class AlertDialogState(
     val gameId: String?,      // null = alerta global
     val gameTitle: String?,
@@ -42,6 +45,9 @@ data class MyListUiState(
     val alertDialogState: AlertDialogState? = null,
     val stores: List<Store> = emptyList(),
     val viewMode: ViewMode = ViewMode.GRID,
+    val sortField: SortField = SortField.DISCOUNT,
+    val sortDirection: SortDirection = SortDirection.DESCENDING,
+    val showSortMenu: Boolean = false,
 )
 
 private val PRICE_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000L // 24h
@@ -83,10 +89,8 @@ class MyListViewModel @Inject constructor(
                     _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar jogos") }
                 }
                 .collect { games ->
-                    val sorted = games.sortedByDescending { game ->
-                        game.prices.minByOrNull { it.current }?.cut ?: 0
-                    }
                     _uiState.update { state ->
+                        val sorted = sortGames(games, state.sortField, state.sortDirection)
                         val matchingIds = computeMatchingIds(
                             games = sorted,
                             globalAlert = state.globalAlert,
@@ -194,10 +198,50 @@ class MyListViewModel @Inject constructor(
         }
     }
 
+    fun onSortChanged(field: SortField, direction: SortDirection) {
+        _uiState.update { state ->
+            state.copy(
+                sortField = field,
+                sortDirection = direction,
+                showSortMenu = false,
+                games = sortGames(state.games, field, direction),
+            )
+        }
+    }
+
+    fun onToggleSortMenu() {
+        _uiState.update { it.copy(showSortMenu = !it.showSortMenu) }
+    }
+
+    fun onDismissSortMenu() {
+        _uiState.update { it.copy(showSortMenu = false) }
+    }
+
     fun onToggleViewMode() {
         val newMode = if (_uiState.value.viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID
         _uiState.update { it.copy(viewMode = newMode) }
         viewModelScope.launch { userPreferences.saveMyListViewMode(newMode.name) }
+    }
+
+    private fun sortGames(
+        games: List<SavedGame>,
+        field: SortField,
+        direction: SortDirection,
+    ): List<SavedGame> {
+        val comparator: Comparator<SavedGame> = when (field) {
+            SortField.DISCOUNT -> compareBy { game ->
+                game.prices.minByOrNull { it.current }?.cut ?: 0
+            }
+            SortField.PRICE -> compareBy { game ->
+                game.prices.minByOrNull { it.current }?.current ?: Double.MAX_VALUE
+            }
+            SortField.ALPHABETICAL -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+        }
+        return if (direction == SortDirection.DESCENDING) {
+            games.sortedWith(comparator.reversed())
+        } else {
+            games.sortedWith(comparator)
+        }
     }
 
     fun deleteGame(gameId: String) {

@@ -20,16 +20,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.NotificationAdd
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,7 +47,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,6 +112,23 @@ fun MyListScreen(
                     )
                 },
                 actions = {
+                    // Botão de ordenação
+                    Box {
+                        IconButton(onClick = { viewModel.onToggleSortMenu() }) {
+                            Icon(
+                                imageVector = Icons.Default.SwapVert,
+                                contentDescription = "Ordenar",
+                                tint = MaterialTheme.colorScheme.onBackground,
+                            )
+                        }
+                        SortDropdownMenu(
+                            expanded = uiState.showSortMenu,
+                            currentField = uiState.sortField,
+                            currentDirection = uiState.sortDirection,
+                            onSortChanged = viewModel::onSortChanged,
+                            onDismiss = viewModel::onDismissSortMenu,
+                        )
+                    }
                     // Botão de alerta global
                     IconButton(onClick = { viewModel.openGlobalAlertDialog() }) {
                         Icon(
@@ -184,6 +210,8 @@ fun MyListScreen(
                         SavedGamesGrid(
                             games = uiState.games,
                             matchingAlertGameIds = uiState.matchingAlertGameIds,
+                            sortField = uiState.sortField,
+                            sortDirection = uiState.sortDirection,
                             onGameClick = onGameClick,
                             onDelete = viewModel::deleteGame,
                             onAlertClick = viewModel::openGameAlertDialog,
@@ -192,6 +220,8 @@ fun MyListScreen(
                         SavedGamesList(
                             games = uiState.games,
                             matchingAlertGameIds = uiState.matchingAlertGameIds,
+                            sortField = uiState.sortField,
+                            sortDirection = uiState.sortDirection,
                             onGameClick = onGameClick,
                             onDelete = viewModel::deleteGame,
                             onAlertClick = viewModel::openGameAlertDialog,
@@ -204,14 +234,68 @@ fun MyListScreen(
 }
 
 @Composable
+private fun SortDropdownMenu(
+    expanded: Boolean,
+    currentField: SortField,
+    currentDirection: SortDirection,
+    onSortChanged: (SortField, SortDirection) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+    ) {
+        val options = listOf(
+            Triple(SortField.DISCOUNT, SortDirection.DESCENDING, "Desconto (maior)"),
+            Triple(SortField.DISCOUNT, SortDirection.ASCENDING, "Desconto (menor)"),
+            Triple(SortField.PRICE, SortDirection.ASCENDING, "Preço (menor)"),
+            Triple(SortField.PRICE, SortDirection.DESCENDING, "Preço (maior)"),
+            Triple(SortField.ALPHABETICAL, SortDirection.ASCENDING, "A - Z"),
+            Triple(SortField.ALPHABETICAL, SortDirection.DESCENDING, "Z - A"),
+        )
+        options.forEach { (field, direction, label) ->
+            val isSelected = field == currentField && direction == currentDirection
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = label,
+                        color = if (isSelected) CyanAccent
+                        else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    )
+                },
+                onClick = { onSortChanged(field, direction) },
+                leadingIcon = if (isSelected) {
+                    {
+                        Icon(
+                            imageVector = if (direction == SortDirection.ASCENDING)
+                                Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                            contentDescription = null,
+                            tint = CyanAccent,
+                        )
+                    }
+                } else null,
+            )
+        }
+    }
+}
+
+@Composable
 private fun SavedGamesGrid(
     games: List<SavedGame>,
     matchingAlertGameIds: Set<String>,
+    sortField: SortField,
+    sortDirection: SortDirection,
     onGameClick: (String) -> Unit,
     onDelete: (String) -> Unit,
     onAlertClick: (String, String) -> Unit,
 ) {
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(sortField, sortDirection) {
+        gridState.scrollToItem(0)
+    }
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Fixed(2),
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -234,11 +318,18 @@ private fun SavedGamesGrid(
 private fun SavedGamesList(
     games: List<SavedGame>,
     matchingAlertGameIds: Set<String>,
+    sortField: SortField,
+    sortDirection: SortDirection,
     onGameClick: (String) -> Unit,
     onDelete: (String) -> Unit,
     onAlertClick: (String, String) -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(sortField, sortDirection) {
+        listState.scrollToItem(0)
+    }
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
