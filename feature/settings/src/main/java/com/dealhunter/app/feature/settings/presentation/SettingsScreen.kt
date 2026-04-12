@@ -309,6 +309,13 @@ fun SettingsScreen(
                 text = "GameHunter v1.5.0 — Rastreador de preços de jogos",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                
+            )
+            Text(
+                text = "Powered by IsThereAnyDeal",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
     }
