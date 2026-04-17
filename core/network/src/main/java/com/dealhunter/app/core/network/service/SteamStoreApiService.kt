@@ -1,0 +1,21 @@
+package com.dealhunter.app.core.network.service
+
+import com.dealhunter.app.core.network.dto.steam.SteamAppDetailsEntryDto
+import com.dealhunter.app.core.network.dto.steam.SteamPackageDetailsEntryDto
+import retrofit2.http.GET
+import retrofit2.http.Query
+
+interface SteamStoreApiService {
+
+    @GET("api/appdetails")
+    suspend fun getAppDetails(
+        @Query("appids") appIds: String,
+        @Query("cc") countryCode: String = "br",
+        @Query("l") language: String = "brazilian",
+    ): Map<String, SteamAppDetailsEntryDto>
+
+    @GET("api/packagedetails")
+    suspend fun getPackageDetails(
+        @Query("packageids") packageIds: String,
+    ): Map<String, SteamPackageDetailsEntryDto>
+}

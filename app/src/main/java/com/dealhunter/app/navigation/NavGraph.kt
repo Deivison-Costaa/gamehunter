@@ -111,6 +111,9 @@ fun DealHunterNavGraph(
                 onMediaClick = { mediaIndex ->
                     navController.navigate(Screen.MediaViewer.createRoute(gameId, mediaIndex))
                 },
+                onGameClick = { targetGameId ->
+                    navController.navigate(Screen.GameDetail.createRoute(targetGameId))
+                },
             )
         }
 

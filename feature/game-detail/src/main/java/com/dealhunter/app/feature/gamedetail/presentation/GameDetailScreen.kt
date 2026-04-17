@@ -46,6 +46,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,15 +81,21 @@ import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.CriticTier
 import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
+import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
+import com.dealhunter.app.core.domain.model.SteamPackage
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.dealhunter.app.core.ui.util.PriceFormatter
+import com.dealhunter.app.core.ui.components.BadgeType
+import com.dealhunter.app.core.ui.components.DealBadge
+import com.dealhunter.app.core.ui.components.PriceTag
+import com.dealhunter.app.core.ui.components.PriceTagType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,9 +104,20 @@ fun GameDetailScreen(
     modifier: Modifier = Modifier,
     onBackClick: () -> Unit = {},
     onMediaClick: (Int) -> Unit = {},
+    onGameClick: (String) -> Unit = {},
     viewModel: GameDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
+
+    LaunchedEffect(Unit) {
+        viewModel.dlcNavEvent.collect { event ->
+            when (event) {
+                is DlcNavEvent.InApp -> onGameClick(event.gameId)
+                is DlcNavEvent.External -> runCatching { uriHandler.openUri(event.url) }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -174,6 +192,12 @@ fun GameDetailScreen(
                         screenshots = uiState.screenshots,
                         subscriptions = uiState.subscriptions,
                         bundles = uiState.bundles,
+                        steamPackages = uiState.steamPackages,
+                        isPackagesLoading = uiState.isPackagesLoading,
+                        dlcs = uiState.dlcs,
+                        isDlcsLoading = uiState.isDlcsLoading,
+                        onDlcClick = viewModel::onDlcClick,
+                        onPackageClick = viewModel::onPackageClick,
                     )
                 }
             }
@@ -191,6 +215,12 @@ private fun GameDetailContent(
     screenshots: List<String>,
     subscriptions: List<GameSubscription> = emptyList(),
     bundles: List<GameBundle> = emptyList(),
+    steamPackages: List<SteamPackage> = emptyList(),
+    isPackagesLoading: Boolean = false,
+    dlcs: List<GameDlc> = emptyList(),
+    isDlcsLoading: Boolean = false,
+    onDlcClick: (GameDlc) -> Unit = {},
+    onPackageClick: (SteamPackage) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -292,7 +322,29 @@ private fun GameDetailContent(
                 BundlesSection(bundles)
             }
 
-            // ── 8. Price history chart ─────────────────────────────────────────
+            // ── 8. Steam Packages / Editions ──────────────────────────────────
+
+            if (isPackagesLoading || steamPackages.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                SteamPackagesSection(
+                    packages = steamPackages,
+                    isLoading = isPackagesLoading,
+                    onPackageClick = onPackageClick,
+                )
+            }
+
+            // ── 9. DLCs ───────────────────────────────────────────────────────
+
+            if (isDlcsLoading || dlcs.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                DlcsSection(
+                    dlcs = dlcs,
+                    isLoading = isDlcsLoading,
+                    onDlcClick = onDlcClick,
+                )
+            }
+
+            // ── 10. Price history chart ────────────────────────────────────────
 
             if (priceHistory.isNotEmpty()) {
                 Spacer(Modifier.height(20.dp))
@@ -1048,6 +1100,218 @@ private fun BundlesSection(bundles: List<GameBundle>) {
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+            }
+        }
+    }
+}
+
+// ── Steam Packages Section ────────────────────────────────────────────────────
+
+@Composable
+private fun SteamPackagesSection(
+    packages: List<SteamPackage>,
+    isLoading: Boolean = false,
+    onPackageClick: (SteamPackage) -> Unit = {},
+) {
+    SectionTitle("🎁 Edições e Pacotes")
+    Spacer(Modifier.height(8.dp))
+
+    if (isLoading && packages.isEmpty()) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 2.dp),
+        ) {
+            items(3) {
+                Box(
+                    modifier = Modifier
+                        .width(180.dp)
+                        .aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp),
+    ) {
+        items(packages, key = { it.packageId }) { pkg ->
+            DlcCard(
+                imageUrl = pkg.headerImageUrl,
+                name = pkg.name,
+                currentPrice = pkg.currentPrice,
+                lowestPrice = pkg.lowestPrice,
+                discount = pkg.discount,
+                isFree = pkg.isFree,
+                onClick = { onPackageClick(pkg) },
+            )
+        }
+    }
+}
+
+// ── DLCs Section ──────────────────────────────────────────────────────────────
+
+@Composable
+private fun DlcsSection(
+    dlcs: List<GameDlc>,
+    isLoading: Boolean = false,
+    onDlcClick: (GameDlc) -> Unit = {},
+) {
+    SectionTitle("🧩 DLCs")
+    Spacer(Modifier.height(8.dp))
+
+    if (isLoading && dlcs.isEmpty()) {
+        // Placeholder enquanto carrega
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 2.dp),
+        ) {
+            items(5) {
+                Box(
+                    modifier = Modifier
+                        .width(180.dp)
+                        .aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp),
+    ) {
+        items(dlcs, key = { it.appId }) { dlc ->
+            DlcCard(
+                imageUrl = dlc.headerImageUrl,
+                name = dlc.name,
+                currentPrice = dlc.currentPrice,
+                lowestPrice = dlc.lowestPrice,
+                discount = dlc.discount,
+                isFree = false,
+                onClick = { onDlcClick(dlc) },
+            )
+        }
+    }
+}
+
+// ── DlcCard ────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun DlcCard(
+    imageUrl: String?,
+    name: String,
+    currentPrice: Double?,
+    lowestPrice: Double?,
+    discount: Int,
+    isFree: Boolean,
+    onClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val isAtl = !isFree && currentPrice != null && lowestPrice != null && currentPrice <= lowestPrice
+    val isHot = !isFree && discount >= 60
+    Box(
+        modifier = Modifier
+            .width(180.dp)
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { onClick() },
+    ) {
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(imageUrl)
+                .crossfade(true)
+                .build(),
+            contentDescription = name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Gradiente escuro
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
+                        startY = 0.3f,
+                    ),
+                ),
+        )
+        // Desconto no canto superior direito
+        if (discount > 0) {
+            PriceTag(
+                price = "-$discount%",
+                type = PriceTagType.DISCOUNT,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp),
+            )
+        }
+        // Tags HOT/ATL no canto inferior esquerdo (acima do nome)
+        if (isHot || isAtl) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 6.dp, bottom = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (isAtl) DealBadge(BadgeType.ATL)
+                if (isHot) DealBadge(BadgeType.HOT)
+            }
+        }
+        // Nome
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 6.dp, end = 6.dp, bottom = if (isFree || currentPrice != null) 18.dp else 4.dp),
+        )
+        // Preço
+        if (isFree) {
+            Text(
+                text = "Grátis",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 6.dp, bottom = 4.dp),
+            )
+        } else {
+            currentPrice?.takeIf { it > 0 }?.let { price ->
+                Text(
+                    text = formatPrice(price),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 6.dp, bottom = 4.dp),
+                )
             }
         }
     }

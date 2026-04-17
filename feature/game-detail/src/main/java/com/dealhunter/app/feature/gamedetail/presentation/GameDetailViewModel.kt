@@ -6,22 +6,32 @@ import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
+import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.SavedGame
+import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.time.Instant
 import javax.inject.Inject
+
+sealed class DlcNavEvent {
+    data class InApp(val gameId: String) : DlcNavEvent()
+    data class External(val url: String) : DlcNavEvent()
+}
 
 data class GameDetailUiState(
     val isLoading: Boolean = true,
@@ -33,6 +43,10 @@ data class GameDetailUiState(
     val screenshots: List<String> = emptyList(),
     val subscriptions: List<GameSubscription> = emptyList(),
     val bundles: List<GameBundle> = emptyList(),
+    val steamPackages: List<SteamPackage> = emptyList(),
+    val isPackagesLoading: Boolean = false,
+    val dlcs: List<GameDlc> = emptyList(),
+    val isDlcsLoading: Boolean = false,
     val error: String? = null,
     val isSaved: Boolean = false,
     val isSaving: Boolean = false,
@@ -50,12 +64,34 @@ class GameDetailViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(GameDetailUiState())
     val uiState: StateFlow<GameDetailUiState> = _uiState.asStateFlow()
 
+    private val _dlcNavEvent = MutableSharedFlow<DlcNavEvent>()
+    val dlcNavEvent: SharedFlow<DlcNavEvent> = _dlcNavEvent.asSharedFlow()
+
     init {
         loadAll()
         checkIfSaved()
     }
 
     fun retry() = loadAll()
+
+    fun onDlcClick(dlc: GameDlc) {
+        viewModelScope.launch {
+            val itadId = dlc.itadGameId
+            if (itadId != null) {
+                _dlcNavEvent.emit(DlcNavEvent.InApp(itadId))
+            } else {
+                _dlcNavEvent.emit(DlcNavEvent.External("https://store.steampowered.com/app/${dlc.appId}/"))
+            }
+        }
+    }
+
+    fun onPackageClick(pkg: SteamPackage) {
+        viewModelScope.launch {
+            // Usa o itadGameId resolvido; se não existe no ITAD, navega para o jogo atual (base do pacote)
+            val itadId = pkg.itadGameId ?: gameId
+            _dlcNavEvent.emit(DlcNavEvent.InApp(itadId))
+        }
+    }
 
     private fun checkIfSaved() {
         viewModelScope.launch {
@@ -129,9 +165,11 @@ class GameDetailViewModel @Inject constructor(
                     )
                 }
 
-                // Load screenshots after main data (non-blocking)
+                // Load screenshots, packages e DLCs após dados principais (não bloqueantes)
                 if (game != null) {
                     loadScreenshots(game)
+                    loadPackages()
+                    loadDlcs()
                 }
             } catch (e: Exception) {
                 Timber.e(e, "GameDetail load failed for id=$gameId")
@@ -154,6 +192,22 @@ class GameDetailViewModel @Inject constructor(
             if (fetched.isNotEmpty()) {
                 _uiState.update { it.copy(screenshots = fetched) }
             }
+        }
+    }
+
+    private fun loadPackages() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isPackagesLoading = true) }
+            val packages = runCatching { gameRepository.getSteamPackages(gameId) }.getOrDefault(emptyList())
+            _uiState.update { it.copy(steamPackages = packages, isPackagesLoading = false) }
+        }
+    }
+
+    private fun loadDlcs() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isDlcsLoading = true) }
+            val dlcs = runCatching { gameRepository.getDlcs(gameId) }.getOrDefault(emptyList())
+            _uiState.update { it.copy(dlcs = dlcs, isDlcsLoading = false) }
         }
     }
 }

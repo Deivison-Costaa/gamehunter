@@ -5,8 +5,10 @@ import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
+import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
 import com.dealhunter.app.core.domain.model.Price
+import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.model.StoreCoupons
@@ -22,6 +24,9 @@ interface GameRepository {
     suspend fun getGameScreenshots(gameId: String, title: String): List<String>
     suspend fun getSubscriptions(gameId: String): List<GameSubscription>
     suspend fun getBundles(gameId: String): List<GameBundle>
+    suspend fun getDlcs(gameId: String): List<GameDlc>
+    suspend fun getSteamPackages(gameId: String): List<SteamPackage>
+    suspend fun findGameIdBySteamAppId(steamAppId: Int): String?
     fun getDeals(filter: DealsFilter = DealsFilter()): Flow<PagingData<Deal>>
     suspend fun getTopDeals(limit: Int = 5, offset: Int = 0): List<Deal>
     suspend fun getNewestDeals(limit: Int = 10, offset: Int = 0): List<Deal>

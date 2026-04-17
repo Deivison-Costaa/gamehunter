@@ -1,6 +1,7 @@
 package com.dealhunter.app.core.network.service
 
 import com.dealhunter.app.core.network.dto.itad.ItadBundleDto
+import com.dealhunter.app.core.network.dto.itad.ItadGameLookupDto
 import com.dealhunter.app.core.network.dto.itad.ItadDealDto
 import com.dealhunter.app.core.network.dto.itad.ItadDealsResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadGameDto
@@ -16,6 +17,7 @@ import com.dealhunter.app.core.network.dto.itad.ItadSubsResponseDto
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface ItadApiService {
@@ -81,6 +83,19 @@ interface ItadApiService {
     suspend fun getSubscriptions(
         @Body ids: List<String>,
     ): List<ItadSubsResponseDto>
+
+    /** Look up a game by its Steam App ID — exact match */
+    @GET("games/lookup/v1")
+    suspend fun lookupGameByAppId(
+        @Query("appid") appId: Int,
+    ): ItadGameLookupDto
+
+    /** Converte IDs específicos de loja (ex: "sub/123", "app/456") para ITAD game UUIDs — batch */
+    @POST("lookup/id/shop/{shopId}/v1")
+    suspend fun lookupGameIdsByShopIds(
+        @Path("shopId") shopId: Int,
+        @Body shopIds: List<String>,
+    ): Map<String, String?>
 
     /** Active bundles that include this game */
     @GET("games/bundles/v2")

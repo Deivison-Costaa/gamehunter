@@ -11,6 +11,7 @@ import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.OpenCriticApiService
 import com.dealhunter.app.core.network.service.RawgApiService
 import com.dealhunter.app.core.network.service.SteamApiService
+import com.dealhunter.app.core.network.service.SteamStoreApiService
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -130,6 +131,29 @@ object NetworkModule {
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
             .create(SteamApiService::class.java)
+
+    // ── Steam Store ───────────────────────────────────────────────────────────
+
+    @Provides
+    @Singleton
+    @Named("steamStore")
+    fun provideSteamStoreOkHttpClient(
+        rateLimitInterceptor: RateLimitInterceptor,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(rateLimitInterceptor)
+        .addInterceptor(loggingInterceptor)
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideSteamStoreApiService(@Named("steamStore") client: OkHttpClient): SteamStoreApiService =
+        Retrofit.Builder()
+            .baseUrl("https://store.steampowered.com/")
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(SteamStoreApiService::class.java)
 
     // ── Default OkHttpClient (OpenCritic, Epic, FreeToGame, GamerPower) ───────
 

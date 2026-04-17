@@ -11,13 +11,16 @@ import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.repository.paging.DealsPagingSource
 import com.dealhunter.app.core.data.repository.paging.GameSearchPagingSource
 import com.dealhunter.app.core.data.repository.paging.PopularDealsPagingSource
+import com.dealhunter.app.core.network.dto.itad.ItadOverviewDto
 import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.CriticTier
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
+import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
 import com.dealhunter.app.core.domain.model.Price
+import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.Coupon
 import com.dealhunter.app.core.domain.model.Store
@@ -32,9 +35,14 @@ import com.dealhunter.app.core.network.mapper.ItadMapper
 import com.dealhunter.app.core.network.service.EpicFreeGamesApiService
 import com.dealhunter.app.core.network.service.FreeToGameApiService
 import com.dealhunter.app.core.network.service.GamerPowerApiService
+import com.dealhunter.app.core.network.mapper.SteamStoreMapper.toDlc
+import com.dealhunter.app.core.network.mapper.SteamStoreMapper.toDlcAppIds
+import com.dealhunter.app.core.network.mapper.SteamStoreMapper.toPackageIds
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.RawgApiService
+import com.dealhunter.app.core.network.service.SteamStoreApiService
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +62,7 @@ private val json = Json { ignoreUnknownKeys = true }
 class GameRepositoryImpl @Inject constructor(
     private val itadApiService: ItadApiService,
     private val rawgApiService: RawgApiService,
+    private val steamStoreApiService: SteamStoreApiService,
     private val epicService: EpicFreeGamesApiService,
     private val f2pService: FreeToGameApiService,
     private val gamerPowerService: GamerPowerApiService,
@@ -66,6 +75,7 @@ class GameRepositoryImpl @Inject constructor(
         const val DEALS_TTL_MS = 5 * 60 * 1_000L       // 5 min
         const val GAME_TTL_MS = 24 * 60 * 60 * 1_000L  // 24h
         const val MAX_COVER_ENRICHMENTS = 5
+        const val STEAM_SHOP_ID = 61                    // ID da loja Steam no ITAD
     }
 
     private val coverSemaphore = Semaphore(3)
@@ -256,6 +266,155 @@ class GameRepositoryImpl @Inject constructor(
     } catch (e: Exception) {
         Timber.e(e, "getBundles failed for id=$gameId")
         emptyList()
+    }
+
+    override suspend fun findGameIdBySteamAppId(steamAppId: Int): String? = try {
+        val result = itadApiService.lookupGameByAppId(steamAppId)
+        if (result.found) result.game?.id else null
+    } catch (e: Exception) {
+        Timber.e(e, "findGameIdBySteamAppId failed for appId=$steamAppId")
+        null
+    }
+
+    override suspend fun getSteamPackages(gameId: String): List<SteamPackage> {
+        val steamAppId = gameDao.getById(gameId)?.steamAppId ?: return emptyList()
+        return try {
+            // 1. Obter IDs dos pacotes Steam via appdetails
+            val response = steamStoreApiService.getAppDetails(steamAppId.toString())
+            val packageIds = response[steamAppId.toString()]
+                ?.takeIf { it.success }
+                ?.data
+                ?.toPackageIds()
+                ?: return emptyList()
+
+            if (packageIds.isEmpty()) return emptyList()
+
+            // 2. Buscar detalhes de cada pacote individualmente no Steam (não suporta batch)
+            val pkgSemaphore = Semaphore(3)
+            data class PkgRaw(val packageId: Int, val primaryAppId: Int?, val name: String)
+            val rawPackages: List<PkgRaw> = coroutineScope {
+                packageIds.map { pkgId ->
+                    async {
+                        pkgSemaphore.withPermit {
+                            delay(100)
+                            runCatching {
+                                val detResponse = steamStoreApiService.getPackageDetails(pkgId.toString())
+                                val det = detResponse[pkgId.toString()]?.takeIf { it.success }?.data
+                                    ?: return@runCatching null
+                                PkgRaw(
+                                    packageId = pkgId,
+                                    primaryAppId = det.apps.firstOrNull()?.id,
+                                    name = det.name,
+                                )
+                            }.getOrNull()
+                        }
+                    }
+                }.awaitAll().filterNotNull().filter { it.name.isNotBlank() }
+            }
+
+            if (rawPackages.isEmpty()) return emptyList()
+
+            // 3. Batch lookup ITAD: "sub/{packageId}" → ITAD UUID (uma única chamada para todos)
+            val shopIds = rawPackages.map { "sub/${it.packageId}" }
+            val itadUuidMap: Map<String, String?> = runCatching {
+                itadApiService.lookupGameIdsByShopIds(STEAM_SHOP_ID, shopIds)
+            }.getOrDefault(emptyMap())
+
+            // 4. Batch de preços para UUIDs resolvidos
+            val resolvedIds = itadUuidMap.values.filterNotNull().distinct()
+            val overviewMap: Map<String, ItadOverviewDto> = if (resolvedIds.isNotEmpty()) {
+                runCatching {
+                    itadApiService.getOverview(ids = resolvedIds).associateBy { it.id }
+                }.getOrDefault(emptyMap())
+            } else emptyMap()
+
+            // 5. Montar SteamPackage — imagem do CDN ITAD via UUID
+            rawPackages.map { raw ->
+                val itadGameId = itadUuidMap["sub/${raw.packageId}"]
+                val overview = itadGameId?.let { overviewMap[it] }
+                val imageUrl = itadGameId?.let {
+                    "https://assets.isthereanydeal.com/$it/banner300.jpg"
+                } ?: raw.primaryAppId?.let {
+                    "https://cdn.akamai.steamstatic.com/steam/apps/$it/header.jpg"
+                }
+                SteamPackage(
+                    packageId = raw.packageId,
+                    name = raw.name,
+                    headerImageUrl = imageUrl,
+                    primaryAppId = raw.primaryAppId,
+                    itadGameId = itadGameId,
+                    currentPrice = overview?.current?.price?.amount,
+                    lowestPrice = overview?.lowest?.price?.amount,
+                    discount = overview?.current?.cut ?: 0,
+                    isFree = false,
+                )
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "getSteamPackages failed for id=$gameId")
+            emptyList()
+        }
+    }
+
+    override suspend fun getDlcs(gameId: String): List<GameDlc> {
+        val steamAppId = gameDao.getById(gameId)?.steamAppId ?: return emptyList()
+        return try {
+            // 1. Obter lista de DLC app IDs via appdetails do jogo principal
+            val gameResponse = steamStoreApiService.getAppDetails(steamAppId.toString())
+            val dlcAppIds = gameResponse[steamAppId.toString()]
+                ?.takeIf { it.success }
+                ?.data
+                ?.toDlcAppIds()
+                ?: return emptyList()
+
+            if (dlcAppIds.isEmpty()) return emptyList()
+
+            // 2. Buscar detalhes de cada DLC individualmente
+            val dlcSemaphore = Semaphore(5)
+            val rawDlcs: List<GameDlc> = coroutineScope {
+                dlcAppIds.map { dlcId ->
+                    async {
+                        dlcSemaphore.withPermit {
+                            delay(100)
+                            runCatching {
+                                val dlcResponse = steamStoreApiService.getAppDetails(dlcId.toString())
+                                dlcResponse[dlcId.toString()]?.takeIf { it.success }?.data?.toDlc()
+                            }.getOrNull()
+                        }
+                    }
+                }.awaitAll().filterNotNull()
+            }
+
+            if (rawDlcs.isEmpty()) return emptyList()
+
+            // 3. Batch lookup ITAD: "app/{dlcAppId}" → ITAD UUID (uma única chamada para todas as DLCs)
+            val dlcShopIds = rawDlcs.map { "app/${it.appId}" }
+            val itadUuidMap: Map<String, String?> = runCatching {
+                itadApiService.lookupGameIdsByShopIds(STEAM_SHOP_ID, dlcShopIds)
+            }.getOrDefault(emptyMap())
+
+            // 4. Batch de preços para UUIDs resolvidos
+            val resolvedIds = itadUuidMap.values.filterNotNull().distinct()
+            val overviewMap: Map<String, ItadOverviewDto> = if (resolvedIds.isNotEmpty()) {
+                runCatching {
+                    itadApiService.getOverview(ids = resolvedIds).associateBy { it.id }
+                }.getOrDefault(emptyMap())
+            } else emptyMap()
+
+            // 5. Montar GameDlc final com preços
+            rawDlcs.map { dlc ->
+                val itadGameId = itadUuidMap["app/${dlc.appId}"]
+                val overview = itadGameId?.let { overviewMap[it] }
+                dlc.copy(
+                    itadGameId = itadGameId,
+                    currentPrice = overview?.current?.price?.amount,
+                    lowestPrice = overview?.lowest?.price?.amount,
+                    discount = overview?.current?.cut ?: 0,
+                )
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "getDlcs failed for id=$gameId")
+            emptyList()
+        }
     }
 
     override suspend fun getGameScreenshots(gameId: String, title: String): List<String> {
@@ -695,6 +854,7 @@ class GameRepositoryImpl @Inject constructor(
         criticTier = runCatching { CriticTier.valueOf(criticTier) }.getOrDefault(CriticTier.UNKNOWN),
         screenshotUrls = runCatching { json.decodeFromString<List<String>>(screenshotUrls) }.getOrDefault(emptyList()),
         trailerUrls = runCatching { json.decodeFromString<List<String>>(trailerUrls) }.getOrDefault(emptyList()),
+        steamAppId = steamAppId,
     )
 
     private fun DealEntity.toDomain(): Deal = Deal(
