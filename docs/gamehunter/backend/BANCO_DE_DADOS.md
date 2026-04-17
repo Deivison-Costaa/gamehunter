@@ -1,0 +1,366 @@
+# Banco de Dados — GameHunter
+
+**SGBD:** SQLite via Room 2.6.1  
+**Arquivo do banco:** `dealhunter.db` (diretório privado do app)  
+**Versão atual:** 4  
+**Última atualização:** 17/04/2026
+
+---
+
+## Sumário
+
+- [Diagrama Entidade-Relacionamento](#diagrama-entidade-relacionamento)
+- [Descrição das Tabelas](#descrição-das-tabelas)
+- [Índices e Performance](#índices-e-performance)
+- [Migrations](#migrations)
+- [Convenções Adotadas](#convenções-adotadas)
+- [Queries Relevantes](#queries-relevantes)
+
+---
+
+## Diagrama Entidade-Relacionamento
+
+```mermaid
+erDiagram
+    games {
+        string id PK
+        string title
+        string coverUrl
+        string developer
+        string publisher
+        int rawgId
+        int igdbId
+        int steamAppId
+        float criticScore
+        string criticTier
+        string screenshotUrls
+        long cachedAt
+    }
+
+    deals {
+        string id PK
+        string gameId FK
+        float salePrice
+        float normalPrice
+        float savings
+        string storeName
+        string storeId
+        string dealUrl
+        boolean isATL
+        boolean isFree
+        boolean isHot
+        string currency
+        string voucher
+    }
+
+    saved_games {
+        string id PK
+        string gameId
+        string title
+        string prices
+        string allTimeLow
+        string personalNote
+        long savedAt
+        string localCoverPath
+        string tags
+    }
+
+    wishlist {
+        string id PK
+        string gameId
+        string title
+        float targetPrice
+        float currentPrice
+        float regularPrice
+        string alertChannels
+        long addedAt
+        long lastAlertAt
+        boolean isActive
+    }
+
+    price_history {
+        long id PK
+        string gameId FK
+        string storeId
+        float price
+        long recordedAt
+    }
+
+    price_alerts {
+        string gameId PK
+        string alertType
+        float threshold
+        string storeIds
+        boolean isEnabled
+        long createdAt
+    }
+
+    alert_log {
+        long id PK
+        string gameId
+        string gameName
+        float currentPrice
+        string channels
+        long sentAt
+        string storeName
+        string alertType
+        float threshold
+        float discount
+        string dealUrl
+    }
+
+    search_history {
+        long id PK
+        string query
+        long searchedAt
+    }
+
+    games ||--o{ deals : "tem"
+    games ||--o{ price_history : "tem"
+    games ||--|| price_alerts : "tem"
+```
+
+---
+
+## Descrição das Tabelas
+
+### `games`
+
+**Descrição:** Cache de informações de jogos obtidas via ITAD (`games/info/v2`) e enriquecidas com RAWG/IGDB. Funciona como fonte de verdade local para metadados.
+
+| Coluna | Tipo | Nulo | Descrição |
+|---|---|---|---|
+| `id` | `TEXT` | Não | ITAD UUID do jogo (PK) |
+| `title` | `TEXT` | Não | Nome do jogo |
+| `coverUrl` | `TEXT` | Sim | URL da imagem de capa |
+| `developer` | `TEXT` | Sim | Nome do desenvolvedor |
+| `publisher` | `TEXT` | Sim | Nome da publicadora |
+| `description` | `TEXT` | Sim | Descrição do jogo |
+| `rawgId` | `INTEGER` | Sim | ID no RAWG (para buscar screenshots) |
+| `igdbId` | `INTEGER` | Sim | ID no IGDB (para buscar trailers) |
+| `steamAppId` | `INTEGER` | Sim | App ID no Steam (para DLCs/pacotes) |
+| `criticScore` | `REAL` | Sim | Nota média (OpenCritic) |
+| `criticTier` | `TEXT` | Sim | Tier: MIGHTY/STRONG/FAIR/WEAK/UNKNOWN |
+| `screenshotUrls` | `TEXT` | Sim | JSON de lista de URLs de screenshots |
+| `releaseDate` | `TEXT` | Sim | Data de lançamento (ISO 8601) |
+| `cachedAt` | `INTEGER` | Não | Epoch ms — usado para invalidar cache (TTL 30 min) |
+
+---
+
+### `deals`
+
+**Descrição:** Ofertas de jogos por loja. Populada pelo `DealsPagingSource` via `GET /deals/v2`. Limpa periodicamente (`deleteOlderThan`).
+
+| Coluna | Tipo | Nulo | Descrição |
+|---|---|---|---|
+| `id` | `TEXT` | Não | ID composto (gameId + storeId) (PK) |
+| `gameId` | `TEXT` | Não | ITAD UUID do jogo (FK → games) |
+| `salePrice` | `REAL` | Não | Preço atual com desconto |
+| `normalPrice` | `REAL` | Não | Preço regular sem desconto |
+| `savings` | `REAL` | Não | Percentual de desconto (0–100) |
+| `storeName` | `TEXT` | Não | Nome da loja (ex: "Steam", "GOG") |
+| `storeId` | `TEXT` | Não | ID interno da loja no ITAD |
+| `dealUrl` | `TEXT` | Sim | URL direta para a oferta |
+| `isATL` | `INTEGER` | Não | 1 se é o menor preço histórico de todos os tempos |
+| `isFree` | `INTEGER` | Não | 1 se é gratuito |
+| `isHot` | `INTEGER` | Não | 1 se flag == "N" (novo mínimo histórico) |
+| `currency` | `TEXT` | Sim | Código da moeda (ex: "BRL") |
+| `voucher` | `TEXT` | Sim | Código de cupom, se aplicável |
+
+---
+
+### `saved_games`
+
+**Descrição:** Jogos salvos pelo usuário em "Minha Lista". Contém snapshot de preços no momento do salvamento para consulta offline.
+
+| Coluna | Tipo | Nulo | Descrição |
+|---|---|---|---|
+| `id` | `TEXT` | Não | ITAD UUID (PK) |
+| `gameId` | `TEXT` | Não | ITAD UUID (mesmo valor de id) |
+| `title` | `TEXT` | Não | Nome do jogo |
+| `developer` | `TEXT` | Sim | Desenvolvedor |
+| `description` | `TEXT` | Sim | Descrição |
+| `coverUrl` | `TEXT` | Sim | URL da capa |
+| `prices` | `TEXT` | Sim | JSON de `List<Price>` (snapshot) |
+| `allTimeLow` | `TEXT` | Sim | JSON de `AllTimeLow` |
+| `criticScore` | `REAL` | Sim | Nota crítica |
+| `criticTier` | `TEXT` | Sim | Tier crítico |
+| `personalNote` | `TEXT` | Sim | Nota pessoal do usuário |
+| `savedAt` | `INTEGER` | Não | Epoch ms — data em que foi salvo |
+| `localCoverPath` | `TEXT` | Sim | Caminho local da capa baixada |
+| `tags` | `TEXT` | Sim | JSON de lista de tags do usuário |
+
+---
+
+### `wishlist`
+
+**Descrição:** Lista de desejos com configuração de alertas de preço por jogo.
+
+| Coluna | Tipo | Nulo | Descrição |
+|---|---|---|---|
+| `id` | `TEXT` | Não | UUID gerado localmente (PK) |
+| `gameId` | `TEXT` | Não | ITAD UUID do jogo |
+| `title` | `TEXT` | Não | Nome do jogo |
+| `targetPrice` | `REAL` | Sim | Preço-alvo para alertar |
+| `currentPrice` | `REAL` | Sim | Preço atual (atualizado pelo Worker) |
+| `regularPrice` | `REAL` | Sim | Preço sem desconto |
+| `alertChannels` | `TEXT` | Sim | JSON de `List<AlertChannel>` (PUSH/EMAIL/WHATSAPP) |
+| `addedAt` | `INTEGER` | Não | Epoch ms |
+| `lastAlertAt` | `INTEGER` | Sim | Epoch ms do último alerta enviado |
+| `isActive` | `INTEGER` | Não | 1 se o alerta está ativo |
+
+---
+
+### `price_history`
+
+**Descrição:** Histórico de preços por jogo e loja. Usado para o gráfico de histórico na tela de detalhe.
+
+| Coluna | Tipo | Nulo | Descrição |
+|---|---|---|---|
+| `id` | `INTEGER` | Não | Autoincrement (PK) |
+| `gameId` | `TEXT` | Não | ITAD UUID do jogo (FK → games) |
+| `storeId` | `TEXT` | Não | ID da loja |
+| `price` | `REAL` | Não | Preço registrado |
+| `recordedAt` | `INTEGER` | Não | Epoch ms do registro |
+
+---
+
+### `price_alerts`
+
+**Descrição:** Configuração de alerta de preço por jogo. Um registro por jogo. Complementa o alerta global configurado em `PriceAlertPreferences`.
+
+| Coluna | Tipo | Nulo | Descrição |
+|---|---|---|---|
+| `gameId` | `TEXT` | Não | ITAD UUID do jogo (PK) |
+| `alertType` | `TEXT` | Não | PERCENTAGE ou MAX_PRICE |
+| `threshold` | `REAL` | Não | Valor limite (% de desconto ou preço máximo) |
+| `storeIds` | `TEXT` | Sim | JSON de lojas específicas (null = todas) |
+| `isEnabled` | `INTEGER` | Não | 1 se ativo |
+| `createdAt` | `INTEGER` | Não | Epoch ms |
+
+---
+
+### `alert_log`
+
+**Descrição:** Log de alertas enviados. Usado para evitar spam (janela de dedup de 22h) e exibir histórico.
+
+| Coluna | Tipo | Nulo | Descrição |
+|---|---|---|---|
+| `id` | `INTEGER` | Não | Autoincrement (PK) |
+| `gameId` | `TEXT` | Não | ITAD UUID do jogo |
+| `gameName` | `TEXT` | Não | Nome do jogo |
+| `currentPrice` | `REAL` | Não | Preço no momento do alerta |
+| `channels` | `TEXT` | Sim | JSON dos canais usados |
+| `sentAt` | `INTEGER` | Não | Epoch ms |
+| `storeName` | `TEXT` | Sim | Loja que disparou o alerta |
+| `alertType` | `TEXT` | Sim | PERCENTAGE ou MAX_PRICE |
+| `threshold` | `REAL` | Sim | Limiar configurado |
+| `discount` | `REAL` | Sim | Desconto no momento |
+| `dealUrl` | `TEXT` | Sim | URL da oferta |
+
+---
+
+### `search_history`
+
+**Descrição:** Histórico de buscas do usuário exibido na tela de Search.
+
+| Coluna | Tipo | Nulo | Descrição |
+|---|---|---|---|
+| `id` | `INTEGER` | Não | Autoincrement (PK) |
+| `query` | `TEXT` | Não | Texto buscado |
+| `searchedAt` | `INTEGER` | Não | Epoch ms |
+
+---
+
+## Índices e Performance
+
+Room cria índices automaticamente para PKs. Índices adicionais relevantes:
+
+| Tabela | Colunas indexadas | Justificativa |
+|---|---|---|
+| `games` | `cachedAt` | Limpeza de cache por TTL (`deleteCachedBefore`) |
+| `deals` | `gameId` | Joins frequentes com outros dados do jogo |
+| `price_history` | `gameId` | Consulta de histórico por jogo |
+| `saved_games` | `savedAt` | Ordenação da lista por data de salvamento |
+| `wishlist` | `isActive` | Filtro de alertas ativos no Worker |
+| `alert_log` | `gameId`, `sentAt` | Dedup de alertas (janela 22h por jogo) |
+
+---
+
+## Migrations
+
+**Ferramenta:** Room Migrations (manual)  
+**Localização das migrations:** Implementadas em `DealHunterDatabase.kt`  
+**`exportSchema`:** `false` — schemas não são exportados para JSON
+
+> ⚠️ **Atenção:** Como `exportSchema = false`, não há arquivos de migration versionados automaticamente. Ao incrementar a versão do banco, é necessário fornecer um objeto `Migration(oldVersion, newVersion)` manualmente ou usar `fallbackToDestructiveMigration()` (apaga todos os dados).
+
+```kotlin
+// Exemplo de migration manual entre versões
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        // Adicionar nova coluna
+        database.execSQL("ALTER TABLE games ADD COLUMN screenshotUrls TEXT")
+    }
+}
+```
+
+---
+
+## Convenções Adotadas
+
+- Nomes de tabelas: `snake_case`, singular — ex: `saved_games`, `price_history`
+- Entidades Kotlin: `PascalCase` + sufixo `Entity` — ex: `GameEntity`, `DealEntity`
+- Chave primária: sempre `id` (TEXT para UUIDs externos, INTEGER AUTOINCREMENT para logs)
+- Soft delete: não utilizado — registros são deletados fisicamente
+- Campos JSON: colunas `TEXT` com `TypeConverter` para serialização/deserialização com `kotlinx.serialization` — ex: `prices`, `alertChannels`, `tags`
+- Timestamps: armazenados como `INTEGER` (epoch em milissegundos), convertidos para `Instant` no domínio
+- Enums: armazenados como `TEXT` (string do nome do enum)
+
+---
+
+## Queries Relevantes
+
+### Buscar jogos salvos com preços — ordenado por data
+
+```kotlin
+// SavedGameDao
+@Query("SELECT * FROM saved_games ORDER BY savedAt DESC")
+fun getAll(): Flow<List<SavedGameEntity>>
+```
+
+### Alertas ativos para verificação no Worker
+
+```kotlin
+// WishlistDao
+@Query("SELECT * FROM wishlist WHERE isActive = 1")
+suspend fun getActiveAlerts(): List<WishlistEntity>
+```
+
+### Deals paginados com filtro de desconto mínimo
+
+```kotlin
+// DealDao
+@Query("""
+    SELECT * FROM deals 
+    WHERE savings >= :minDiscount
+    ORDER BY savings DESC
+""")
+fun getAllPaged(minDiscount: Float): PagingSource<Int, DealEntity>
+```
+
+### Limpar histórico de preços antigo (> 90 dias)
+
+```kotlin
+// PriceHistoryDao
+@Query("DELETE FROM price_history WHERE recordedAt < :cutoff")
+suspend fun deleteOlderThan(cutoff: Long)
+```
+
+### Log de alertas por jogo nas últimas 22 horas (dedup)
+
+```kotlin
+// AlertLogDao
+@Query("SELECT COUNT(*) FROM alert_log WHERE gameId = :gameId AND sentAt > :since")
+suspend fun countByGame(gameId: String, since: Long): Int
+```
