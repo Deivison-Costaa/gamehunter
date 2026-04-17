@@ -1152,6 +1152,7 @@ private fun SteamPackagesSection(
                 currentPrice = pkg.currentPrice,
                 lowestPrice = pkg.lowestPrice,
                 discount = pkg.discount,
+                flag = pkg.flag,
                 isFree = pkg.isFree,
                 onClick = { onPackageClick(pkg) },
             )
@@ -1207,6 +1208,7 @@ private fun DlcsSection(
                 currentPrice = dlc.currentPrice,
                 lowestPrice = dlc.lowestPrice,
                 discount = dlc.discount,
+                flag = dlc.flag,
                 isFree = false,
                 onClick = { onDlcClick(dlc) },
             )
@@ -1223,12 +1225,13 @@ private fun DlcCard(
     currentPrice: Double?,
     lowestPrice: Double?,
     discount: Int,
+    flag: String?,
     isFree: Boolean,
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    val isAtl = !isFree && currentPrice != null && lowestPrice != null && currentPrice <= lowestPrice
-    val isHot = !isFree && discount >= 60
+    val isHot = !isFree && (flag == "N" || (currentPrice != null && lowestPrice != null && currentPrice < lowestPrice))
+    val isAtl = !isFree && !isHot && (flag == "H" || (currentPrice != null && lowestPrice != null && currentPrice == lowestPrice))
     Box(
         modifier = Modifier
             .width(180.dp)

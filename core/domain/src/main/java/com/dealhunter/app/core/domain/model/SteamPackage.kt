@@ -12,5 +12,6 @@ data class SteamPackage(
     val currentPrice: Double? = null, // menor preço atual no ITAD
     val lowestPrice: Double? = null,  // menor preço histórico no ITAD
     val discount: Int = 0,
+    val flag: String? = null,
     val isFree: Boolean = false,
 )

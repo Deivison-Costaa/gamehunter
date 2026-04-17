@@ -11,4 +11,5 @@ data class GameDlc(
     val currentPrice: Double? = null,
     val lowestPrice: Double? = null,
     val discount: Int = 0,
+    val flag: String? = null,
 )

@@ -324,7 +324,7 @@ class GameRepositoryImpl @Inject constructor(
             val resolvedIds = itadUuidMap.values.filterNotNull().distinct()
             val overviewMap: Map<String, ItadOverviewDto> = if (resolvedIds.isNotEmpty()) {
                 runCatching {
-                    itadApiService.getOverview(ids = resolvedIds).associateBy { it.id }
+                    itadApiService.getOverview(ids = resolvedIds).prices.associateBy { it.id }
                 }.getOrDefault(emptyMap())
             } else emptyMap()
 
@@ -346,6 +346,7 @@ class GameRepositoryImpl @Inject constructor(
                     currentPrice = overview?.current?.price?.amount,
                     lowestPrice = overview?.lowest?.price?.amount,
                     discount = overview?.current?.cut ?: 0,
+                    flag = overview?.current?.flag,
                     isFree = false,
                 )
             }
@@ -396,7 +397,7 @@ class GameRepositoryImpl @Inject constructor(
             val resolvedIds = itadUuidMap.values.filterNotNull().distinct()
             val overviewMap: Map<String, ItadOverviewDto> = if (resolvedIds.isNotEmpty()) {
                 runCatching {
-                    itadApiService.getOverview(ids = resolvedIds).associateBy { it.id }
+                    itadApiService.getOverview(ids = resolvedIds).prices.associateBy { it.id }
                 }.getOrDefault(emptyMap())
             } else emptyMap()
 
@@ -409,6 +410,7 @@ class GameRepositoryImpl @Inject constructor(
                     currentPrice = overview?.current?.price?.amount,
                     lowestPrice = overview?.lowest?.price?.amount,
                     discount = overview?.current?.cut ?: 0,
+                    flag = overview?.current?.flag,
                 )
             }
         } catch (e: Exception) {

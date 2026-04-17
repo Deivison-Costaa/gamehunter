@@ -8,6 +8,7 @@ import com.dealhunter.app.core.network.dto.itad.ItadGameDto
 import com.dealhunter.app.core.network.dto.itad.ItadGameInfoDto
 import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
 import com.dealhunter.app.core.network.dto.itad.ItadOverviewDto
+import com.dealhunter.app.core.network.dto.itad.ItadOverviewResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryResponseDto
@@ -41,7 +42,7 @@ interface ItadApiService {
     suspend fun getOverview(
         @Query("country") country: String = "BR",
         @Body ids: List<String>,
-    ): List<ItadOverviewDto>
+    ): ItadOverviewResponseDto
 
     @GET("deals/v2")
     suspend fun getDeals(
