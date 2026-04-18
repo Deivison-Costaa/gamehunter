@@ -49,6 +49,7 @@ data class MyListUiState(
     val sortField: SortField = SortField.DISCOUNT,
     val sortDirection: SortDirection = SortDirection.DESCENDING,
     val showSortMenu: Boolean = false,
+    val keyshopEnabled: Boolean = true,
 )
 
 private val PRICE_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000L // 24h
@@ -71,12 +72,52 @@ class MyListViewModel @Inject constructor(
         loadStores()
         refreshStalePrices()
         observeViewMode()
+        observeSort()
+        observeKeyshopEnabled()
     }
 
     private fun observeViewMode() {
         viewModelScope.launch {
             userPreferences.getMyListViewMode().collect { mode ->
                 _uiState.update { it.copy(viewMode = ViewMode.valueOf(mode)) }
+            }
+        }
+    }
+
+    private fun observeKeyshopEnabled() {
+        viewModelScope.launch {
+            userPreferences.getKeyshopEnabled().collect { enabled ->
+                _uiState.update { state ->
+                    state.copy(
+                        keyshopEnabled = enabled,
+                        games = sortGames(state.games, state.sortField, state.sortDirection, enabled),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun observeSort() {
+        viewModelScope.launch {
+            userPreferences.getMyListSortField().collect { field ->
+                val sortField = runCatching { SortField.valueOf(field) }.getOrDefault(SortField.DISCOUNT)
+                _uiState.update { state ->
+                    state.copy(
+                        sortField = sortField,
+                        games = sortGames(state.games, sortField, state.sortDirection, state.keyshopEnabled),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            userPreferences.getMyListSortDirection().collect { direction ->
+                val sortDirection = runCatching { SortDirection.valueOf(direction) }.getOrDefault(SortDirection.DESCENDING)
+                _uiState.update { state ->
+                    state.copy(
+                        sortDirection = sortDirection,
+                        games = sortGames(state.games, state.sortField, sortDirection, state.keyshopEnabled),
+                    )
+                }
             }
         }
     }
@@ -91,11 +132,12 @@ class MyListViewModel @Inject constructor(
                 }
                 .collect { games ->
                     _uiState.update { state ->
-                        val sorted = sortGames(games, state.sortField, state.sortDirection)
+                        val sorted = sortGames(games, state.sortField, state.sortDirection, state.keyshopEnabled)
                         val matchingIds = computeMatchingIds(
                             games = sorted,
                             globalAlert = state.globalAlert,
                             gameAlertsMap = state.gameAlerts,
+                            keyshopEnabled = state.keyshopEnabled,
                         )
                         state.copy(
                             games = sorted,
@@ -121,6 +163,7 @@ class MyListViewModel @Inject constructor(
                             games = state.games,
                             globalAlert = globalAlert,
                             gameAlertsMap = gameAlertsMap,
+                            keyshopEnabled = state.keyshopEnabled,
                         )
                         state.copy(
                             globalAlert = globalAlert,
@@ -136,16 +179,19 @@ class MyListViewModel @Inject constructor(
         games: List<SavedGame>,
         globalAlert: PriceAlert?,
         gameAlertsMap: Map<String, PriceAlert>,
+        keyshopEnabled: Boolean,
     ): Set<String> = games
         .filter { game ->
             val alert = gameAlertsMap[game.gameId] ?: globalAlert ?: return@filter false
-            checkPriceAlertsUseCase(game.pricesWithKeyshop(), alert).isNotEmpty()
+            checkPriceAlertsUseCase(game.pricesWithKeyshop(keyshopEnabled), alert).isNotEmpty()
         }
         .map { it.gameId }
         .toSet()
 
-    private fun SavedGame.pricesWithKeyshop(): List<Price> {
+    private fun SavedGame.pricesWithKeyshop(keyshopEnabled: Boolean): List<Price> {
+        if (!keyshopEnabled) return prices
         val kp = keyshopPrice ?: return prices
+        if (ignoreKeyshopFromBestPrice) return prices
         // Usa o mesmo `regular` que o card exibe: da loja mais barata (minByOrNull current)
         // para que cut do alerta seja consistente com o % mostrado no card
         val cheapestRegular = prices.minByOrNull { it.current }?.regular ?: 0.0
@@ -210,6 +256,7 @@ class MyListViewModel @Inject constructor(
         }.onFailure { Timber.e(it, "Erro ao atualizar preços em batch") }
 
         // Atualizar preços de keyshop (GG.deals) com o mesmo ciclo do ITAD
+        if (!_uiState.value.keyshopEnabled) return
         runCatching {
             val keyshopPrices = gameRepository.getKeyshopPricesBatch(idsToRefresh)
             keyshopPrices.forEach { (gameId, keyshopPrice) ->
@@ -240,9 +287,10 @@ class MyListViewModel @Inject constructor(
                 sortField = field,
                 sortDirection = direction,
                 showSortMenu = false,
-                games = sortGames(state.games, field, direction),
+                games = sortGames(state.games, field, direction, state.keyshopEnabled),
             )
         }
+        viewModelScope.launch { userPreferences.saveMyListSort(field.name, direction.name) }
     }
 
     fun onToggleSortMenu() {
@@ -263,11 +311,12 @@ class MyListViewModel @Inject constructor(
         games: List<SavedGame>,
         field: SortField,
         direction: SortDirection,
+        keyshopEnabled: Boolean = _uiState.value.keyshopEnabled,
     ): List<SavedGame> {
         val comparator: Comparator<SavedGame> = when (field) {
             SortField.DISCOUNT -> compareBy { game ->
                 val cheapestStore = game.prices.minByOrNull { it.current }
-                val kp = game.keyshopPrice
+                val kp = game.keyshopPrice?.takeIf { keyshopEnabled && !game.ignoreKeyshopFromBestPrice }
                 if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) {
                     val regular = cheapestStore?.regular ?: kp
                     if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceAtLeast(0) else 0
@@ -277,7 +326,7 @@ class MyListViewModel @Inject constructor(
             }
             SortField.PRICE -> compareBy { game ->
                 val cheapestStore = game.prices.minByOrNull { it.current }
-                val kp = game.keyshopPrice
+                val kp = game.keyshopPrice?.takeIf { keyshopEnabled && !game.ignoreKeyshopFromBestPrice }
                 if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) kp
                 else cheapestStore?.current ?: Double.MAX_VALUE
             }

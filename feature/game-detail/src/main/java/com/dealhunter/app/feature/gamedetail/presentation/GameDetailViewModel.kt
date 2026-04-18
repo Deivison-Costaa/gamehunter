@@ -13,10 +13,12 @@ import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.SteamPackage
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -53,6 +55,7 @@ data class GameDetailUiState(
     val isSaving: Boolean = false,
     val keyshopPrice: KeyshopPrice? = null,
     val isKeyshopLoading: Boolean = false,
+    val ignoreKeyshopFromBestPrice: Boolean = false,
 )
 
 @HiltViewModel
@@ -60,6 +63,7 @@ class GameDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val gameRepository: GameRepository,
     private val myListRepository: MyListRepository,
+    private val userPreferences: UserPreferencesDataStore,
 ) : ViewModel() {
 
     private val gameId: String = checkNotNull(savedStateHandle["gameId"])
@@ -99,7 +103,22 @@ class GameDetailViewModel @Inject constructor(
     private fun checkIfSaved() {
         viewModelScope.launch {
             val saved = runCatching { myListRepository.isGameSaved(gameId) }.getOrDefault(false)
-            _uiState.update { it.copy(isSaved = saved) }
+            val ignore = runCatching {
+                userPreferences.getIgnoredKeyshopGameIds().first().contains(gameId)
+            }.getOrDefault(false)
+            _uiState.update { it.copy(isSaved = saved, ignoreKeyshopFromBestPrice = ignore) }
+        }
+    }
+
+    fun toggleIgnoreKeyshop() {
+        val newValue = !_uiState.value.ignoreKeyshopFromBestPrice
+        _uiState.update { it.copy(ignoreKeyshopFromBestPrice = newValue) }
+        viewModelScope.launch {
+            runCatching { userPreferences.setIgnoredKeyshopGameId(gameId, newValue) }
+            // Mantém SavedGameEntity em sincronia para o card da Lista
+            if (_uiState.value.isSaved) {
+                runCatching { myListRepository.updateIgnoreKeyshop(gameId, newValue) }
+            }
         }
     }
 
@@ -126,6 +145,7 @@ class GameDetailViewModel @Inject constructor(
                         savedAt = Instant.now(),
                         keyshopPrice = _uiState.value.keyshopPrice?.currentPrice,
                         keyshopCurrency = _uiState.value.keyshopPrice?.currency,
+                        ignoreKeyshopFromBestPrice = _uiState.value.ignoreKeyshopFromBestPrice,
                     )
                     myListRepository.saveMetadata(gameId, savedGame)
                     myListRepository.savePriceSnapshot(gameId, _uiState.value.prices)
@@ -219,6 +239,11 @@ class GameDetailViewModel @Inject constructor(
 
     private fun loadKeyshopPrice(steamAppId: Int) {
         viewModelScope.launch {
+            val keyshopEnabled = runCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
+            if (!keyshopEnabled) {
+                _uiState.update { it.copy(isKeyshopLoading = false) }
+                return@launch
+            }
             _uiState.update { it.copy(isKeyshopLoading = true) }
             val price = runCatching { gameRepository.getKeyshopPrice(steamAppId) }.getOrNull()
             _uiState.update { it.copy(keyshopPrice = price, isKeyshopLoading = false) }

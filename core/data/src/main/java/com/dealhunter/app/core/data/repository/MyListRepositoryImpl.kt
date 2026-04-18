@@ -75,6 +75,10 @@ class MyListRepositoryImpl @Inject constructor(
         savedGameDao.updateKeyshopPrice(gameId, price, currency)
     }
 
+    override suspend fun updateIgnoreKeyshop(gameId: String, ignore: Boolean) {
+        savedGameDao.updateIgnoreKeyshop(gameId, ignore)
+    }
+
     override suspend fun deleteGame(gameId: String) {
         savedGameDao.deleteByGameId(gameId)
     }
@@ -102,6 +106,7 @@ class MyListRepositoryImpl @Inject constructor(
         tags = runCatching { json.decodeFromString<List<String>>(tags) }.getOrDefault(emptyList()),
         keyshopPrice = keyshopPrice,
         keyshopCurrency = keyshopCurrency,
+        ignoreKeyshopFromBestPrice = ignoreKeyshopFromBestPrice,
     )
 
     private fun parsePrices(pricesJson: String): List<Price> = runCatching {
@@ -182,5 +187,6 @@ class MyListRepositoryImpl @Inject constructor(
         tags = json.encodeToString(tags),
         keyshopPrice = keyshopPrice,
         keyshopCurrency = keyshopCurrency,
+        ignoreKeyshopFromBestPrice = ignoreKeyshopFromBestPrice,
     )
 }

@@ -158,6 +158,47 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(8.dp))
 
+            // ── Preços section ─────────────────────────────────────────────────
+            Text(
+                text = "Preços",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Preços de Keyshop",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "Exibe e usa preços de keyshops (GG.Deals) nos cards e listas",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                    }
+                    Switch(
+                        checked = uiState.keyshopEnabled,
+                        onCheckedChange = viewModel::onToggleKeyshop,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
             // ── Storage section ────────────────────────────────────────────────
             Text(
                 text = "Armazenamento",
@@ -318,7 +359,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(
-                text = "GameHunter v1.7.0 — Rastreador de preços de jogos",
+                text = "GameHunter v1.7.1 — Rastreador de preços de jogos",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 

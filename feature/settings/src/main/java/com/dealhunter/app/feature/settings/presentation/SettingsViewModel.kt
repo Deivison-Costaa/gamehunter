@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.data.database.DatabaseCleanup
 import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.datastore.NotificationMode
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
@@ -45,6 +46,7 @@ data class SettingsUiState(
     val notifWeekday: DayOfWeek = DayOfWeek.MONDAY,
     val isBatteryOptimizationDisabled: Boolean = false,
     val isBackgroundMonitoringEnabled: Boolean = true,
+    val keyshopEnabled: Boolean = true,
 )
 
 @HiltViewModel
@@ -59,6 +61,7 @@ class SettingsViewModel @Inject constructor(
     private val priceAlertRepository: PriceAlertRepository,
     private val myListRepository: MyListRepository,
     private val databaseCleanup: DatabaseCleanup,
+    private val userPreferences: UserPreferencesDataStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -114,6 +117,11 @@ class SettingsViewModel @Inject constructor(
                         notifWeekday = schedule.weekday,
                     )
                 }
+            }
+        }
+        viewModelScope.launch {
+            userPreferences.getKeyshopEnabled().collect { enabled ->
+                _uiState.update { it.copy(keyshopEnabled = enabled) }
             }
         }
     }
@@ -206,6 +214,10 @@ class SettingsViewModel @Inject constructor(
         val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
         val isIgnoring = powerManager.isIgnoringBatteryOptimizations(appContext.packageName)
         _uiState.update { it.copy(isBatteryOptimizationDisabled = isIgnoring) }
+    }
+
+    fun onToggleKeyshop(enabled: Boolean) {
+        viewModelScope.launch { userPreferences.saveKeyshopEnabled(enabled) }
     }
 
     fun onScheduleChanged(hour: Int, minute: Int, mode: NotificationMode, weekday: DayOfWeek) {

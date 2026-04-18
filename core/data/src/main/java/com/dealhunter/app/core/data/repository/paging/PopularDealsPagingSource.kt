@@ -5,6 +5,7 @@ import androidx.paging.PagingState
 import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.network.service.GgDealsApiService
@@ -26,6 +27,7 @@ class PopularDealsPagingSource(
     private val pageSize: Int = 20,
     private val ggDealsApiService: GgDealsApiService? = null,
     private val apiKeyDataStore: ApiKeyDataStore? = null,
+    private val userPreferencesDataStore: UserPreferencesDataStore? = null,
 ) : PagingSource<Int, Deal>() {
 
     companion object {
@@ -168,13 +170,19 @@ class PopularDealsPagingSource(
     }
 
     private suspend fun enrichWithKeyshop(deals: List<Deal>): List<Deal> {
+        val keyshopEnabled = runCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
+        if (!keyshopEnabled) return deals
+
         val ggService = ggDealsApiService ?: return deals
         val key = apiKeyDataStore?.getGgDealsKey()?.first()
         if (key.isNullOrBlank()) return deals
 
+        val ignoredIds = runCatching { userPreferencesDataStore?.getIgnoredKeyshopGameIds()?.first() }.getOrNull() ?: emptySet()
+
         val steamAppIdToDealId = mutableMapOf<Int, String>()
         val missingFromRoom = mutableListOf<String>()
         for (deal in deals) {
+            if (deal.id in ignoredIds) continue
             val steamAppId = runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId
             if (steamAppId != null) steamAppIdToDealId[steamAppId] = deal.id
             else missingFromRoom.add(deal.id)
@@ -191,6 +199,7 @@ class PopularDealsPagingSource(
         }.getOrElse { return deals }
 
         return deals.map { deal ->
+            if (deal.id in ignoredIds) return@map deal
             val steamAppId = steamAppIdToDealId.entries.firstOrNull { it.value == deal.id }?.key
                 ?: runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId
                 ?: return@map deal

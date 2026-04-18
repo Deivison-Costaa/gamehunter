@@ -5,6 +5,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import com.dealhunter.app.core.data.database.dao.DealDao
 import com.dealhunter.app.core.data.database.dao.GameDao
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.database.entity.DealEntity
 import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
@@ -73,6 +74,7 @@ class GameRepositoryImpl @Inject constructor(
     private val apiKeyDataStore: ApiKeyDataStore,
     private val gameDao: GameDao,
     private val dealDao: DealDao,
+    private val userPreferences: UserPreferencesDataStore,
 ) : GameRepository {
 
     private companion object {
@@ -509,6 +511,7 @@ class GameRepositoryImpl @Inject constructor(
                     gameDao = gameDao,
                     ggDealsApiService = ggDealsApiService,
                     apiKeyDataStore = apiKeyDataStore,
+                    userPreferencesDataStore = userPreferences,
                 )
             } else {
                 DealsPagingSource(
@@ -517,6 +520,7 @@ class GameRepositoryImpl @Inject constructor(
                     ggDealsApiService = ggDealsApiService,
                     gameDao = gameDao,
                     apiKeyDataStore = apiKeyDataStore,
+                    userPreferencesDataStore = userPreferences,
                 )
             }
         },
@@ -953,12 +957,18 @@ class GameRepositoryImpl @Inject constructor(
     }
 
     private suspend fun enrichDealsWithKeyshopPrice(deals: List<Deal>): List<Deal> {
+        val keyshopEnabled = runCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
+        if (!keyshopEnabled) return deals
+
         val ggDealsKey = apiKeyDataStore.getGgDealsKey().first()
         if (ggDealsKey.isNullOrBlank()) return deals
+
+        val ignoredIds = runCatching { userPreferences.getIgnoredKeyshopGameIds().first() }.getOrDefault(emptySet())
 
         // Resolve steamAppId for each deal via Room cache
         val steamAppIdToDealId = mutableMapOf<Int, String>()
         for (deal in deals) {
+            if (deal.id in ignoredIds) continue
             val steamAppId = runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId ?: continue
             steamAppIdToDealId[steamAppId] = deal.id
         }
@@ -975,6 +985,7 @@ class GameRepositoryImpl @Inject constructor(
         }
 
         return deals.map { deal ->
+            if (deal.id in ignoredIds) return@map deal
             val steamAppId = runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId
                 ?: return@map deal
             val keyshopPrice = keyshopData[steamAppId.toString()]

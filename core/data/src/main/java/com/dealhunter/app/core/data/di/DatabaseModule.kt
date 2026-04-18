@@ -31,6 +31,12 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE saved_games ADD COLUMN ignoreKeyshopFromBestPrice INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): DealHunterDatabase =
@@ -38,7 +44,7 @@ object DatabaseModule {
             // Preserve user data (saved games, price alerts, wishlist) across app updates.
             // Only destroy on downgrade — schema bumps must come with a Migration.
             .fallbackToDestructiveMigrationOnDowngrade()
-            .addMigrations(MIGRATION_4_5)
+            .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
             .build()
 
     @Provides fun provideGameDao(db: DealHunterDatabase): GameDao = db.gameDao()

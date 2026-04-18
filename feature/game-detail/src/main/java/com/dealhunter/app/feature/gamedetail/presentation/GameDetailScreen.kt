@@ -201,6 +201,9 @@ fun GameDetailScreen(
                         onPackageClick = viewModel::onPackageClick,
                         keyshopPrice = uiState.keyshopPrice,
                         isKeyshopLoading = uiState.isKeyshopLoading,
+                        isSaved = uiState.isSaved,
+                        ignoreKeyshopFromBestPrice = uiState.ignoreKeyshopFromBestPrice,
+                        onToggleIgnoreKeyshop = viewModel::toggleIgnoreKeyshop,
                     )
                 }
             }
@@ -226,6 +229,9 @@ private fun GameDetailContent(
     onPackageClick: (SteamPackage) -> Unit = {},
     keyshopPrice: KeyshopPrice? = null,
     isKeyshopLoading: Boolean = false,
+    isSaved: Boolean = false,
+    ignoreKeyshopFromBestPrice: Boolean = false,
+    onToggleIgnoreKeyshop: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -402,7 +408,12 @@ private fun GameDetailContent(
 
             if (keyshopPrice != null) {
                 Spacer(Modifier.height(16.dp))
-                KeyshopPriceSection(keyshopPrice = keyshopPrice)
+                KeyshopPriceSection(
+                    keyshopPrice = keyshopPrice,
+                    isSaved = isSaved,
+                    ignoreFromBestPrice = ignoreKeyshopFromBestPrice,
+                    onToggleIgnore = onToggleIgnoreKeyshop,
+                )
             }
 
             Spacer(Modifier.height(32.dp))
@@ -413,7 +424,12 @@ private fun GameDetailContent(
 // ── Keyshop Price Section (GG.deals) ──────────────────────────────────────────
 
 @Composable
-private fun KeyshopPriceSection(keyshopPrice: KeyshopPrice) {
+private fun KeyshopPriceSection(
+    keyshopPrice: KeyshopPrice,
+    isSaved: Boolean = false,
+    ignoreFromBestPrice: Boolean = false,
+    onToggleIgnore: () -> Unit = {},
+) {
     val uriHandler = LocalUriHandler.current
     val lowestRetailNote = keyshopPrice.historicalLow
 
@@ -451,6 +467,31 @@ private fun KeyshopPriceSection(keyshopPrice: KeyshopPrice) {
             Spacer(Modifier.width(4.dp))
             Text("Ver Keyshops")
         }
+    }
+
+    Spacer(Modifier.height(8.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Usar keyshop como melhor oferta",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = "Quando desativado, o preço keyshop não é usado para destaque nos cards das listas",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        androidx.compose.material3.Switch(
+            checked = !ignoreFromBestPrice,
+            onCheckedChange = { onToggleIgnore() },
+        )
     }
 
     Spacer(Modifier.height(6.dp))

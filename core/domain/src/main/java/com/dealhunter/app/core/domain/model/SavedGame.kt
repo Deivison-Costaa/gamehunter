@@ -24,4 +24,5 @@ data class SavedGame(
     val tags: List<String> = emptyList(),
     val keyshopPrice: Double? = null,
     val keyshopCurrency: String? = null,
+    val ignoreKeyshopFromBestPrice: Boolean = false,
 )

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,10 @@ class UserPreferencesDataStore @Inject constructor(
         val PRICE_RANGE_MAX = stringPreferencesKey("price_range_max")
         val DEALS_VIEW_MODE = stringPreferencesKey("deals_view_mode")
         val MY_LIST_VIEW_MODE = stringPreferencesKey("my_list_view_mode")
+        val MY_LIST_SORT_FIELD = stringPreferencesKey("my_list_sort_field")
+        val MY_LIST_SORT_DIRECTION = stringPreferencesKey("my_list_sort_direction")
+        val IGNORED_KEYSHOP_GAME_IDS = stringSetPreferencesKey("ignored_keyshop_game_ids")
+        val KEYSHOP_ENABLED = booleanPreferencesKey("keyshop_enabled")
     }
 
     fun getDarkTheme(): Flow<Boolean> = dataStore.data.map { it[Keys.DARK_THEME] ?: true }
@@ -70,4 +75,27 @@ class UserPreferencesDataStore @Inject constructor(
 
     suspend fun saveMyListViewMode(mode: String) =
         dataStore.edit { it[Keys.MY_LIST_VIEW_MODE] = mode }
+
+    fun getMyListSortField(): Flow<String> = dataStore.data.map { it[Keys.MY_LIST_SORT_FIELD] ?: "DISCOUNT" }
+    fun getMyListSortDirection(): Flow<String> = dataStore.data.map { it[Keys.MY_LIST_SORT_DIRECTION] ?: "DESCENDING" }
+
+    suspend fun saveMyListSort(field: String, direction: String) =
+        dataStore.edit {
+            it[Keys.MY_LIST_SORT_FIELD] = field
+            it[Keys.MY_LIST_SORT_DIRECTION] = direction
+        }
+
+    fun getIgnoredKeyshopGameIds(): Flow<Set<String>> =
+        dataStore.data.map { it[Keys.IGNORED_KEYSHOP_GAME_IDS] ?: emptySet() }
+
+    suspend fun setIgnoredKeyshopGameId(gameId: String, ignore: Boolean) =
+        dataStore.edit { prefs ->
+            val current = prefs[Keys.IGNORED_KEYSHOP_GAME_IDS] ?: emptySet()
+            prefs[Keys.IGNORED_KEYSHOP_GAME_IDS] = if (ignore) current + gameId else current - gameId
+        }
+
+    fun getKeyshopEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.KEYSHOP_ENABLED] ?: true }
+
+    suspend fun saveKeyshopEnabled(enabled: Boolean) =
+        dataStore.edit { it[Keys.KEYSHOP_ENABLED] = enabled }
 }

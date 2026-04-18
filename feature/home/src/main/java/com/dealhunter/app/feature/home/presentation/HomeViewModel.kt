@@ -2,6 +2,7 @@ package com.dealhunter.app.feature.home.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.UiState
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
@@ -12,6 +13,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -23,6 +25,7 @@ private const val PAGE_SIZE = 10
 class HomeViewModel @Inject constructor(
     private val gameRepository: GameRepository,
     private val apiKeyRepository: ApiKeyRepository,
+    private val userPreferences: UserPreferencesDataStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -36,6 +39,7 @@ class HomeViewModel @Inject constructor(
     init {
         observeApiKeyStatus()
         loadContent()
+        observeKeyshopPreferences()
     }
 
     private fun observeApiKeyStatus() {
@@ -51,6 +55,15 @@ class HomeViewModel @Inject constructor(
                     }
                 }
             }
+        }
+    }
+
+    private fun observeKeyshopPreferences() {
+        viewModelScope.launch {
+            userPreferences.getKeyshopEnabled().drop(1).collect { loadContent() }
+        }
+        viewModelScope.launch {
+            userPreferences.getIgnoredKeyshopGameIds().drop(1).collect { loadContent() }
         }
     }
 

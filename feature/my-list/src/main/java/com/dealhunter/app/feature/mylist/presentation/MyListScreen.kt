@@ -212,6 +212,7 @@ fun MyListScreen(
                             matchingAlertGameIds = uiState.matchingAlertGameIds,
                             sortField = uiState.sortField,
                             sortDirection = uiState.sortDirection,
+                            keyshopEnabled = uiState.keyshopEnabled,
                             onGameClick = onGameClick,
                             onDelete = viewModel::deleteGame,
                             onAlertClick = viewModel::openGameAlertDialog,
@@ -222,6 +223,7 @@ fun MyListScreen(
                             matchingAlertGameIds = uiState.matchingAlertGameIds,
                             sortField = uiState.sortField,
                             sortDirection = uiState.sortDirection,
+                            keyshopEnabled = uiState.keyshopEnabled,
                             onGameClick = onGameClick,
                             onDelete = viewModel::deleteGame,
                             onAlertClick = viewModel::openGameAlertDialog,
@@ -286,6 +288,7 @@ private fun SavedGamesGrid(
     matchingAlertGameIds: Set<String>,
     sortField: SortField,
     sortDirection: SortDirection,
+    keyshopEnabled: Boolean,
     onGameClick: (String) -> Unit,
     onDelete: (String) -> Unit,
     onAlertClick: (String, String) -> Unit,
@@ -306,6 +309,7 @@ private fun SavedGamesGrid(
             SavedGameCard(
                 game = game,
                 hasMatchingAlert = game.gameId in matchingAlertGameIds,
+                keyshopEnabled = keyshopEnabled,
                 onClick = { onGameClick(game.gameId) },
                 onDelete = { onDelete(game.gameId) },
                 onAlertClick = { onAlertClick(game.gameId, game.title) },
@@ -320,6 +324,7 @@ private fun SavedGamesList(
     matchingAlertGameIds: Set<String>,
     sortField: SortField,
     sortDirection: SortDirection,
+    keyshopEnabled: Boolean,
     onGameClick: (String) -> Unit,
     onDelete: (String) -> Unit,
     onAlertClick: (String, String) -> Unit,
@@ -338,6 +343,7 @@ private fun SavedGamesList(
             SavedGameCard(
                 game = game,
                 hasMatchingAlert = game.gameId in matchingAlertGameIds,
+                keyshopEnabled = keyshopEnabled,
                 onClick = { onGameClick(game.gameId) },
                 onDelete = { onDelete(game.gameId) },
                 onAlertClick = { onAlertClick(game.gameId, game.title) },
@@ -351,13 +357,16 @@ private fun SavedGamesList(
 private fun SavedGameCard(
     game: SavedGame,
     hasMatchingAlert: Boolean,
+    keyshopEnabled: Boolean = true,
     onClick: () -> Unit,
     onDelete: () -> Unit,
     onAlertClick: () -> Unit,
 ) {
     val cheapest = game.prices.minByOrNull { it.current }
     val keyshopPrice = game.keyshopPrice
-    val useKeyshop = keyshopPrice != null &&
+    val useKeyshop = keyshopEnabled &&
+        keyshopPrice != null &&
+        !game.ignoreKeyshopFromBestPrice &&
         (cheapest == null || keyshopPrice < cheapest.current)
     val displayPrice = if (useKeyshop) keyshopPrice else cheapest?.current
     val displayCurrency = if (useKeyshop) game.keyshopCurrency ?: "BRL" else cheapest?.currency ?: "BRL"

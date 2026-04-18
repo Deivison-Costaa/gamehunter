@@ -12,6 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -32,6 +33,7 @@ class DealsViewModel @Inject constructor(
         observeApiKeyStatus()
         loadStores()
         observeViewMode()
+        observeKeyshopPreferences()
     }
 
     private fun observeViewMode() {
@@ -60,6 +62,19 @@ class DealsViewModel @Inject constructor(
                 _uiState.update { it.copy(availableStores = stores) }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to load stores")
+            }
+        }
+    }
+
+    private fun observeKeyshopPreferences() {
+        viewModelScope.launch {
+            userPreferences.getKeyshopEnabled().drop(1).collect {
+                if (_uiState.value.isItadConfigured) refreshDeals()
+            }
+        }
+        viewModelScope.launch {
+            userPreferences.getIgnoredKeyshopGameIds().drop(1).collect {
+                if (_uiState.value.isItadConfigured) refreshDeals()
             }
         }
     }

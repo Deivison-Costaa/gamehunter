@@ -17,6 +17,7 @@ interface MyListRepository {
     suspend fun markAsSaved(gameId: String, savedAt: Instant)
     suspend fun updateNote(gameId: String, note: String)
     suspend fun updateKeyshopPrice(gameId: String, price: Double?, currency: String?)
+    suspend fun updateIgnoreKeyshop(gameId: String, ignore: Boolean)
     suspend fun deleteGame(gameId: String)
     suspend fun clearAll()
 }
