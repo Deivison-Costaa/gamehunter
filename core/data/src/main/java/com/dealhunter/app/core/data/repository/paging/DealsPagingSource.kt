@@ -2,17 +2,24 @@ package com.dealhunter.app.core.data.repository.paging
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
+import com.dealhunter.app.core.data.database.dao.GameDao
+import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.repository.DealFlagFilter
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.network.mapper.ItadMapper
+import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
+import kotlinx.coroutines.flow.first
 import timber.log.Timber
 
 class DealsPagingSource(
     private val itadApiService: ItadApiService,
     private val filter: DealsFilter,
     private val pageSize: Int = 20,
+    private val ggDealsApiService: GgDealsApiService? = null,
+    private val gameDao: GameDao? = null,
+    private val apiKeyDataStore: ApiKeyDataStore? = null,
 ) : PagingSource<Int, Deal>() {
 
     companion object {
@@ -29,6 +36,54 @@ class DealsPagingSource(
             state.closestPageToPosition(anchor)?.prevKey?.let { encodeKey(decodeOffset(it) + pageSize, 0) }
                 ?: state.closestPageToPosition(anchor)?.nextKey?.let { encodeKey(maxOf(0, decodeOffset(it) - pageSize), 0) }
         }
+
+    private suspend fun enrichWithKeyshop(deals: List<Deal>): List<Deal> {
+        val dao = gameDao ?: return deals
+        val ggService = ggDealsApiService ?: return deals
+        val key = apiKeyDataStore?.getGgDealsKey()?.first()
+        if (key.isNullOrBlank()) return deals
+
+        // Map steamAppId -> dealId, collecting which deals are missing steamAppId in Room
+        val steamAppIdToDealId = mutableMapOf<Int, String>()
+        val missingFromRoom = mutableListOf<String>()
+        for (deal in deals) {
+            val steamAppId = runCatching { dao.getById(deal.id) }.getOrNull()?.steamAppId
+            if (steamAppId != null) {
+                steamAppIdToDealId[steamAppId] = deal.id
+            } else {
+                missingFromRoom.add(deal.id)
+            }
+        }
+
+        // Fallback: fetch steamAppId from ITAD for games not yet cached (cap at 10 to respect rate limits)
+        for (dealId in missingFromRoom.take(10)) {
+            val appId = runCatching { itadApiService.getGameInfo(dealId).appid }.getOrNull() ?: continue
+            steamAppIdToDealId[appId] = dealId
+            // Cache for future pages
+            runCatching { dao.updateSteamAppIdIfMissing(dealId, appId) }
+        }
+
+        if (steamAppIdToDealId.isEmpty()) return deals
+
+        val keyshopData = runCatching {
+            ggService.getPricesBySteamAppId(ids = steamAppIdToDealId.keys.joinToString(","), region = "br").data
+        }.getOrElse { return deals }
+
+        return deals.map { deal ->
+            val steamAppId = steamAppIdToDealId.entries.firstOrNull { it.value == deal.id }?.key
+                ?: runCatching { dao.getById(deal.id) }.getOrNull()?.steamAppId
+                ?: return@map deal
+            val keyshopPrice = keyshopData[steamAppId.toString()]?.prices?.currentKeyshops?.toDoubleOrNull()
+                ?: return@map deal
+            if (keyshopPrice < deal.salePrice) {
+                val newSavings = if (deal.normalPrice > 0)
+                    ((1.0 - keyshopPrice / deal.normalPrice) * 100).toInt().coerceIn(0, 100)
+                else deal.savings
+                // Reset ATL/HOT flags — enrichWithVoucherAtl re-avaliará com o preço keyshop
+                deal.copy(salePrice = keyshopPrice, storeName = "Keyshop", savings = newSavings, isAllTimeLow = false, isHotDeal = false)
+            } else deal
+        }
+    }
 
     private suspend fun enrichWithVoucherAtl(deals: List<Deal>): List<Deal> {
         if (deals.isEmpty()) return deals
@@ -60,11 +115,14 @@ class DealsPagingSource(
                 else -> filter.sortBy
             }
 
+            val keyshopOnly = filter.storeIds.singleOrNull() == "keyshop"
+            val itadShops = filter.storeIds.filter { it != "keyshop" }.joinToString(",").takeIf { it.isNotBlank() }
+
             val response = itadApiService.getDeals(
                 offset = offset,
                 limit = params.loadSize,
                 sort = effectiveSort,
-                shops = filter.storeIds.joinToString(",").takeIf { it.isNotBlank() },
+                shops = itadShops,
                 country = filter.country,
             )
 
@@ -92,7 +150,12 @@ class DealsPagingSource(
                     .map { it.toDomain() }
             }
 
-            // Enriquecer com ATL via voucher
+            // Aplicar preço keyshop primeiro (recalcula savings e reseta flags ATL/HOT)
+            deals = enrichWithKeyshop(deals)
+            // Se o filtro for exclusivamente keyshop, exibir só deals onde keyshop ganhou
+            if (keyshopOnly) deals = deals.filter { it.storeName == "Keyshop" }
+
+            // Reavaliar ATL/HOT com base no preço final (keyshop ou loja)
             deals = enrichWithVoucherAtl(deals)
 
             val nextOffset = offset + params.loadSize

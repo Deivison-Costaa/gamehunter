@@ -19,6 +19,7 @@ import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.PriceHistory
@@ -30,6 +31,7 @@ import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.network.mapper.EpicMapper
 import com.dealhunter.app.core.network.mapper.FreeToGameMapper
 import com.dealhunter.app.core.network.mapper.GamerPowerMapper
+import com.dealhunter.app.core.network.mapper.GgDealsMapper.toKeyshopPrice
 import com.dealhunter.app.core.network.dto.itad.ItadDealDto
 import com.dealhunter.app.core.network.mapper.ItadMapper
 import com.dealhunter.app.core.network.service.EpicFreeGamesApiService
@@ -38,6 +40,7 @@ import com.dealhunter.app.core.network.service.GamerPowerApiService
 import com.dealhunter.app.core.network.mapper.SteamStoreMapper.toDlc
 import com.dealhunter.app.core.network.mapper.SteamStoreMapper.toDlcAppIds
 import com.dealhunter.app.core.network.mapper.SteamStoreMapper.toPackageIds
+import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.RawgApiService
 import com.dealhunter.app.core.network.service.SteamStoreApiService
@@ -66,6 +69,7 @@ class GameRepositoryImpl @Inject constructor(
     private val epicService: EpicFreeGamesApiService,
     private val f2pService: FreeToGameApiService,
     private val gamerPowerService: GamerPowerApiService,
+    private val ggDealsApiService: GgDealsApiService,
     private val apiKeyDataStore: ApiKeyDataStore,
     private val gameDao: GameDao,
     private val dealDao: DealDao,
@@ -447,9 +451,21 @@ class GameRepositoryImpl @Inject constructor(
         config = PagingConfig(pageSize = 20, enablePlaceholders = false),
         pagingSourceFactory = {
             if (filter.sortBy == "trending") {
-                PopularDealsPagingSource(itadApiService, filter, gameDao)
+                PopularDealsPagingSource(
+                    itadApiService = itadApiService,
+                    filter = filter,
+                    gameDao = gameDao,
+                    ggDealsApiService = ggDealsApiService,
+                    apiKeyDataStore = apiKeyDataStore,
+                )
             } else {
-                DealsPagingSource(itadApiService, filter)
+                DealsPagingSource(
+                    itadApiService = itadApiService,
+                    filter = filter,
+                    ggDealsApiService = ggDealsApiService,
+                    gameDao = gameDao,
+                    apiKeyDataStore = apiKeyDataStore,
+                )
             }
         },
     ).flow
@@ -469,7 +485,7 @@ class GameRepositoryImpl @Inject constructor(
                     .take(limit)
                     .map { it.toDomain() }
             }
-            val enriched = enrichDealsWithVoucherAtl(enrichDealsWithCovers(deals))
+            val enriched = enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
             if (offset == 0) dealDao.upsertAll(enriched.map { it.toEntity() })
             enriched
         } catch (e: Exception) {
@@ -488,7 +504,7 @@ class GameRepositoryImpl @Inject constructor(
                 .take(limit)
                 .map { it.toDomain() }
         }
-        return enrichDealsWithVoucherAtl(enrichDealsWithCovers(deals))
+        return enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
     }
 
     override suspend fun getLowestPriceDeals(limit: Int, offset: Int): List<Deal> {
@@ -499,7 +515,7 @@ class GameRepositoryImpl @Inject constructor(
                 .take(limit)
                 .map { it.toDomain() }
         }
-        return enrichDealsWithVoucherAtl(enrichDealsWithCovers(deals))
+        return enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
     }
 
     override suspend fun getAllTimeLowDeals(limit: Int, offset: Int): List<Deal> {
@@ -517,7 +533,7 @@ class GameRepositoryImpl @Inject constructor(
                     .take(limit)
                     .map { it.toDomain() }
             }
-            val enriched = enrichDealsWithVoucherAtl(enrichDealsWithCovers(deals))
+            val enriched = enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
             if (offset == 0) dealDao.upsertAll(enriched.map { it.toEntity() })
             enriched
         } catch (e: Exception) {
@@ -572,7 +588,7 @@ class GameRepositoryImpl @Inject constructor(
             .sortedBy { it.rank }
             .take(limit)
 
-        return enrichDealsWithVoucherAtl(enrichDealsWithCovers(deals))
+        return enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
     }
 
     override suspend fun getFreeGames(): List<Deal> {
@@ -732,6 +748,55 @@ class GameRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun getKeyshopPrice(steamAppId: Int): KeyshopPrice? = runCatching {
+        val response = ggDealsApiService.getPricesBySteamAppId(ids = steamAppId.toString(), region = "br")
+        val dto = response.data[steamAppId.toString()] ?: return@runCatching null
+        dto.toKeyshopPrice()
+    }.getOrElse { e ->
+        Timber.w(e, "getKeyshopPrice failed for steamAppId=$steamAppId")
+        null
+    }
+
+    override suspend fun getKeyshopPricesBatch(gameIds: List<String>): Map<String, KeyshopPrice> {
+        val ggDealsKey = apiKeyDataStore.getGgDealsKey().first()
+        if (ggDealsKey.isNullOrBlank()) return emptyMap()
+
+        // Resolve steamAppId from DB cache for each ITAD gameId
+        val steamAppIdToGameId = mutableMapOf<Int, String>()
+        val missingGameIds = mutableListOf<String>()
+        for (gameId in gameIds) {
+            val steamAppId = runCatching { gameDao.getById(gameId) }.getOrNull()?.steamAppId
+            if (steamAppId != null) steamAppIdToGameId[steamAppId] = gameId
+            else missingGameIds.add(gameId)
+        }
+
+        // Fetch steamAppId via ITAD for games not in DB cache
+        for (gameId in missingGameIds) {
+            val appId = runCatching { itadApiService.getGameInfo(gameId).appid }.getOrNull() ?: continue
+            steamAppIdToGameId[appId] = gameId
+            runCatching { gameDao.updateSteamAppIdIfMissing(gameId, appId) }
+        }
+
+        if (steamAppIdToGameId.isEmpty()) return emptyMap()
+
+        val keyshopData = runCatching {
+            ggDealsApiService.getPricesBySteamAppId(
+                ids = steamAppIdToGameId.keys.joinToString(","),
+                region = "br",
+            ).data
+        }.getOrElse { e ->
+            Timber.w(e, "getKeyshopPricesBatch: GG.deals fetch failed")
+            return emptyMap()
+        }
+
+        val result = mutableMapOf<String, KeyshopPrice>()
+        for ((steamAppId, gameId) in steamAppIdToGameId) {
+            val keyshopPrice = keyshopData[steamAppId.toString()]?.toKeyshopPrice() ?: continue
+            result[gameId] = keyshopPrice
+        }
+        return result
+    }
+
     /**
      * For deals missing a cover image, check the local DB cache first,
      * then fetch from ITAD (limited to [MAX_COVER_ENRICHMENTS] per batch,
@@ -772,6 +837,7 @@ class GameRepositoryImpl @Inject constructor(
                                         id = deal.id,
                                         title = deal.title,
                                         coverUrl = coverUrl,
+                                        steamAppId = info.appid,
                                         cachedAt = System.currentTimeMillis(),
                                     ),
                                 )
@@ -831,6 +897,43 @@ class GameRepositoryImpl @Inject constructor(
             } else {
                 deal
             }
+        }
+    }
+
+    private suspend fun enrichDealsWithKeyshopPrice(deals: List<Deal>): List<Deal> {
+        val ggDealsKey = apiKeyDataStore.getGgDealsKey().first()
+        if (ggDealsKey.isNullOrBlank()) return deals
+
+        // Resolve steamAppId for each deal via Room cache
+        val steamAppIdToDealId = mutableMapOf<Int, String>()
+        for (deal in deals) {
+            val steamAppId = runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId ?: continue
+            steamAppIdToDealId[steamAppId] = deal.id
+        }
+        if (steamAppIdToDealId.isEmpty()) return deals
+
+        val keyshopData = runCatching {
+            ggDealsApiService.getPricesBySteamAppId(
+                ids = steamAppIdToDealId.keys.joinToString(","),
+                region = "br",
+            ).data
+        }.getOrElse { e ->
+            Timber.w(e, "enrichDealsWithKeyshopPrice: GG.deals fetch failed")
+            return deals
+        }
+
+        return deals.map { deal ->
+            val steamAppId = runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId
+                ?: return@map deal
+            val keyshopPrice = keyshopData[steamAppId.toString()]
+                ?.prices?.currentKeyshops?.toDoubleOrNull()
+                ?: return@map deal
+            if (keyshopPrice < deal.salePrice) {
+                val newSavings = if (deal.normalPrice > 0)
+                    ((1.0 - keyshopPrice / deal.normalPrice) * 100).toInt().coerceIn(0, 100)
+                else deal.savings
+                deal.copy(salePrice = keyshopPrice, storeName = "Keyshop", savings = newSavings, isAllTimeLow = false, isHotDeal = false)
+            } else deal
         }
     }
 

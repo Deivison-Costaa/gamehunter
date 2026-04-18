@@ -71,6 +71,10 @@ class MyListRepositoryImpl @Inject constructor(
         savedGameDao.updateNote(gameId, note)
     }
 
+    override suspend fun updateKeyshopPrice(gameId: String, price: Double?, currency: String?) {
+        savedGameDao.updateKeyshopPrice(gameId, price, currency)
+    }
+
     override suspend fun deleteGame(gameId: String) {
         savedGameDao.deleteByGameId(gameId)
     }
@@ -96,6 +100,8 @@ class MyListRepositoryImpl @Inject constructor(
         pricesUpdatedAt = pricesUpdatedAt?.let { Instant.ofEpochMilli(it) },
         hasFreshPrices = hasFreshPrices,
         tags = runCatching { json.decodeFromString<List<String>>(tags) }.getOrDefault(emptyList()),
+        keyshopPrice = keyshopPrice,
+        keyshopCurrency = keyshopCurrency,
     )
 
     private fun parsePrices(pricesJson: String): List<Price> = runCatching {
@@ -174,5 +180,7 @@ class MyListRepositoryImpl @Inject constructor(
         pricesUpdatedAt = pricesUpdatedAt?.toEpochMilli(),
         hasFreshPrices = hasFreshPrices,
         tags = json.encodeToString(tags),
+        keyshopPrice = keyshopPrice,
+        keyshopCurrency = keyshopCurrency,
     )
 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.dealhunter.app.core.domain.model.AlertType
+import com.dealhunter.app.core.domain.model.KEYSHOP_STORE_ID
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.Store
 import java.time.Instant
@@ -161,36 +162,51 @@ fun PriceAlertDialog(
                 }
 
                 // Seleção de lojas
-                if (stores.isNotEmpty()) {
-                    Text(
-                        "Lojas (vazio = todas)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text(
+                    "Lojas (vazio = todas)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    // Keyshop sempre disponível (GG.deals)
+                    val keyshopSelected = KEYSHOP_STORE_ID in selectedStoreIds
+                    FilterChip(
+                        selected = keyshopSelected,
+                        onClick = {
+                            selectedStoreIds = if (keyshopSelected) {
+                                selectedStoreIds - KEYSHOP_STORE_ID
+                            } else {
+                                selectedStoreIds + KEYSHOP_STORE_ID
+                            }
+                        },
+                        label = { Text("Keyshop", style = MaterialTheme.typography.labelSmall) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanAccent.copy(alpha = 0.2f),
+                            selectedLabelColor = CyanAccent,
+                        ),
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        stores.forEach { store ->
-                            val storeIntId = store.id.toIntOrNull() ?: return@forEach
-                            val selected = storeIntId in selectedStoreIds
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    selectedStoreIds = if (selected) {
-                                        selectedStoreIds - storeIntId
-                                    } else {
-                                        selectedStoreIds + storeIntId
-                                    }
-                                },
-                                label = { Text(store.name, style = MaterialTheme.typography.labelSmall) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = CyanAccent.copy(alpha = 0.2f),
-                                    selectedLabelColor = CyanAccent,
-                                ),
-                            )
-                        }
+                    stores.forEach { store ->
+                        val storeIntId = store.id.toIntOrNull() ?: return@forEach
+                        val selected = storeIntId in selectedStoreIds
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                selectedStoreIds = if (selected) {
+                                    selectedStoreIds - storeIntId
+                                } else {
+                                    selectedStoreIds + storeIntId
+                                }
+                            },
+                            label = { Text(store.name, style = MaterialTheme.typography.labelSmall) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = CyanAccent.copy(alpha = 0.2f),
+                                selectedLabelColor = CyanAccent,
+                            ),
+                        )
                     }
                 }
 

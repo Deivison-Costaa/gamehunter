@@ -51,7 +51,7 @@ fun ApiKeyCard(
     currentKey: String,
     status: ApiKeyStatus,
     onSave: (String) -> Unit,
-    onTest: () -> Unit,
+    onTest: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(status == ApiKeyStatus.UNCONFIGURED) }
@@ -131,8 +131,8 @@ fun ApiKeyCard(
                         }
                         Spacer(Modifier.width(8.dp))
                         TextButton(
-                            onClick = onTest,
-                            enabled = status != ApiKeyStatus.VALIDATING,
+                            onClick = { onTest(keyInput) },
+                            enabled = keyInput.isNotBlank() && status != ApiKeyStatus.VALIDATING,
                         ) {
                             if (status == ApiKeyStatus.VALIDATING) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp))

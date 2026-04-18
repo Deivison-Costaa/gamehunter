@@ -141,7 +141,19 @@ fun SettingsScreen(
                 currentKey = uiState.currentItadKey,
                 status = uiState.itadKeyStatus,
                 onSave = viewModel::onSaveItadKey,
-                onTest = viewModel::onTestItadKey,
+                onTest = { key -> viewModel.onTestItadKey(key) },
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            ApiKeyCard(
+                title = "GG.Deals",
+                description = "Opcional. Exibe o melhor preço em Keyshops na tela de detalhes do jogo. " +
+                    "Obtenha gratuitamente em gg.deals/settings.",
+                currentKey = uiState.currentGgDealsKey,
+                status = uiState.ggDealsKeyStatus,
+                onSave = viewModel::onSaveGgDealsKey,
+                onTest = { key -> viewModel.onTestGgDealsKey(key) },
             )
 
             Spacer(Modifier.height(8.dp))
@@ -306,13 +318,13 @@ fun SettingsScreen(
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(
-                text = "GameHunter v1.6.0 — Rastreador de preços de jogos",
+                text = "GameHunter v1.7.0 — Rastreador de preços de jogos",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 
             )
             Text(
-                text = "Powered by IsThereAnyDeal",
+                text = "Powered by IsThereAnyDeal & GG.Deals",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)

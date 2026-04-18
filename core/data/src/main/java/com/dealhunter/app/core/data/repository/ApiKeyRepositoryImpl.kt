@@ -2,6 +2,7 @@ package com.dealhunter.app.core.data.repository
 
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
+import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -14,6 +15,7 @@ import javax.inject.Singleton
 class ApiKeyRepositoryImpl @Inject constructor(
     private val apiKeyDataStore: ApiKeyDataStore,
     private val itadApiService: ItadApiService,
+    private val ggDealsApiService: GgDealsApiService,
 ) : ApiKeyRepository {
 
     override fun isItadConfigured(): Flow<Boolean> =
@@ -45,4 +47,22 @@ class ApiKeyRepositoryImpl @Inject constructor(
 
     override fun getItadKey(): Flow<String?> = apiKeyDataStore.getItadKey()
     override fun getRawgKey(): Flow<String?> = apiKeyDataStore.getRawgKey()
+    override fun getGgDealsKey(): Flow<String?> = apiKeyDataStore.getGgDealsKey()
+    override suspend fun saveGgDealsKey(key: String) = apiKeyDataStore.saveGgDealsKey(key)
+    override suspend fun clearGgDealsKey() = apiKeyDataStore.clearGgDealsKey()
+
+    override suspend fun validateGgDealsKey(key: String): Boolean {
+        if (key.isBlank()) return false
+        val previousKey = apiKeyDataStore.getGgDealsKey().first()
+        apiKeyDataStore.saveGgDealsKey(key)
+        return try {
+            // CS2 (730) é um jogo conhecido — se retornar sucesso, a chave é válida
+            val response = ggDealsApiService.getPricesBySteamAppId(ids = "730", region = "br")
+            response.success
+        } catch (e: Exception) {
+            Timber.w(e, "GG.deals key validation failed")
+            if (previousKey != null) apiKeyDataStore.saveGgDealsKey(previousKey) else apiKeyDataStore.clearGgDealsKey()
+            false
+        }
+    }
 }

@@ -6,4 +6,5 @@ interface ApiKeyProvider {
     suspend fun getIgdbClientId(): String?
     suspend fun getIgdbToken(): String?
     suspend fun getSteamApiKey(): String?
+    suspend fun getGgDealsKey(): String?
 }

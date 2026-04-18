@@ -2,6 +2,8 @@ package com.dealhunter.app.core.data.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dealhunter.app.core.data.database.DealHunterDatabase
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
 import com.dealhunter.app.core.data.database.dao.DealDao
@@ -22,6 +24,13 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    private val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE saved_games ADD COLUMN keyshopPrice REAL")
+            db.execSQL("ALTER TABLE saved_games ADD COLUMN keyshopCurrency TEXT")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): DealHunterDatabase =
@@ -29,6 +38,7 @@ object DatabaseModule {
             // Preserve user data (saved games, price alerts, wishlist) across app updates.
             // Only destroy on downgrade — schema bumps must come with a Migration.
             .fallbackToDestructiveMigrationOnDowngrade()
+            .addMigrations(MIGRATION_4_5)
             .build()
 
     @Provides fun provideGameDao(db: DealHunterDatabase): GameDao = db.gameDao()

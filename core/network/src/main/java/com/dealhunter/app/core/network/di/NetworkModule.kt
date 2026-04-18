@@ -1,9 +1,11 @@
 package com.dealhunter.app.core.network.di
 
 import com.dealhunter.app.core.network.interceptor.ApiKeyInterceptor
+import com.dealhunter.app.core.network.interceptor.GgDealsApiKeyInterceptor
 import com.dealhunter.app.core.network.interceptor.IgdbAuthInterceptor
 import com.dealhunter.app.core.network.interceptor.RateLimitInterceptor
 import com.dealhunter.app.core.network.service.EpicFreeGamesApiService
+import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.FreeToGameApiService
 import com.dealhunter.app.core.network.service.GamerPowerApiService
 import com.dealhunter.app.core.network.service.IgdbApiService
@@ -154,6 +156,31 @@ object NetworkModule {
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
             .create(SteamStoreApiService::class.java)
+
+    // ── GG.deals ──────────────────────────────────────────────────────────────
+
+    @Provides
+    @Singleton
+    @Named("ggdeals")
+    fun provideGgDealsOkHttpClient(
+        ggDealsApiKeyInterceptor: GgDealsApiKeyInterceptor,
+        rateLimitInterceptor: RateLimitInterceptor,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(ggDealsApiKeyInterceptor)
+        .addInterceptor(rateLimitInterceptor)
+        .addInterceptor(loggingInterceptor)
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideGgDealsApiService(@Named("ggdeals") client: OkHttpClient): GgDealsApiService =
+        Retrofit.Builder()
+            .baseUrl("https://api.gg.deals/")
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(GgDealsApiService::class.java)
 
     // ── Default OkHttpClient (OpenCritic, Epic, FreeToGame, GamerPower) ───────
 

@@ -21,4 +21,6 @@ data class SavedGameEntity(
     val pricesUpdatedAt: Long? = null,
     val hasFreshPrices: Boolean = false,
     val tags: String = "[]",            // JSON List<String>
+    val keyshopPrice: Double? = null,
+    val keyshopCurrency: String? = null,
 )

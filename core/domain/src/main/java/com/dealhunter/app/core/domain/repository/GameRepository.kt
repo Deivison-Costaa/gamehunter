@@ -7,6 +7,7 @@ import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.PriceHistory
@@ -37,6 +38,8 @@ interface GameRepository {
     suspend fun getF2PGames(): List<Game>
     suspend fun getStores(): List<Store>
     suspend fun getCoupons(): List<StoreCoupons>
+    suspend fun getKeyshopPrice(steamAppId: Int): KeyshopPrice?
+    suspend fun getKeyshopPricesBatch(gameIds: List<String>): Map<String, KeyshopPrice>
 }
 
 data class DealsFilter(

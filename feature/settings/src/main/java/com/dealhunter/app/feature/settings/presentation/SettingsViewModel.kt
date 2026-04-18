@@ -29,6 +29,8 @@ import javax.inject.Inject
 data class SettingsUiState(
     val itadKeyStatus: ApiKeyStatus = ApiKeyStatus.UNCONFIGURED,
     val currentItadKey: String = "",
+    val ggDealsKeyStatus: ApiKeyStatus = ApiKeyStatus.UNCONFIGURED,
+    val currentGgDealsKey: String = "",
     val showRestartDialog: Boolean = false,
     val savedGamesCount: Int = 0,
     val priceAlertsCount: Int = 0,
@@ -75,6 +77,17 @@ class SettingsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            apiKeyRepository.getGgDealsKey().collect { key ->
+                _uiState.update { state ->
+                    state.copy(
+                        currentGgDealsKey = key ?: "",
+                        ggDealsKeyStatus = if (key.isNullOrBlank()) ApiKeyStatus.UNCONFIGURED
+                        else ApiKeyStatus.VALID,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
             myListRepository.getSavedGames().collect { games ->
                 _uiState.update { it.copy(savedGamesCount = games.size) }
             }
@@ -115,11 +128,25 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun onTestItadKey() {
+    fun onTestItadKey(key: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(itadKeyStatus = ApiKeyStatus.VALIDATING) }
-            val isValid = checkApiKeyUseCase.validate(_uiState.value.currentItadKey)
+            val isValid = checkApiKeyUseCase.validate(key)
             _uiState.update { it.copy(itadKeyStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
+        }
+    }
+
+    fun onSaveGgDealsKey(key: String) {
+        viewModelScope.launch {
+            apiKeyRepository.saveGgDealsKey(key)
+        }
+    }
+
+    fun onTestGgDealsKey(key: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(ggDealsKeyStatus = ApiKeyStatus.VALIDATING) }
+            val isValid = apiKeyRepository.validateGgDealsKey(key)
+            _uiState.update { it.copy(ggDealsKeyStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
         }
     }
 

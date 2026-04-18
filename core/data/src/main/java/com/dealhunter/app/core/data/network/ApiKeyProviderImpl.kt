@@ -13,4 +13,5 @@ class ApiKeyProviderImpl @Inject constructor(
     override suspend fun getIgdbClientId(): String? = apiKeyDataStore.getIgdbClientId().first()
     override suspend fun getIgdbToken(): String? = apiKeyDataStore.getIgdbToken().first()
     override suspend fun getSteamApiKey(): String? = apiKeyDataStore.getSteamKey().first()
+    override suspend fun getGgDealsKey(): String? = apiKeyDataStore.getGgDealsKey().first()
 }

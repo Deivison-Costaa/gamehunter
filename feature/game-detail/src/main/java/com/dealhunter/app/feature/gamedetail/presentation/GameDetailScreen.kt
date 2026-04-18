@@ -83,6 +83,7 @@ import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.SteamPackage
@@ -198,6 +199,8 @@ fun GameDetailScreen(
                         isDlcsLoading = uiState.isDlcsLoading,
                         onDlcClick = viewModel::onDlcClick,
                         onPackageClick = viewModel::onPackageClick,
+                        keyshopPrice = uiState.keyshopPrice,
+                        isKeyshopLoading = uiState.isKeyshopLoading,
                     )
                 }
             }
@@ -221,6 +224,8 @@ private fun GameDetailContent(
     isDlcsLoading: Boolean = false,
     onDlcClick: (GameDlc) -> Unit = {},
     onPackageClick: (SteamPackage) -> Unit = {},
+    keyshopPrice: KeyshopPrice? = null,
+    isKeyshopLoading: Boolean = false,
 ) {
     Column(
         modifier = Modifier
@@ -383,8 +388,81 @@ private fun GameDetailContent(
                 )
             }
 
+            // ── 10a. Keyshop prices (GG.deals) ────────────────────────────────
+
+            if (isKeyshopLoading) {
+                Spacer(Modifier.height(16.dp))
+                SectionTitle("🔑 Melhor preço em Keyshops")
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            if (keyshopPrice != null) {
+                Spacer(Modifier.height(16.dp))
+                KeyshopPriceSection(keyshopPrice = keyshopPrice)
+            }
+
             Spacer(Modifier.height(32.dp))
         }
+    }
+}
+
+// ── Keyshop Price Section (GG.deals) ──────────────────────────────────────────
+
+@Composable
+private fun KeyshopPriceSection(keyshopPrice: KeyshopPrice) {
+    val uriHandler = LocalUriHandler.current
+    val lowestRetailNote = keyshopPrice.historicalLow
+
+    SectionTitle("🔑 Melhor preço em Keyshops")
+    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(2.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = PriceFormatter.format(keyshopPrice.currentPrice, keyshopPrice.currency),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (lowestRetailNote != null) {
+                Text(
+                    text = "Mín. histórico: ${PriceFormatter.format(lowestRetailNote, keyshopPrice.currency)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                )
+            }
+        }
+        OutlinedButton(
+            onClick = { runCatching { uriHandler.openUri(keyshopPrice.gameUrl) } },
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.OpenInNew,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text("Ver Keyshops")
+        }
+    }
+
+    Spacer(Modifier.height(6.dp))
+    TextButton(
+        onClick = { runCatching { uriHandler.openUri("https://gg.deals") } },
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+    ) {
+        Text(
+            text = "Preços por GG.Deals",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+        )
     }
 }
 

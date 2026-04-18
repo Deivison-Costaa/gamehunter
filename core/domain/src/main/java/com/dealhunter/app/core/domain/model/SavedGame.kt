@@ -22,4 +22,6 @@ data class SavedGame(
     val pricesUpdatedAt: Instant? = null,
     val hasFreshPrices: Boolean = false,
     val tags: List<String> = emptyList(),
+    val keyshopPrice: Double? = null,
+    val keyshopCurrency: String? = null,
 )

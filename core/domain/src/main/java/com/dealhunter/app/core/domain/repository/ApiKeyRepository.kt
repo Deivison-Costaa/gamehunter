@@ -12,4 +12,8 @@ interface ApiKeyRepository {
     suspend fun saveSteamKey(key: String)
     fun getItadKey(): Flow<String?>
     fun getRawgKey(): Flow<String?>
+    fun getGgDealsKey(): Flow<String?>
+    suspend fun saveGgDealsKey(key: String)
+    suspend fun clearGgDealsKey()
+    suspend fun validateGgDealsKey(key: String): Boolean
 }

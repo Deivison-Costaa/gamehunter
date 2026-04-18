@@ -356,7 +356,17 @@ private fun SavedGameCard(
     onAlertClick: () -> Unit,
 ) {
     val cheapest = game.prices.minByOrNull { it.current }
-    val discount = cheapest?.cut ?: 0
+    val keyshopPrice = game.keyshopPrice
+    val useKeyshop = keyshopPrice != null &&
+        (cheapest == null || keyshopPrice < cheapest.current)
+    val displayPrice = if (useKeyshop) keyshopPrice else cheapest?.current
+    val displayCurrency = if (useKeyshop) game.keyshopCurrency ?: "BRL" else cheapest?.currency ?: "BRL"
+    val displayStoreName = if (useKeyshop) "Keyshop" else cheapest?.storeName
+    val discount = when {
+        useKeyshop && keyshopPrice != null && cheapest != null && cheapest.regular > 0 ->
+            ((1.0 - keyshopPrice / cheapest.regular) * 100).toInt().coerceAtLeast(0)
+        else -> cheapest?.cut ?: 0
+    }
     val isStale = game.prices.isNotEmpty() && game.pricesUpdatedAt?.let {
         System.currentTimeMillis() - it.toEpochMilli() > 24 * 60 * 60 * 1000L
     } ?: true
@@ -404,15 +414,23 @@ private fun SavedGameCard(
                     )
                 }
                 // Badges (HOT, ATL, FREE)
-                if (cheapest != null) {
+                if (displayPrice != null) {
                     val atlPrice = game.allTimeLow?.price
-                    val anyFlagN = game.prices.any { it.flag == "N" }
-                    val anyFlagH = game.prices.any { it.flag == "H" }
-                    val isHot = anyFlagN ||
-                        (atlPrice != null && cheapest.current < atlPrice)
-                    val isAtl = !isHot && (anyFlagH ||
-                        (atlPrice != null && cheapest.current == atlPrice))
-                    val isFree = cheapest.current == 0.0
+                    // Quando keyshop é o preço exibido, as flags do ITAD referem-se a lojas
+                    // ITAD (não ao keyshop), então usamos apenas a comparação com ATL histórico
+                    val isHot = if (useKeyshop) {
+                        atlPrice != null && displayPrice < atlPrice
+                    } else {
+                        game.prices.any { it.flag == "N" } ||
+                            (atlPrice != null && displayPrice < atlPrice)
+                    }
+                    val isAtl = if (useKeyshop) {
+                        !isHot && (atlPrice != null && displayPrice == atlPrice)
+                    } else {
+                        !isHot && (game.prices.any { it.flag == "H" } ||
+                            (atlPrice != null && displayPrice == atlPrice))
+                    }
+                    val isFree = displayPrice == 0.0
                     if (isHot || isAtl || isFree) {
                         Row(
                             modifier = Modifier
@@ -468,17 +486,17 @@ private fun SavedGameCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 // Store
-                if (cheapest != null) {
+                if (displayPrice != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = cheapest.storeName,
+                            text = displayStoreName ?: "",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (isStale) {
+                        if (isStale && !useKeyshop) {
                             Text(
                                 text = "· desatualizado",
                                 style = MaterialTheme.typography.labelSmall,
@@ -493,14 +511,15 @@ private fun SavedGameCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         PriceTag(
-                            price = PriceFormatter.format(cheapest.current, cheapest.currency),
-                            type = if (cheapest.current == 0.0) PriceTagType.FREE
+                            price = PriceFormatter.format(displayPrice, displayCurrency),
+                            type = if (displayPrice == 0.0) PriceTagType.FREE
                             else PriceTagType.CURRENT,
                             style = PriceCardTextStyle,
                         )
-                        if (discount > 0 && cheapest.regular > cheapest.current) {
+                        val regularPrice = cheapest?.regular
+                        if (discount > 0 && regularPrice != null && regularPrice > displayPrice) {
                             PriceTag(
-                                price = PriceFormatter.format(cheapest.regular, cheapest.currency),
+                                price = PriceFormatter.format(regularPrice, cheapest.currency),
                                 type = PriceTagType.ORIGINAL,
                                 style = PriceCardSmallTextStyle,
                             )

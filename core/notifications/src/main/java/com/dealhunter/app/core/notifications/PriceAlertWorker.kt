@@ -12,6 +12,7 @@ import androidx.work.WorkerParameters
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
 import com.dealhunter.app.core.data.database.entity.AlertLogEntity
+import com.dealhunter.app.core.domain.model.KEYSHOP_STORE_ID
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
@@ -113,7 +114,9 @@ class PriceAlertWorker @AssistedInject constructor(
                 .groupBy { (_, alert) -> alert.storeIds.sorted() }
 
             for ((storeIds, entries) in byStoreFilter) {
-                val shopsParam = storeIds.takeIf { it.isNotEmpty() }?.joinToString(",")
+                // KEYSHOP_STORE_ID (-1) é um sentinela interno — não é um ID de loja do ITAD
+                val itadStoreIds = storeIds.filter { it != KEYSHOP_STORE_ID }
+                val shopsParam = itadStoreIds.takeIf { it.isNotEmpty() }?.joinToString(",")
                 val gameIds = entries.map { (gameId, _) -> gameId }
 
                 gameIds.chunked(BATCH_SIZE).forEach { batch ->
@@ -140,11 +143,12 @@ class PriceAlertWorker @AssistedInject constructor(
 
                             if (priceDto.id in recentlyNotified) continue
 
-                            val matching = checkPriceAlertsUseCase(freshPrices, alert)
+                            val game = allGames.find { it.gameId == priceDto.id } ?: continue
+                            val pricesForAlert = freshPrices.withKeyshop(game.keyshopPrice, game.keyshopCurrency)
+                            val matching = checkPriceAlertsUseCase(pricesForAlert, alert)
                             if (matching.isEmpty()) continue
 
                             val bestDeal = matching.minByOrNull { it.current } ?: continue
-                            val game = allGames.find { it.gameId == priceDto.id } ?: continue
 
                             allMatches += MatchingDeal(
                                 gameId = priceDto.id,
@@ -241,6 +245,23 @@ class PriceAlertWorker @AssistedInject constructor(
     }.getOrElse { e ->
         Timber.e(e, "PriceAlertWorker falhou")
         Result.retry()
+    }
+
+    private fun List<Price>.withKeyshop(keyshopPrice: Double?, keyshopCurrency: String?): List<Price> {
+        val kp = keyshopPrice ?: return this
+        val cheapestRegular = minByOrNull { it.current }?.regular ?: 0.0
+        val regular = if (cheapestRegular > 0) cheapestRegular
+                      else firstOrNull { it.regular > 0 }?.regular ?: kp
+        val cut = if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceIn(0, 100) else 0
+        return this + Price(
+            current = kp,
+            regular = regular,
+            cut = cut,
+            storeName = "Keyshop",
+            storeId = "keyshop",
+            url = "",
+            currency = keyshopCurrency ?: "BRL",
+        )
     }
 
     private fun serializePrices(prices: List<Price>): String =

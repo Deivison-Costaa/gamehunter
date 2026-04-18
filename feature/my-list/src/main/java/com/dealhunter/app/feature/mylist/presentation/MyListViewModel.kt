@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.domain.model.AlertType
 import com.dealhunter.app.core.ui.components.ViewMode
+import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.Store
@@ -138,10 +139,29 @@ class MyListViewModel @Inject constructor(
     ): Set<String> = games
         .filter { game ->
             val alert = gameAlertsMap[game.gameId] ?: globalAlert ?: return@filter false
-            checkPriceAlertsUseCase(game.prices, alert).isNotEmpty()
+            checkPriceAlertsUseCase(game.pricesWithKeyshop(), alert).isNotEmpty()
         }
         .map { it.gameId }
         .toSet()
+
+    private fun SavedGame.pricesWithKeyshop(): List<Price> {
+        val kp = keyshopPrice ?: return prices
+        // Usa o mesmo `regular` que o card exibe: da loja mais barata (minByOrNull current)
+        // para que cut do alerta seja consistente com o % mostrado no card
+        val cheapestRegular = prices.minByOrNull { it.current }?.regular ?: 0.0
+        val regular = if (cheapestRegular > 0) cheapestRegular
+                      else prices.firstOrNull { it.regular > 0 }?.regular ?: kp
+        val cut = if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceIn(0, 100) else 0
+        return prices + Price(
+            current = kp,
+            regular = regular,
+            cut = cut,
+            storeName = "Keyshop",
+            storeId = "keyshop",
+            url = "",
+            currency = keyshopCurrency ?: "BRL",
+        )
+    }
 
     fun onRefresh() {
         viewModelScope.launch {
@@ -188,6 +208,22 @@ class MyListViewModel @Inject constructor(
                 }
             }
         }.onFailure { Timber.e(it, "Erro ao atualizar preços em batch") }
+
+        // Atualizar preços de keyshop (GG.deals) com o mesmo ciclo do ITAD
+        runCatching {
+            val keyshopPrices = gameRepository.getKeyshopPricesBatch(idsToRefresh)
+            keyshopPrices.forEach { (gameId, keyshopPrice) ->
+                myListRepository.updateKeyshopPrice(gameId, keyshopPrice.currentPrice, keyshopPrice.currency)
+            }
+            // Limpar keyshop de jogos que não retornaram preço (jogo saiu de keyshop)
+            val updatedIds = keyshopPrices.keys
+            idsToRefresh.filter { it !in updatedIds }.forEach { gameId ->
+                val current = runCatching { myListRepository.getSavedGame(gameId) }.getOrNull()
+                if (current?.keyshopPrice != null) {
+                    myListRepository.updateKeyshopPrice(gameId, null, null)
+                }
+            }
+        }.onFailure { Timber.e(it, "Erro ao atualizar preços de keyshop em batch") }
     }
 
     private fun loadStores() {
@@ -230,10 +266,20 @@ class MyListViewModel @Inject constructor(
     ): List<SavedGame> {
         val comparator: Comparator<SavedGame> = when (field) {
             SortField.DISCOUNT -> compareBy { game ->
-                game.prices.minByOrNull { it.current }?.cut ?: 0
+                val cheapestStore = game.prices.minByOrNull { it.current }
+                val kp = game.keyshopPrice
+                if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) {
+                    val regular = cheapestStore?.regular ?: kp
+                    if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceAtLeast(0) else 0
+                } else {
+                    cheapestStore?.cut ?: 0
+                }
             }
             SortField.PRICE -> compareBy { game ->
-                game.prices.minByOrNull { it.current }?.current ?: Double.MAX_VALUE
+                val cheapestStore = game.prices.minByOrNull { it.current }
+                val kp = game.keyshopPrice
+                if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) kp
+                else cheapestStore?.current ?: Double.MAX_VALUE
             }
             SortField.ALPHABETICAL -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
         }

@@ -26,6 +26,7 @@ class ApiKeyDataStore @Inject constructor(
     private val _igdbClientId = MutableStateFlow<String?>(null)
     private val _igdbToken = MutableStateFlow<String?>(null)
     private val _steamKey = MutableStateFlow<String?>(null)
+    private val _ggDealsKey = MutableStateFlow<String?>(null)
 
     init {
         // Load initial values
@@ -34,6 +35,7 @@ class ApiKeyDataStore @Inject constructor(
         _igdbClientId.value = prefs.getString(KEY_IGDB_CLIENT_ID, null)
         _igdbToken.value = prefs.getString(KEY_IGDB_TOKEN, null)
         _steamKey.value = prefs.getString(KEY_STEAM, null)
+        _ggDealsKey.value = prefs.getString(KEY_GG_DEALS, null)
     }
 
     fun getItadKey(): Flow<String?> = _itadKey.asStateFlow()
@@ -41,6 +43,7 @@ class ApiKeyDataStore @Inject constructor(
     fun getIgdbClientId(): Flow<String?> = _igdbClientId.asStateFlow()
     fun getIgdbToken(): Flow<String?> = _igdbToken.asStateFlow()
     fun getSteamKey(): Flow<String?> = _steamKey.asStateFlow()
+    fun getGgDealsKey(): Flow<String?> = _ggDealsKey.asStateFlow()
 
     suspend fun saveItadKey(key: String) = withContext(Dispatchers.IO) {
         prefs.edit().putString(KEY_ITAD, key).apply()
@@ -69,6 +72,16 @@ class ApiKeyDataStore @Inject constructor(
     suspend fun saveSteamKey(key: String) = withContext(Dispatchers.IO) {
         prefs.edit().putString(KEY_STEAM, key).apply()
         _steamKey.value = key
+    }
+
+    suspend fun saveGgDealsKey(key: String) = withContext(Dispatchers.IO) {
+        prefs.edit().putString(KEY_GG_DEALS, key).apply()
+        _ggDealsKey.value = key
+    }
+
+    suspend fun clearGgDealsKey() = withContext(Dispatchers.IO) {
+        prefs.edit().remove(KEY_GG_DEALS).apply()
+        _ggDealsKey.value = null
     }
 
     private fun createEncryptedPrefs(): SharedPreferences {
@@ -115,5 +128,6 @@ class ApiKeyDataStore @Inject constructor(
         const val KEY_IGDB_CLIENT_ID = "igdb_client_id"
         const val KEY_IGDB_TOKEN = "igdb_token"
         const val KEY_STEAM = "steam_key"
+        const val KEY_GG_DEALS = "gg_deals_key"
     }
 }

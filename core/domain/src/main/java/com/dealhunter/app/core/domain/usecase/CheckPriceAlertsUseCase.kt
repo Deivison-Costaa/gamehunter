@@ -1,6 +1,7 @@
 package com.dealhunter.app.core.domain.usecase
 
 import com.dealhunter.app.core.domain.model.AlertType
+import com.dealhunter.app.core.domain.model.KEYSHOP_STORE_ID
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
 import javax.inject.Inject
@@ -17,7 +18,12 @@ class CheckPriceAlertsUseCase @Inject constructor() {
         val storeFiltered = if (alert.storeIds.isEmpty()) {
             prices
         } else {
-            prices.filter { it.storeId.toIntOrNull() in alert.storeIds }
+            val includeKeyshop = KEYSHOP_STORE_ID in alert.storeIds
+            val regularIds = alert.storeIds.filter { it != KEYSHOP_STORE_ID }
+            prices.filter { price ->
+                if (price.storeId == "keyshop") includeKeyshop
+                else price.storeId.toIntOrNull() in regularIds
+            }
         }
 
         return storeFiltered.filter { price ->

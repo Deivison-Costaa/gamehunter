@@ -141,6 +141,15 @@ fun FilterBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    // Keyshop sempre disponível (GG.deals)
+                    FilterChip(
+                        selected = "keyshop" in selectedStores,
+                        onClick = {
+                            if ("keyshop" in selectedStores) selectedStores.remove("keyshop")
+                            else selectedStores.add("keyshop")
+                        },
+                        label = { Text("Keyshop", style = MaterialTheme.typography.labelSmall) },
+                    )
                     availableStores.forEach { store ->
                         FilterChip(
                             selected = store.id in selectedStores,

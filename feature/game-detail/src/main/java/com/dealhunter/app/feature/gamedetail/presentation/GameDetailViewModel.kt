@@ -8,6 +8,7 @@ import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.SavedGame
@@ -50,6 +51,8 @@ data class GameDetailUiState(
     val error: String? = null,
     val isSaved: Boolean = false,
     val isSaving: Boolean = false,
+    val keyshopPrice: KeyshopPrice? = null,
+    val isKeyshopLoading: Boolean = false,
 )
 
 @HiltViewModel
@@ -121,6 +124,8 @@ class GameDetailViewModel @Inject constructor(
                         criticScore = game.criticScore,
                         criticTier = game.criticTier,
                         savedAt = Instant.now(),
+                        keyshopPrice = _uiState.value.keyshopPrice?.currentPrice,
+                        keyshopCurrency = _uiState.value.keyshopPrice?.currency,
                     )
                     myListRepository.saveMetadata(gameId, savedGame)
                     myListRepository.savePriceSnapshot(gameId, _uiState.value.prices)
@@ -165,11 +170,12 @@ class GameDetailViewModel @Inject constructor(
                     )
                 }
 
-                // Load screenshots, packages e DLCs após dados principais (não bloqueantes)
+                // Load screenshots, packages, DLCs e keyshop price após dados principais (não bloqueantes)
                 if (game != null) {
                     loadScreenshots(game)
                     loadPackages()
                     loadDlcs()
+                    game.steamAppId?.let { loadKeyshopPrice(it) }
                 }
             } catch (e: Exception) {
                 Timber.e(e, "GameDetail load failed for id=$gameId")
@@ -208,6 +214,20 @@ class GameDetailViewModel @Inject constructor(
             _uiState.update { it.copy(isDlcsLoading = true) }
             val dlcs = runCatching { gameRepository.getDlcs(gameId) }.getOrDefault(emptyList())
             _uiState.update { it.copy(dlcs = dlcs, isDlcsLoading = false) }
+        }
+    }
+
+    private fun loadKeyshopPrice(steamAppId: Int) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isKeyshopLoading = true) }
+            val price = runCatching { gameRepository.getKeyshopPrice(steamAppId) }.getOrNull()
+            _uiState.update { it.copy(keyshopPrice = price, isKeyshopLoading = false) }
+            // Se o jogo estiver salvo, atualiza o preço de keyshop armazenado para o card na lista
+            if (_uiState.value.isSaved) {
+                runCatching {
+                    myListRepository.updateKeyshopPrice(gameId, price?.currentPrice, price?.currency)
+                }
+            }
         }
     }
 }

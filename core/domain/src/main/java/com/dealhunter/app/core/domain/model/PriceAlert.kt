@@ -5,6 +5,9 @@ import java.time.Instant
 
 enum class AlertType { PERCENTAGE, MAX_PRICE }
 
+/** ID sentinela usado em [PriceAlert.storeIds] para representar keyshops (GG.deals). */
+const val KEYSHOP_STORE_ID = -1
+
 @Immutable
 data class PriceAlert(
     val gameId: String,        // "" = alerta global

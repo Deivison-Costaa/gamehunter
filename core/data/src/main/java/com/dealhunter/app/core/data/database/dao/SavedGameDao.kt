@@ -46,4 +46,7 @@ interface SavedGameDao {
 
     @Query("UPDATE saved_games SET localCoverPath = :path WHERE gameId = :gameId")
     suspend fun updateCoverPath(gameId: String, path: String?)
+
+    @Query("UPDATE saved_games SET keyshopPrice = :price, keyshopCurrency = :currency WHERE gameId = :gameId")
+    suspend fun updateKeyshopPrice(gameId: String, price: Double?, currency: String?)
 }
