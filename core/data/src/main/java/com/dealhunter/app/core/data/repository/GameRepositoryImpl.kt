@@ -255,6 +255,7 @@ class GameRepositoryImpl @Inject constructor(
                 val gameCount = bundle.counts?.games
                     ?: bundle.tiers.sumOf { it.games.size }
                 val lowestPrice = bundle.tiers
+                    .filter { tier -> tier.games.any { it.id == gameId } }
                     .mapNotNull { it.price?.amount }
                     .minOrNull()
                 GameBundle(
@@ -332,7 +333,19 @@ class GameRepositoryImpl @Inject constructor(
                 }.getOrDefault(emptyMap())
             } else emptyMap()
 
+            // 5. Buscar preços keyshop para packages (GG.deals), se a chave estiver configurada.
+            // A GG.deals só aceita Steam App IDs (não Sub IDs). Estratégia de resolução do ID:
+            //   Primária — steamAppId cacheado no DB para o ITAD UUID do pacote (populado quando
+            //              o usuário abre o menu do pack, que já chama loadKeyshopPrice com o ID
+            //              correto fornecido pelo ITAD).
+            //   Fallback — varrer todos os app IDs do pacote, excluindo o jogo base, e escolher
+            //              o app cujo currentRetail da GG.deals é mais próximo do preço ITAD.
+
             // 5. Montar SteamPackage — imagem do CDN ITAD via UUID
+            // Nota: a GG.deals API não suporta Steam Sub IDs (apenas App IDs), e packs/edições
+            // são identificados por sub IDs no Steam. Não há como obter preços keyshop corretos
+            // para edições via GG.deals API sem risco de mostrar o preço do jogo base no lugar
+            // da edição. Os preços ITAD do getOverview já são os melhores preços de lojas oficiais.
             rawPackages.map { raw ->
                 val itadGameId = itadUuidMap["sub/${raw.packageId}"]
                 val overview = itadGameId?.let { overviewMap[it] }
@@ -405,16 +418,55 @@ class GameRepositoryImpl @Inject constructor(
                 }.getOrDefault(emptyMap())
             } else emptyMap()
 
-            // 5. Montar GameDlc final com preços
+            // 5. Buscar preços keyshop para DLCs (GG.deals), se a chave estiver configurada
+            val ggKey = runCatching { apiKeyDataStore.getGgDealsKey().first() }.getOrNull()
+            val dlcKeyshopMap: Map<Int, Double> = if (!ggKey.isNullOrBlank()) {
+                val appIds = rawDlcs.map { it.appId }.joinToString(",")
+                runCatching {
+                    ggDealsApiService.getPricesBySteamAppId(ids = appIds, region = "br")
+                        .data
+                        .entries
+                        .mapNotNull { (k, v) ->
+                            val id = k.toIntOrNull() ?: return@mapNotNull null
+                            val price = v?.prices?.currentKeyshops?.toDoubleOrNull() ?: return@mapNotNull null
+                            id to price
+                        }
+                        .toMap()
+                }.getOrDefault(emptyMap())
+            } else emptyMap()
+
+            // 6. Montar GameDlc final com preços — usa preço keyshop se menor que o retail
             rawDlcs.map { dlc ->
                 val itadGameId = itadUuidMap["app/${dlc.appId}"]
                 val overview = itadGameId?.let { overviewMap[it] }
+                val itadPrice = overview?.current?.price?.amount
+                val lowestPrice = overview?.lowest?.price?.amount
+                val keyshopPrice = dlcKeyshopMap[dlc.appId]
+                val useKeyshop = keyshopPrice != null && (itadPrice == null || keyshopPrice < itadPrice)
+                val effectivePrice = if (useKeyshop) keyshopPrice else itadPrice
+                val effectiveDiscount = when {
+                    useKeyshop -> {
+                        val regular = overview?.current?.regular?.amount
+                        if (regular != null && regular > 0)
+                            ((1.0 - keyshopPrice!! / regular) * 100).toInt().coerceIn(0, 100)
+                        else overview?.current?.cut ?: 0
+                    }
+                    else -> overview?.current?.cut ?: 0
+                }
+                val effectiveFlag = when {
+                    useKeyshop -> when {
+                        lowestPrice != null && keyshopPrice!! < lowestPrice -> "N"
+                        lowestPrice != null && keyshopPrice!! == lowestPrice -> "H"
+                        else -> null
+                    }
+                    else -> overview?.current?.flag
+                }
                 dlc.copy(
                     itadGameId = itadGameId,
-                    currentPrice = overview?.current?.price?.amount,
-                    lowestPrice = overview?.lowest?.price?.amount,
-                    discount = overview?.current?.cut ?: 0,
-                    flag = overview?.current?.flag,
+                    currentPrice = effectivePrice,
+                    lowestPrice = lowestPrice,
+                    discount = effectiveDiscount,
+                    flag = effectiveFlag,
                 )
             }
         } catch (e: Exception) {
