@@ -12,7 +12,6 @@ import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.repository.paging.DealsPagingSource
 import com.dealhunter.app.core.data.repository.paging.GameSearchPagingSource
 import com.dealhunter.app.core.data.repository.paging.PopularDealsPagingSource
-import com.dealhunter.app.core.network.dto.itad.ItadOverviewDto
 import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.CriticTier
 import com.dealhunter.app.core.domain.model.Deal
@@ -327,30 +326,30 @@ class GameRepositoryImpl @Inject constructor(
                 itadApiService.lookupGameIdsByShopIds(STEAM_SHOP_ID, shopIds)
             }.getOrDefault(emptyMap())
 
-            // 4. Batch de preços para UUIDs resolvidos
+            // 4. Batch de preços BRL para UUIDs resolvidos — getPrices com country=BR garante moeda correta
             val resolvedIds = itadUuidMap.values.filterNotNull().distinct()
-            val overviewMap: Map<String, ItadOverviewDto> = if (resolvedIds.isNotEmpty()) {
+            data class PkgItadPrice(val price: Double, val cut: Int, val flag: String?)
+            val itadPriceMap: Map<String, PkgItadPrice> = if (resolvedIds.isNotEmpty()) {
                 runCatching {
-                    itadApiService.getOverview(ids = resolvedIds).prices.associateBy { it.id }
+                    itadApiService.getPrices(country = "BR", vouchers = true, ids = resolvedIds)
+                        .mapNotNull { priceDto ->
+                            val best = priceDto.deals
+                                .filter { it.price.currency == "BRL" }
+                                .minByOrNull { it.price.amount } ?: return@mapNotNull null
+                            priceDto.id to PkgItadPrice(best.price.amount, best.cut, best.flag)
+                        }
+                        .toMap()
                 }.getOrDefault(emptyMap())
             } else emptyMap()
-
-            // 5. Buscar preços keyshop para packages (GG.deals), se a chave estiver configurada.
-            // A GG.deals só aceita Steam App IDs (não Sub IDs). Estratégia de resolução do ID:
-            //   Primária — steamAppId cacheado no DB para o ITAD UUID do pacote (populado quando
-            //              o usuário abre o menu do pack, que já chama loadKeyshopPrice com o ID
-            //              correto fornecido pelo ITAD).
-            //   Fallback — varrer todos os app IDs do pacote, excluindo o jogo base, e escolher
-            //              o app cujo currentRetail da GG.deals é mais próximo do preço ITAD.
 
             // 5. Montar SteamPackage — imagem do CDN ITAD via UUID
             // Nota: a GG.deals API não suporta Steam Sub IDs (apenas App IDs), e packs/edições
             // são identificados por sub IDs no Steam. Não há como obter preços keyshop corretos
             // para edições via GG.deals API sem risco de mostrar o preço do jogo base no lugar
-            // da edição. Os preços ITAD do getOverview já são os melhores preços de lojas oficiais.
+            // da edição. Os preços ITAD via getPrices(country=BR) garantem valores em BRL.
             rawPackages.map { raw ->
                 val itadGameId = itadUuidMap["sub/${raw.packageId}"]
-                val overview = itadGameId?.let { overviewMap[it] }
+                val itadEntry = itadGameId?.let { itadPriceMap[it] }
                 val imageUrl = itadGameId?.let {
                     "https://assets.isthereanydeal.com/$it/banner300.jpg"
                 } ?: raw.primaryAppId?.let {
@@ -362,10 +361,10 @@ class GameRepositoryImpl @Inject constructor(
                     headerImageUrl = imageUrl,
                     primaryAppId = raw.primaryAppId,
                     itadGameId = itadGameId,
-                    currentPrice = overview?.current?.price?.amount,
-                    lowestPrice = overview?.lowest?.price?.amount,
-                    discount = overview?.current?.cut ?: 0,
-                    flag = overview?.current?.flag,
+                    currentPrice = itadEntry?.price,
+                    lowestPrice = null,
+                    discount = itadEntry?.cut ?: 0,
+                    flag = itadEntry?.flag,
                     isFree = false,
                 )
             }
@@ -412,17 +411,37 @@ class GameRepositoryImpl @Inject constructor(
                 itadApiService.lookupGameIdsByShopIds(STEAM_SHOP_ID, dlcShopIds)
             }.getOrDefault(emptyMap())
 
-            // 4. Batch de preços para UUIDs resolvidos
+            // 4. Batch de preços BRL para UUIDs resolvidos — getPrices com country=BR garante moeda correta
             val resolvedIds = itadUuidMap.values.filterNotNull().distinct()
-            val overviewMap: Map<String, ItadOverviewDto> = if (resolvedIds.isNotEmpty()) {
+            data class DlcItadPrice(val price: Double, val regular: Double, val cut: Int, val flag: String?)
+            val itadPriceMap: Map<String, DlcItadPrice> = if (resolvedIds.isNotEmpty()) {
                 runCatching {
-                    itadApiService.getOverview(ids = resolvedIds).prices.associateBy { it.id }
+                    itadApiService.getPrices(country = "BR", vouchers = true, ids = resolvedIds)
+                        .mapNotNull { priceDto ->
+                            // Melhor preço BRL de lojas oficiais com DRM Steam explícito.
+                            // drm.isEmpty() é intencionalmente excluído para evitar que keyshops
+                            // indexadas no ITAD (que não listam DRM) vençam com preços USD sem conversão.
+                            // Preços keyshop de DLCs vêm exclusivamente do GG.deals (step 5).
+                            val best = priceDto.deals
+                                .filter { deal ->
+                                    deal.price.currency == "BRL" &&
+                                        !deal.shop.name.contains("Epic", ignoreCase = true) &&
+                                        deal.drm.any { it.name.contains("Steam", ignoreCase = true) }
+                                }
+                                .minByOrNull { it.price.amount } ?: return@mapNotNull null
+                            priceDto.id to DlcItadPrice(best.price.amount, best.regular.amount, best.cut, best.flag)
+                        }
+                        .toMap()
                 }.getOrDefault(emptyMap())
             } else emptyMap()
 
             // 5. Buscar preços keyshop para DLCs (GG.deals), se a chave estiver configurada
+            val ignoredKeyshopIds = runCatching { userPreferences.getIgnoredKeyshopGameIds().first() }.getOrDefault(emptySet())
             val ggKey = runCatching { apiKeyDataStore.getGgDealsKey().first() }.getOrNull()
-            val dlcKeyshopMap: Map<Int, Double> = if (!ggKey.isNullOrBlank()) {
+            // dlcKeyshopMap: appId → Pair(keyshopPrice, retailPrice) — apenas entradas com currency=BRL
+            // GG.deals pode retornar currency=USD para DLCs não listadas no mercado keyshop BR;
+            // ignorar esses casos para não exibir preço USD como se fosse BRL.
+            val dlcKeyshopMap: Map<Int, Pair<Double, Double?>> = if (!ggKey.isNullOrBlank()) {
                 val appIds = rawDlcs.map { it.appId }.joinToString(",")
                 runCatching {
                     ggDealsApiService.getPricesBySteamAppId(ids = appIds, region = "br")
@@ -430,43 +449,45 @@ class GameRepositoryImpl @Inject constructor(
                         .entries
                         .mapNotNull { (k, v) ->
                             val id = k.toIntOrNull() ?: return@mapNotNull null
-                            val price = v?.prices?.currentKeyshops?.toDoubleOrNull() ?: return@mapNotNull null
-                            id to price
+                            val prices = v?.prices ?: return@mapNotNull null
+                            if (prices.currency != "BRL") return@mapNotNull null
+                            val keyshop = prices.currentKeyshops?.toDoubleOrNull() ?: return@mapNotNull null
+                            val retail = prices.currentRetail?.toDoubleOrNull()
+                            id to Pair(keyshop, retail)
                         }
                         .toMap()
                 }.getOrDefault(emptyMap())
             } else emptyMap()
 
-            // 6. Montar GameDlc final com preços — usa preço keyshop se menor que o retail
+            // 6. Montar GameDlc final com preços — usa preço keyshop se menor que o retail (mesma moeda)
             rawDlcs.map { dlc ->
                 val itadGameId = itadUuidMap["app/${dlc.appId}"]
-                val overview = itadGameId?.let { overviewMap[it] }
-                val itadPrice = overview?.current?.price?.amount
-                val lowestPrice = overview?.lowest?.price?.amount
-                val keyshopPrice = dlcKeyshopMap[dlc.appId]
-                val useKeyshop = keyshopPrice != null && (itadPrice == null || keyshopPrice < itadPrice)
+                val itadEntry = itadGameId?.let { itadPriceMap[it] }
+                val itadPrice = itadEntry?.price
+                val ksEntry = dlcKeyshopMap[dlc.appId]
+                val keyshopPrice = ksEntry?.first
+                val retailPrice = ksEntry?.second
+                // Compara keyshop vs retail da GG.deals (mesma moeda), não vs ITAD BRL
+                val useKeyshop = keyshopPrice != null &&
+                    (retailPrice == null || keyshopPrice < retailPrice) &&
+                    (itadGameId == null || itadGameId !in ignoredKeyshopIds)
                 val effectivePrice = if (useKeyshop) keyshopPrice else itadPrice
                 val effectiveDiscount = when {
                     useKeyshop -> {
-                        val regular = overview?.current?.regular?.amount
-                        if (regular != null && regular > 0)
-                            ((1.0 - keyshopPrice!! / regular) * 100).toInt().coerceIn(0, 100)
-                        else overview?.current?.cut ?: 0
+                        if (retailPrice != null && retailPrice > 0)
+                            ((1.0 - keyshopPrice!! / retailPrice) * 100).toInt().coerceIn(0, 100)
+                        else itadEntry?.cut ?: 0
                     }
-                    else -> overview?.current?.cut ?: 0
+                    else -> itadEntry?.cut ?: 0
                 }
                 val effectiveFlag = when {
-                    useKeyshop -> when {
-                        lowestPrice != null && keyshopPrice!! < lowestPrice -> "N"
-                        lowestPrice != null && keyshopPrice!! == lowestPrice -> "H"
-                        else -> null
-                    }
-                    else -> overview?.current?.flag
+                    useKeyshop -> null  // sem lowestPrice disponível para comparar com keyshop
+                    else -> itadEntry?.flag
                 }
                 dlc.copy(
                     itadGameId = itadGameId,
                     currentPrice = effectivePrice,
-                    lowestPrice = lowestPrice,
+                    lowestPrice = null,
                     discount = effectiveDiscount,
                     flag = effectiveFlag,
                 )
