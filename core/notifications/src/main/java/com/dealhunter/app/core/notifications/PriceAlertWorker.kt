@@ -123,7 +123,6 @@ class PriceAlertWorker @AssistedInject constructor(
                     runCatching {
                         val prices = itadApiService.getPrices(
                             country = "BR",
-                            deals = true,
                             vouchers = true,
                             shops = shopsParam,
                             ids = batch,
