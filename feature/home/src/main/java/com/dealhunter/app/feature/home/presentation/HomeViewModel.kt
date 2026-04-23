@@ -74,11 +74,13 @@ class HomeViewModel @Inject constructor(
 
             val popularDeferred = async { loadDeals { gameRepository.getPopularDeals(PAGE_SIZE) } }
             val newestDeferred = async { loadDeals { gameRepository.getNewestDeals(PAGE_SIZE) } }
+            val bannersDeferred = async { runCatching { gameRepository.getSteamSaleBannerUrls() }.getOrDefault(emptyList()) }
 
             _uiState.update { state ->
                 state.copy(
                     popularDeals = popularDeferred.await(),
                     newestDeals = newestDeferred.await(),
+                    steamSaleBanners = bannersDeferred.await(),
                     isRefreshing = false,
                 )
             }

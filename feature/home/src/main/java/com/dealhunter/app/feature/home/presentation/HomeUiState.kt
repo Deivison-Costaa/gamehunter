@@ -10,4 +10,5 @@ data class HomeUiState(
     val isRefreshing: Boolean = false,
     val isLoadingMorePopular: Boolean = false,
     val isLoadingMoreNewest: Boolean = false,
+    val steamSaleBanners: List<String> = emptyList(),
 )

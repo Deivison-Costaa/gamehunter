@@ -3,10 +3,16 @@ package com.dealhunter.app.core.network.service
 import com.dealhunter.app.core.network.dto.steam.SteamGetNewsForAppResponseDto
 import com.dealhunter.app.core.network.dto.steam.SteamGetPlayerAchievementsResponseDto
 import com.dealhunter.app.core.network.dto.steam.SteamGetPlayerSummariesResponseDto
+import kotlinx.serialization.json.JsonObject
 import retrofit2.http.GET
 import retrofit2.http.Query
 
 interface SteamApiService {
+
+    @GET("IMarketingMessagesService/GetActiveMarketingMessages/v1/")
+    suspend fun getActiveMarketingMessages(
+        @Query("input_json") inputJson: String,
+    ): JsonObject
 
     @GET("ISteamUser/GetPlayerSummaries/v2/")
     suspend fun getPlayerSummaries(

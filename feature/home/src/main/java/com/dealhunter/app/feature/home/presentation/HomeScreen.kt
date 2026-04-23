@@ -47,6 +47,7 @@ import com.dealhunter.app.core.ui.components.ErrorState
 import com.dealhunter.app.core.ui.components.GameCard
 import com.dealhunter.app.feature.home.presentation.components.ApiKeyBanner
 import com.dealhunter.app.feature.home.presentation.components.HeroCarousel
+import com.dealhunter.app.feature.home.presentation.components.SteamSaleBanner
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +105,11 @@ fun HomeScreen(
                         onConfigureClick = onNavigateToSettings,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+
+                // Steam sale banners
+                uiState.steamSaleBanners.forEach { bannerUrl ->
+                    SteamSaleBanner(imageUrl = bannerUrl)
                 }
 
                 Spacer(Modifier.height(4.dp))

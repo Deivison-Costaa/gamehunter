@@ -33,6 +33,7 @@ import com.dealhunter.app.core.network.mapper.FreeToGameMapper
 import com.dealhunter.app.core.network.mapper.GamerPowerMapper
 import com.dealhunter.app.core.network.mapper.GgDealsMapper.toKeyshopPrice
 import com.dealhunter.app.core.network.dto.itad.ItadDealDto
+import com.dealhunter.app.core.network.dto.steam.SteamSpotlightItemDto
 import com.dealhunter.app.core.network.mapper.ItadMapper
 import com.dealhunter.app.core.network.service.EpicFreeGamesApiService
 import com.dealhunter.app.core.network.service.FreeToGameApiService
@@ -43,6 +44,7 @@ import com.dealhunter.app.core.network.mapper.SteamStoreMapper.toPackageIds
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.RawgApiService
+import com.dealhunter.app.core.network.service.SteamApiService
 import com.dealhunter.app.core.network.service.SteamStoreApiService
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -55,6 +57,10 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,6 +71,7 @@ private val json = Json { ignoreUnknownKeys = true }
 class GameRepositoryImpl @Inject constructor(
     private val itadApiService: ItadApiService,
     private val rawgApiService: RawgApiService,
+    private val steamApiService: SteamApiService,
     private val steamStoreApiService: SteamStoreApiService,
     private val epicService: EpicFreeGamesApiService,
     private val f2pService: FreeToGameApiService,
@@ -872,6 +879,60 @@ class GameRepositoryImpl @Inject constructor(
             result[gameId] = keyshopPrice
         }
         return result
+    }
+
+    override suspend fun getSteamSaleBannerUrls(): List<String> = runCatching {
+        coroutineScope {
+            val spotlightsDeferred = async { fetchSpotlightBanners() }
+            val marketingDeferred = async { fetchMarketingBanners() }
+            (spotlightsDeferred.await() + marketingDeferred.await()).distinct()
+        }
+    }.getOrElse { e ->
+        Timber.w(e, "getSteamSaleBannerUrls failed")
+        emptyList()
+    }
+
+    private suspend fun fetchSpotlightBanners(): List<String> = runCatching {
+        val response = steamStoreApiService.getFeaturedCategories()
+        val banners = mutableListOf<String>()
+        for (key in (0..9).map { it.toString() }) {
+            val spotlightObj = response[key]?.jsonObject ?: continue
+            val items = spotlightObj["items"]?.jsonArray ?: continue
+            val item = items.firstOrNull()?.let {
+                json.decodeFromJsonElement(SteamSpotlightItemDto.serializer(), it)
+            } ?: continue
+            val url = item.url ?: continue
+            if ((url.contains("/sale/") || url.contains("/category/")) && !item.headerImage.isNullOrBlank()) {
+                banners.add(item.headerImage!!)
+            }
+        }
+        banners
+    }.getOrDefault(emptyList())
+
+    private suspend fun fetchMarketingBanners(): List<String> = runCatching {
+        val root = steamApiService.getActiveMarketingMessages("""{"country_code":"BR","anonymous_user":true}""")
+        val messages = root["response"]?.jsonObject?.get("messages")?.jsonArray
+            ?: return@runCatching emptyList()
+        val allowedRegex = Regex("^https://store\\.steampowered\\.com/(sale|category|franchise|publisher|developer)/")
+        messages.mapNotNull { element ->
+            val msg = element.jsonObject
+            val gid = msg["gid"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            val varsJsonStr = msg["template_vars_json"]?.jsonPrimitive?.content
+                ?: return@mapNotNull null
+            val vars = runCatching { json.parseToJsonElement(varsJsonStr).jsonObject }.getOrNull()
+                ?: return@mapNotNull null
+            val link = vars["linkurl"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            if (!allowedRegex.containsMatchIn(link)) return@mapNotNull null
+            val llImage = vars["ll_image"]?.jsonObject ?: return@mapNotNull null
+            val path = (llImage["brazilian"] ?: llImage["english"])
+                ?.jsonObject?.get("path")?.jsonPrimitive?.content
+                ?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            "https://shared.akamai.steamstatic.com/store_item_assets/mm/$gid/0/$path"
+        }
+    }.getOrElse { e ->
+        Timber.e(e, "fetchMarketingBanners falhou")
+        emptyList()
     }
 
     /**
