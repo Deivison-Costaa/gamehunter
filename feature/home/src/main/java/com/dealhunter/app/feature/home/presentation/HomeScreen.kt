@@ -107,8 +107,8 @@ fun HomeScreen(
                     )
                 }
 
-                // Steam sale banners
-                uiState.steamSaleBanners.forEach { bannerUrl ->
+                // Banner do evento principal da Steam
+                uiState.steamSaleBanners.firstOrNull()?.let { bannerUrl ->
                     SteamSaleBanner(imageUrl = bannerUrl)
                 }
 

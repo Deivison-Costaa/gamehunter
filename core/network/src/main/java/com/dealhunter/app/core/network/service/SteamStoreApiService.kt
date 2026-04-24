@@ -3,10 +3,17 @@ package com.dealhunter.app.core.network.service
 import com.dealhunter.app.core.network.dto.steam.SteamAppDetailsEntryDto
 import com.dealhunter.app.core.network.dto.steam.SteamPackageDetailsEntryDto
 import kotlinx.serialization.json.JsonObject
+import okhttp3.ResponseBody
 import retrofit2.http.GET
 import retrofit2.http.Query
 
 interface SteamStoreApiService {
+
+    @GET("/")
+    suspend fun getStoreFrontpage(
+        @Query("cc") countryCode: String = "br",
+        @Query("l") language: String = "brazilian",
+    ): ResponseBody
 
     @GET("api/featuredcategories")
     suspend fun getFeaturedCategories(
