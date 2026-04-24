@@ -2,7 +2,7 @@
 
 > Documentação de todos os endpoints de APIs externas consumidos pelo app. O GameHunter não expõe nenhuma API própria — apenas consome APIs de terceiros.
 
-**Última atualização:** 17/04/2026
+**Última atualização:** 24/04/2026
 
 ---
 
@@ -19,6 +19,7 @@
 | [Epic Games Store](#epic-games-store) | `https://store-site-backend-static.ak.epicgames.com/` | Nenhuma | `"default"` |
 | [FreeToGame](#freetogame) | `https://www.freetogame.com/api/` | Nenhuma | `"default"` |
 | [GamerPower](#gamerpower) | `https://www.gamerpower.com/api/` | Nenhuma | `"default"` |
+| [GG.deals](#ggdeals) | `https://gg.deals/api/` | API Key (header) | `"ggDeals"` |
 
 ---
 
@@ -97,10 +98,13 @@
 
 | Método | Endpoint | Parâmetros relevantes | Uso no app |
 |---|---|---|---|
+| `GET` | `/` | `cc="br"`, `l="brazilian"` | HTML da página inicial da Steam Store — scraping via regex para obter banner do evento principal (`clusters/frontpage/page_bg_mobile`) |
 | `GET` | `api/appdetails` | `appids` (único), `cc="br"`, `l="brazilian"` | Detalhes de um app: DLCs, package_groups, informações |
 | `GET` | `api/packagedetails` | `packageids` (único), `cc="br"`, `l="brazilian"` | Detalhes de um pacote/edição Steam |
 
-> ⚠️ **Limitação:** Estes endpoints **não suportam batch** — cada chamada aceita apenas um `appid`/`packageid`. Para N DLCs, são realizadas N chamadas com `Semaphore(5)` + `delay(100ms)` para evitar throttle.
+> ⚠️ **Limitação:** Os endpoints `appdetails` e `packagedetails` **não suportam batch** — cada chamada aceita apenas um `appid`/`packageid`. Para N DLCs, são realizadas N chamadas com `Semaphore(5)` + `delay(100ms)` para evitar throttle.
+
+> ⚠️ **Scraping HTML:** `getStoreFrontpage` retorna `ResponseBody` (HTML bruto). A extração de URL do banner usa `Regex` e pode quebrar se a Steam alterar o formato da página.
 
 ---
 
@@ -146,3 +150,20 @@
 | Método | Endpoint | Parâmetros relevantes | Uso no app |
 |---|---|---|---|
 | `GET` | `giveaways` | `platform="pc"`, `type="game"`, `sort-by="date"` | Giveaways ativos de jogos PC |
+
+---
+
+## GG.deals
+
+**Arquivo de serviço:** `core/network/src/main/java/com/dealhunter/app/core/network/service/GgDealsApiService.kt`  
+**Autenticação:** API Key via header HTTP adicionado pelo `GgDealsApiKeyInterceptor`  
+**Chave de acesso:** `gg_deals_key` (opcional) — cadastrar em [gg.deals](https://gg.deals/)
+
+| Método | Endpoint | Parâmetros relevantes | Uso no app |
+|---|---|---|---|
+| `GET` | `v1/prices/by-steam-app-id/` | `ids` (CSV de Steam App IDs), `region="br"` | Preços de keyshops para N jogos/DLCs simultaneamente |
+
+> **Restrições importantes:**
+> - Aceita apenas **Steam App IDs** (inteiros), **não** Sub IDs (pacotes/edições Steam identificados por `sub/X` no ITAD).
+> - Com `region=br`, a GG.deals retorna `currency=BRL` para jogos com listagem keyshop brasileira. Quando não há listagem BR, retorna `currency=USD` — esses casos são ignorados pelo `GgDealsMapper` para evitar exibição de preço em moeda errada.
+> - A ausência de chave `gg_deals_key` desativa toda a integração keyshop silenciosamente.

@@ -2,8 +2,8 @@
 
 **SGBD:** SQLite via Room 2.6.1  
 **Arquivo do banco:** `dealhunter.db` (diretório privado do app)  
-**Versão atual:** 4  
-**Última atualização:** 17/04/2026
+**Versão atual:** 6  
+**Última atualização:** 24/04/2026
 
 ---
 
@@ -63,6 +63,9 @@ erDiagram
         long savedAt
         string localCoverPath
         string tags
+        float keyshopPrice
+        string keyshopCurrency
+        boolean ignoreKeyshopFromBestPrice
     }
 
     wishlist {
@@ -189,6 +192,9 @@ erDiagram
 | `savedAt` | `INTEGER` | Não | Epoch ms — data em que foi salvo |
 | `localCoverPath` | `TEXT` | Sim | Caminho local da capa baixada |
 | `tags` | `TEXT` | Sim | JSON de lista de tags do usuário |
+| `keyshopPrice` | `REAL` | Sim | Preço keyshop (GG.deals) no momento do salvamento |
+| `keyshopCurrency` | `TEXT` | Sim | Código da moeda do preço keyshop (ex: `"BRL"`) |
+| `ignoreKeyshopFromBestPrice` | `INTEGER` | Não | `1` se o usuário optou por não usar preço keyshop como destaque nos cards |
 
 ---
 
@@ -305,6 +311,13 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
 }
 ```
 
+### Histórico de migrations
+
+| De → Para | Data | Mudança |
+|---|---|---|
+| v4 → v5 | 2026-04-18 | `saved_games`: adição das colunas `keyshopPrice REAL` e `keyshopCurrency TEXT` (preços de keyshops GG.deals) |
+| v5 → v6 | 2026-04-18 | `saved_games`: adição da coluna `ignoreKeyshopFromBestPrice INTEGER NOT NULL DEFAULT 0` (opt-out de keyshop por jogo) |
+
 ---
 
 ## Convenções Adotadas
@@ -363,4 +376,20 @@ suspend fun deleteOlderThan(cutoff: Long)
 // AlertLogDao
 @Query("SELECT COUNT(*) FROM alert_log WHERE gameId = :gameId AND sentAt > :since")
 suspend fun countByGame(gameId: String, since: Long): Int
+```
+
+### Atualizar preço keyshop de um jogo salvo
+
+```kotlin
+// SavedGameDao
+@Query("UPDATE saved_games SET keyshopPrice = :price, keyshopCurrency = :currency WHERE gameId = :gameId")
+suspend fun updateKeyshopPrice(gameId: String, price: Double?, currency: String?)
+```
+
+### Atualizar preferência de keyshop por jogo
+
+```kotlin
+// SavedGameDao
+@Query("UPDATE saved_games SET ignoreKeyshopFromBestPrice = :ignore WHERE gameId = :gameId")
+suspend fun updateIgnoreKeyshop(gameId: String, ignore: Boolean)
 ```

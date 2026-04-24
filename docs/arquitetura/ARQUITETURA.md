@@ -41,21 +41,23 @@ C4Context
     System_Ext(itad, "IsThereAnyDeal API", "Fonte principal: preços, deals, histórico, bundles, assinaturas")
     System_Ext(rawg, "RAWG API", "Metadados de jogos: descrição, screenshots, gênero")
     System_Ext(igdb, "IGDB / Twitch API", "Trailers e vídeos de jogos")
-    System_Ext(steam, "Steam Store / API", "DLCs, edições, pacotes, dados de jogos Steam")
+    System_Ext(steam, "Steam Store / API", "DLCs, edições, pacotes, banner de evento, dados Steam")
     System_Ext(opencritic, "OpenCritic API", "Pontuações de crítica agregadas")
     System_Ext(epic, "Epic Games Store API", "Jogos gratuitos semanais da Epic")
     System_Ext(ftg, "FreeToGame API", "Catálogo de jogos free-to-play")
     System_Ext(gp, "GamerPower API", "Giveaways de jogos")
+    System_Ext(ggdeals, "GG.deals API", "Preços de keyshops para jogos e DLCs (opcional)")
 
     Rel(usuario, app, "Usa", "Android")
     Rel(app, itad, "Consulta preços e deals", "HTTPS / REST")
     Rel(app, rawg, "Busca metadados", "HTTPS / REST")
     Rel(app, igdb, "Busca trailers", "HTTPS / REST")
-    Rel(app, steam, "Busca DLCs e edições", "HTTPS / REST")
+    Rel(app, steam, "Busca DLCs, edições e banner", "HTTPS / REST")
     Rel(app, opencritic, "Busca scores de crítica", "HTTPS / REST")
     Rel(app, epic, "Busca jogos gratuitos", "HTTPS / REST")
     Rel(app, ftg, "Busca jogos F2P", "HTTPS / REST")
     Rel(app, gp, "Busca giveaways", "HTTPS / REST")
+    Rel(app, ggdeals, "Busca preços keyshop", "HTTPS / REST")
 ```
 
 ---
@@ -73,12 +75,12 @@ C4Container
         Container(domain, "core:domain", "Kotlin puro", "Modelos de domínio, interfaces de repositório")
         Container(data, "core:data", "Kotlin / Room / DataStore", "Implementações de repositório, Room DB, DataStore, Hilt modules")
         Container(network, "core:network", "Kotlin / Retrofit / OkHttp", "Services, DTOs, interceptors, NetworkModule")
-        ContainerDb(db, "Room Database (SQLite)", "dealhunter.db v4", "8 tabelas: games, deals, wishlist, saved_games, search_history, alert_log, price_history, price_alerts")
+        ContainerDb(db, "Room Database (SQLite)", "dealhunter.db v6", "8 tabelas: games, deals, wishlist, saved_games, search_history, alert_log, price_history, price_alerts")
         Container(notif, "core:notifications", "WorkManager / AlarmManager", "PriceAlertWorker, scheduler, BootReceiver")
         Container(ds, "DataStore", "Jetpack DataStore / EncryptedSharedPreferences", "Preferências do usuário, API keys (AES-256), config de notificações")
     }
 
-    System_Ext(apis, "APIs Externas", "ITAD, RAWG, IGDB, Steam, OpenCritic, Epic, FreeToGame, GamerPower")
+    System_Ext(apis, "APIs Externas", "ITAD, RAWG, IGDB, Steam, OpenCritic, Epic, FreeToGame, GamerPower, GG.deals")
 
     Rel(usuario, ui, "Interage", "Touch")
     Rel(ui, domain, "Usa modelos e interfaces", "")
@@ -124,15 +126,15 @@ Subcomponentes:
 ---
 
 ### `:core:network`
-**Responsabilidade:** Toda a camada de rede. Define 9 interfaces Retrofit, DTOs (classes de desserialização), interceptors e o módulo Hilt de rede.  
+**Responsabilidade:** Toda a camada de rede. Define 10 interfaces Retrofit, DTOs (classes de desserialização), interceptors e o módulo Hilt de rede.  
 **Tecnologia:** Retrofit 2.11.0, OkHttp 4.12.0, Kotlinx Serialization  
 **Localização:** `core/network/src/main/java/com/dealhunter/app/core/network/`
 
 Subcomponentes:
-- `service/` — 9 interfaces Retrofit
-- `dto/` — DTOs por API (`itad/`, `rawg/`, `steam/`, etc.)
-- `interceptor/` — `ApiKeyInterceptor`, `IgdbAuthInterceptor`, `RateLimitInterceptor`
-- `di/NetworkModule.kt` — configura 6 OkHttpClients e 9 Retrofit services
+- `service/` — 10 interfaces Retrofit
+- `dto/` — DTOs por API (`itad/`, `rawg/`, `steam/`, `ggdeals/`, etc.)
+- `interceptor/` — `ApiKeyInterceptor`, `IgdbAuthInterceptor`, `RateLimitInterceptor`, `GgDealsApiKeyInterceptor`
+- `di/NetworkModule.kt` — configura 10 OkHttpClients e 10 Retrofit services
 
 ---
 

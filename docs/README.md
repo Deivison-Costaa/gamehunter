@@ -3,7 +3,7 @@
 > App Android para monitoramento de preços de jogos PC. Agrega ofertas de múltiplas lojas (Steam, GOG, Humble, Nuuvem, etc.) via API do IsThereAnyDeal, com alertas de preço, lista pessoal, wishlist e descoberta de jogos gratuitos.
 
 **Desenvolvido por:** GianBala  
-**Versão atual:** `v1.0.0`  
+**Versão atual:** `v1.8.0`  
 **Status:** `Em desenvolvimento`
 
 ---
@@ -33,7 +33,7 @@ O GameHunter é um aplicativo Android nativo que permite ao usuário acompanhar 
 - Wishlist com alertas automáticos de preço (push, email, WhatsApp)
 - Jogos gratuitos e giveaways (Epic, FreeToGame, GamerPower)
 
-**Integrações externas:** ITAD, RAWG, IGDB/Twitch, Steam Store/API, OpenCritic, Epic Games Store, FreeToGame, GamerPower.
+**Integrações externas:** ITAD, RAWG, IGDB/Twitch, Steam Store/API, OpenCritic, Epic Games Store, FreeToGame, GamerPower, GG.deals (keyshops — opcional).
 
 ---
 
@@ -68,7 +68,7 @@ O GameHunter é um aplicativo Android nativo que permite ao usuário acompanhar 
 - **JDK 11+** (embutido no Android Studio)
 - **Dispositivo ou emulador** com Android 8.0+ (API 26+)
 - **Chave de API ITAD** — obrigatória para funcionar. Obter em [isthereanydeal.com/dev/](https://isthereanydeal.com/dev/)
-- Chaves opcionais: RAWG API Key, IGDB Client ID + Token, Steam API Key
+- Chaves opcionais: RAWG API Key, IGDB Client ID + Token, Steam API Key, GG.deals API Key (para preços keyshop)
 
 ---
 

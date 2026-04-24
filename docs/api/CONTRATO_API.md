@@ -2,7 +2,7 @@
 
 > Documentação detalhada dos contratos de request/response das principais APIs consumidas pelo app. Foco nos endpoints mais usados, com exemplos reais.
 
-**Última atualização:** 17/04/2026
+**Última atualização:** 24/04/2026
 
 ---
 
@@ -11,6 +11,7 @@
 - [IsThereAnyDeal (ITAD)](#isthereanydeal-itad)
 - [RAWG](#rawg)
 - [Steam Store](#steam-store)
+- [GG.deals](#ggdeals)
 - [Modelos de Dados Principais](#modelos-de-dados-principais)
 - [Tratamento de Erros](#tratamento-de-erros)
 
@@ -340,6 +341,49 @@ GET https://store.steampowered.com/api/appdetails?appids=1245620&cc=br&l=brazili
   }
 }
 ```
+
+---
+
+## GG.deals
+
+**Base URL:** `https://gg.deals/api/`  
+**Autenticação:** API Key via header HTTP (gerenciada pelo `GgDealsApiKeyInterceptor`)
+
+---
+
+### `GET v1/prices/by-steam-app-id/` — Preços keyshop por Steam App ID
+
+**Descrição:** Retorna preços de keyshops para múltiplos jogos/DLCs identificados por Steam App IDs.
+
+**Request:**
+```http
+GET https://gg.deals/api/v1/prices/by-steam-app-id/?ids=1245620,1325200&region=br
+X-Api-Key: SUA_CHAVE
+```
+
+**Response — 200 OK:**
+```json
+{
+  "data": {
+    "1245620": {
+      "url": "https://gg.deals/game/elden-ring/",
+      "prices": {
+        "currency": "BRL",
+        "currentRetail": "119.99",
+        "currentKeyshops": "89.90",
+        "historicalKeyshops": "72.00"
+      }
+    },
+    "1325200": null
+  }
+}
+```
+
+> **Notas importantes:**
+> - `null` indica que não há dados keyshop para aquele App ID.
+> - Com `region=br`, a API pode retornar `currency=USD` para jogos sem listagem keyshop brasileira — esses casos são ignorados pelo `GgDealsMapper` (filtra apenas `currency == "BRL"`).
+> - O campo `currentRetail` é o menor preço em loja oficial segundo a GG.deals; `currentKeyshops` é o menor preço em keyshops.
+> - **Não suporta Sub IDs** (pacotes/edições Steam). Apenas Steam App IDs (jogos base e DLCs).
 
 ---
 
