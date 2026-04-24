@@ -55,6 +55,7 @@ Aplicativo Android para rastreamento de preços de jogos, ofertas históricas, j
 | API | Uso | Auth |
 |-----|-----|------|
 | [IsThereAnyDeal](https://docs.isthereanydeal.com/) | Preços, histórico, deals, bundles, assinaturas | API Key (obrigatória) |
+| [GG.Deals](https://gg.deals/api/) | Preços em Keyshops | API Key (opcional) |
 | [Epic Games Store](https://store-site-backend-static.ak.epicgames.com/) | Jogos grátis da semana | Não requer |
 | [FreeToGame](https://www.freetogame.com/api-doc) | Catálogo Free-to-Play | Não requer |
 | [GamerPower](https://www.gamerpower.com/api-docs) | Giveaways ativos | Não requer |
