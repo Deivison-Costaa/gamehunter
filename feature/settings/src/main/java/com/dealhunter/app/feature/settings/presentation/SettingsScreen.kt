@@ -359,7 +359,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(
-                text = "GameHunter v1.7.3 — Rastreador de preços de jogos",
+                text = "GameHunter v1.8.0 — Rastreador de preços de jogos",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 

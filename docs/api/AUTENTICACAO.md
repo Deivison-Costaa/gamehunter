@@ -1,7 +1,7 @@
 # Autenticação e Gerenciamento de API Keys — GameHunter
 
 **Mecanismo principal:** API Keys para serviços externos (não há autenticação de usuário no app)  
-**Última atualização:** 17/04/2026
+**Última atualização:** 24/04/2026
 
 ---
 
@@ -33,6 +33,7 @@ A chave ITAD é obrigatória para o funcionamento das telas de preços e deals. 
 | `igdb_client_id` | IGDB / Twitch | Não | [dev.twitch.tv](https://dev.twitch.tv/console/apps) |
 | `igdb_token` | IGDB / Twitch | Não | OAuth Client Credentials (`id.twitch.tv/oauth2/token`) |
 | `steam_key` | Steam Web API | Não | [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey) |
+| `gg_deals_key` | GG.deals (keyshops) | Não | [gg.deals](https://gg.deals/) |
 
 ---
 
@@ -107,6 +108,11 @@ Authorization: Bearer <igdb_token>
 ```
 
 Mantém cache do token em `AtomicReference` para evitar leituras repetidas. Registra warning no log caso a API retorne 401 (token expirado).
+
+### `GgDealsApiKeyInterceptor`
+**Arquivo:** `core/network/src/main/java/com/dealhunter/app/core/network/interceptor/GgDealsApiKeyInterceptor.kt`
+
+Adiciona o header de autenticação da GG.deals em todas as requisições do cliente `"ggDeals"`. A ausência da chave não bloqueia a requisição — a integração é silenciosamente ignorada no repositório quando `gg_deals_key` é nulo ou vazio.
 
 ### `RateLimitInterceptor`
 **Arquivo:** `core/network/src/main/java/com/dealhunter/app/core/network/interceptor/RateLimitInterceptor.kt`

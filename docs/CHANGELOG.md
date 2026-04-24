@@ -13,18 +13,52 @@
 
 ---
 
-## [Unreleased]
+## [v1.8.0] — 2026-04-24
 
 ### Adicionado
-- Exibição de DLCs e Edições/Pacotes Steam na tela de detalhe do jogo
-- Imagens de DLCs e pacotes via CDN do ITAD (`assets.isthereanydeal.com/{uuid}/banner300.jpg`)
-- Preço, desconto e tags HOT/ATL nos cards de DLC e pacote
-- Créditos do IsThereAnyDeal na interface
+- **Banner de evento Steam na Home:** banner do evento principal da Steam Store obtido via scraping HTML de `store.steampowered.com` (regex `clusters/frontpage/page_bg_mobile`); ocultado automaticamente se a imagem falhar ao carregar
+
+---
+
+## [v1.7.3] — 2026-04-18
 
 ### Corrigido
-- Tags HOT/ATL em DLCs e pacotes agora usam a mesma lógica da tela Home/Deals/Lista (baseada em `flag` da API, não apenas no percentual de desconto)
+- **Preços de DLCs em moeda correta (BRL):** `getOverview` substituído por `getPrices(country=BR)` para DLCs e pacotes, garantindo valores em BRL; filtro adicional de DRM Steam exclui resultados da Epic e entradas sem loja definida
+- **Preços keyshop de DLCs:** comparação keyshop vs retail agora usa os dois valores da GG.deals (mesma moeda), em vez de cruzar preço keyshop GG.deals com preço ITAD
+- **GgDealsMapper:** entradas com `currency != "BRL"` são ignoradas mesmo quando `region=br` — a GG.deals retorna USD para DLCs não listadas no mercado keyshop brasileiro
+- **Alertas de preço por preço máximo:** removido `deals = true` da chamada `getPrices` no `PriceAlertWorker` — esse filtro retornava apenas jogos em desconto ativo, ocultando o preço corrente real e impedindo alertas por preço máximo de disparar corretamente
+- **Bundle:** preço mínimo calculado apenas sobre tiers que contêm o jogo (evitava mostrar preço de outro tier irrelevante)
+
+---
+
+## [v1.7.1] — 2026-04-18
+
+### Adicionado
+- **Toggle global de preços keyshop:** nova seção "Preços" na tela de Configurações com switch para habilitar/desabilitar preços de keyshops (GG.deals) em todo o app
+- **Opt-out de keyshop por jogo:** switch "Usar keyshop como melhor oferta" na `KeyshopPriceSection` da tela de detalhe; persistido em DataStore (`ignored_keyshop_game_ids`) e refletido nos cards de lista/deals
+- **Ordenação persistida em Minha Lista:** campo de ordenação (`DISCOUNT`, `PRICE`, `TITLE`, `SAVED_AT`) e direção (`ASCENDING`/`DESCENDING`) salvos em DataStore; restaurados ao reabrir o app
+- **Preços keyshop em DLCs:** `GameRepositoryImpl` busca preços GG.deals para DLCs via Steam App IDs; usa preço keyshop se for menor que o retail (apenas entradas BRL)
+- **Novas DataStore keys:** `keyshop_enabled`, `ignored_keyshop_game_ids`, `my_list_sort_field`, `my_list_sort_direction`
+- **Nova coluna no banco (v5 → v6):** `ignoreKeyshopFromBestPrice` em `saved_games`
+
+---
+
+## [v1.7.0] — 2026-04-18
+
+### Adicionado
+- **Integração com GG.deals (keyshops):** preços de keyshops exibidos na tela de detalhe do jogo via `GgDealsApiService`; preço keyshop usado como melhor oferta nos cards de Deals e Minha Lista quando for inferior ao retail
+- **Seção de preço keyshop na tela de detalhe:** exibe preço atual keyshop, mínimo histórico e link para GG.deals
+- **DLCs e Edições/Pacotes Steam na tela de detalhe:** lista de DLCs com preço, desconto e tags HOT/ATL; edições/pacotes com imagem do CDN ITAD
+- **Imagens de DLCs e pacotes via CDN do ITAD** (`assets.isthereanydeal.com/{uuid}/banner300.jpg`)
+- **Tags HOT/ATL nos cards de DLC e pacote**
+- **Créditos do IsThereAnyDeal na interface**
+- **Nova API externa (GG.deals):** `GgDealsApiService` (`GET v1/prices/by-steam-app-id/`); autenticação via `GgDealsApiKeyInterceptor`; chave `gg_deals_key` gerenciada em `ApiKeyDataStore` (opcional)
+- **Nova coluna no banco (v4 → v5):** `keyshopPrice` e `keyshopCurrency` em `saved_games`
+
+### Corrigido
+- Tags HOT/ATL em DLCs e pacotes agora usam a mesma lógica das telas Home/Deals/Lista (baseadas em `flag` da API)
 - Pacotes Steam agora referenciam o UUID correto do ITAD (via `POST lookup/id/shop/61/v1` com `"sub/{id}"`)
-- `getOverview` corrigido para desserializar resposta como objeto wrapper `{"prices":[...]}` e não como lista
+- `getOverview` desserializa resposta como objeto wrapper `{"prices":[...]}` e não como lista direta
 
 ---
 

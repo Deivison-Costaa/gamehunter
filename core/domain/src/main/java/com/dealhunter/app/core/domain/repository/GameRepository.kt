@@ -40,6 +40,7 @@ interface GameRepository {
     suspend fun getCoupons(): List<StoreCoupons>
     suspend fun getKeyshopPrice(steamAppId: Int): KeyshopPrice?
     suspend fun getKeyshopPricesBatch(gameIds: List<String>): Map<String, KeyshopPrice>
+    suspend fun getSteamSaleBannerUrls(): List<String>
 }
 
 data class DealsFilter(

@@ -874,6 +874,30 @@ class GameRepositoryImpl @Inject constructor(
         return result
     }
 
+    override suspend fun getSteamSaleBannerUrls(): List<String> = runCatching {
+        fetchFrontpageBanners()
+    }.getOrElse { e ->
+        Timber.w(e, "getSteamSaleBannerUrls failed")
+        emptyList()
+    }
+
+    // O banner do evento atual é obtido extraindo a URL de clusters/frontpage
+    // do HTML da home page da Steam Store (único acesso público disponível).
+    private suspend fun fetchFrontpageBanners(): List<String> = runCatching {
+        val html = steamStoreApiService.getStoreFrontpage().string()
+        val regex = Regex("""url\(\s*['"]?(https://[^'")\s]+/clusters/frontpage/[^'")\s]+\.(?:jpg|png|webp)[^'")\s]*)""")
+        val result = regex.findAll(html)
+            .map { it.groupValues[1] }
+            .filter { it.contains("page_bg_mobile") }
+            .distinct()
+            .toList()
+        Timber.d("fetchFrontpageBanners: %d banners", result.size)
+        result
+    }.getOrElse { e ->
+        Timber.w(e, "fetchFrontpageBanners falhou")
+        emptyList()
+    }
+
     /**
      * For deals missing a cover image, check the local DB cache first,
      * then fetch from ITAD (limited to [MAX_COVER_ENRICHMENTS] per batch,
