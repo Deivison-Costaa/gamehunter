@@ -6,5 +6,5 @@ import androidx.compose.runtime.Immutable
 data class GameSubscription(
     val id: String,
     val name: String,
-    val leaving: Long? = null,  // epoch millis — null means it's staying indefinitely
+    val leaving: Long? = null, // epoch millis — null means it's staying indefinitely
 )

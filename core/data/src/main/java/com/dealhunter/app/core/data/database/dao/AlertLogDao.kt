@@ -7,7 +7,6 @@ import com.dealhunter.app.core.data.database.entity.AlertLogEntity
 
 @Dao
 interface AlertLogDao {
-
     @Insert
     suspend fun insert(log: AlertLogEntity)
 

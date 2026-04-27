@@ -11,14 +11,14 @@ data class GameEntity(
     val developer: String = "",
     val publisher: String = "",
     val description: String = "",
-    val genres: String = "[]",         // JSON List<String>
-    val tags: String = "[]",            // JSON List<String>
+    val genres: String = "[]", // JSON List<String>
+    val tags: String = "[]", // JSON List<String>
     val criticScore: Int? = null,
     val criticTier: String = "UNKNOWN",
     val rawgId: Int? = null,
     val igdbId: Int? = null,
     val steamAppId: Int? = null,
-    val screenshotUrls: String = "[]",  // JSON List<String>
-    val trailerUrls: String = "[]",     // JSON List<String>
+    val screenshotUrls: String = "[]", // JSON List<String>
+    val trailerUrls: String = "[]", // JSON List<String>
     val cachedAt: Long = System.currentTimeMillis(),
 )

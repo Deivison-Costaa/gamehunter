@@ -12,7 +12,7 @@ data class WishlistEntity(
     val targetPrice: Double,
     val currentPrice: Double?,
     val regularPrice: Double?,
-    val alertChannels: String = "[\"PUSH\"]",  // JSON Set<AlertChannel>
+    val alertChannels: String = "[\"PUSH\"]", // JSON Set<AlertChannel>
     val addedAt: Long,
     val lastAlertAt: Long? = null,
     val isActive: Boolean = true,

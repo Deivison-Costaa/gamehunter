@@ -24,10 +24,11 @@ fun ApiKeyBanner(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Color(0xFF7B61FF).copy(alpha = 0.15f))
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(Color(0xFF7B61FF).copy(alpha = 0.15f))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

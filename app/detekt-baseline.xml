@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>LongMethod:NavGraph.kt$@Composable fun DealHunterNavGraph( navController: NavHostController, modifier: Modifier = Modifier, )</ID>
+    <ID>UnusedPrivateProperty:BottomNavBar.kt$val currentRoute = navBackStackEntry?.destination?.route</ID>
+    <ID>WildcardImport:ExampleUnitTest.kt$import org.junit.Assert.*</ID>
+  </CurrentIssues>
+</SmellBaseline>

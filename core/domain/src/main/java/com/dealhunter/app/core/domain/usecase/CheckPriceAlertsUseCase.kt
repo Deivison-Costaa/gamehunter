@@ -6,31 +6,39 @@ import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
 import javax.inject.Inject
 
-class CheckPriceAlertsUseCase @Inject constructor() {
+class CheckPriceAlertsUseCase
+    @Inject
+    constructor() {
+        /**
+         * Retorna as [Price]s que atendem ao critério do [alert].
+         * Se [alert.storeIds] for vazio, todas as lojas são consideradas.
+         */
+        operator fun invoke(
+            prices: List<Price>,
+            alert: PriceAlert,
+        ): List<Price> {
+            if (!alert.isEnabled) return emptyList()
 
-    /**
-     * Retorna as [Price]s que atendem ao critério do [alert].
-     * Se [alert.storeIds] for vazio, todas as lojas são consideradas.
-     */
-    operator fun invoke(prices: List<Price>, alert: PriceAlert): List<Price> {
-        if (!alert.isEnabled) return emptyList()
+            val storeFiltered =
+                if (alert.storeIds.isEmpty()) {
+                    prices
+                } else {
+                    val includeKeyshop = KEYSHOP_STORE_ID in alert.storeIds
+                    val regularIds = alert.storeIds.filter { it != KEYSHOP_STORE_ID }
+                    prices.filter { price ->
+                        if (price.storeId == "keyshop") {
+                            includeKeyshop
+                        } else {
+                            price.storeId.toIntOrNull() in regularIds
+                        }
+                    }
+                }
 
-        val storeFiltered = if (alert.storeIds.isEmpty()) {
-            prices
-        } else {
-            val includeKeyshop = KEYSHOP_STORE_ID in alert.storeIds
-            val regularIds = alert.storeIds.filter { it != KEYSHOP_STORE_ID }
-            prices.filter { price ->
-                if (price.storeId == "keyshop") includeKeyshop
-                else price.storeId.toIntOrNull() in regularIds
-            }
-        }
-
-        return storeFiltered.filter { price ->
-            when (alert.alertType) {
-                AlertType.PERCENTAGE -> price.cut >= alert.threshold.toInt()
-                AlertType.MAX_PRICE -> price.current > 0 && price.current <= alert.threshold
+            return storeFiltered.filter { price ->
+                when (alert.alertType) {
+                    AlertType.PERCENTAGE -> price.cut >= alert.threshold.toInt()
+                    AlertType.MAX_PRICE -> price.current > 0 && price.current <= alert.threshold
+                }
             }
         }
     }
-}

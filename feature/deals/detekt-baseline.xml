@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>LongMethod:DealsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun DealsScreen( modifier: Modifier = Modifier, onGameClick: (String) -&gt; Unit = {}, viewModel: DealsViewModel = hiltViewModel(), )</ID>
+    <ID>LongMethod:FilterBottomSheet.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun FilterBottomSheet( currentFilter: DealsFilter, availableStores: List&lt;Store&gt;, onApply: (DealsFilter) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>MaxLineLength:FilterBottomSheet.kt$maxPrice = if (priceFilterEnabled &amp;&amp; priceRange.endInclusive &lt; 500f) priceRange.endInclusive.toDouble() else null</ID>
+  </CurrentIssues>
+</SmellBaseline>

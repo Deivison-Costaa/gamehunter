@@ -11,20 +11,26 @@ import kotlinx.coroutines.flow.flatMapLatest
 import javax.inject.Inject
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-class SearchGamesUseCase @Inject constructor(
-    private val gameRepository: GameRepository,
-) {
-    /** Accepts a flow of query strings (e.g. from a search field) with 300ms debounce */
-    operator fun invoke(queryFlow: Flow<String>): Flow<PagingData<Game>> =
-        queryFlow
+class SearchGamesUseCase
+    @Inject
+    constructor(
+        private val gameRepository: GameRepository,
+    ) {
+        /** Accepts a flow of query strings (e.g. from a search field) with 300ms debounce */
+        operator fun invoke(queryFlow: Flow<String>): Flow<PagingData<Game>> = queryFlow
             .debounce(300)
             .flatMapLatest { query ->
-                if (query.isBlank()) kotlinx.coroutines.flow.flowOf(PagingData.empty())
-                else gameRepository.searchGames(query)
+                if (query.isBlank()) {
+                    kotlinx.coroutines.flow.flowOf(PagingData.empty())
+                } else {
+                    gameRepository.searchGames(query)
+                }
             }
 
-    /** Single query variant */
-    operator fun invoke(query: String): Flow<PagingData<Game>> =
-        if (query.isBlank()) kotlinx.coroutines.flow.flowOf(PagingData.empty())
-        else gameRepository.searchGames(query)
-}
+        /** Single query variant */
+        operator fun invoke(query: String): Flow<PagingData<Game>> = if (query.isBlank()) {
+            kotlinx.coroutines.flow.flowOf(PagingData.empty())
+        } else {
+            gameRepository.searchGames(query)
+        }
+    }

@@ -22,131 +22,133 @@ import javax.inject.Inject
 private const val PAGE_SIZE = 10
 
 @HiltViewModel
-class HomeViewModel @Inject constructor(
-    private val gameRepository: GameRepository,
-    private val apiKeyRepository: ApiKeyRepository,
-    private val userPreferences: UserPreferencesDataStore,
-) : ViewModel() {
+class HomeViewModel
+    @Inject
+    constructor(
+        private val gameRepository: GameRepository,
+        private val apiKeyRepository: ApiKeyRepository,
+        private val userPreferences: UserPreferencesDataStore,
+    ) : ViewModel() {
+        private val _uiState = MutableStateFlow(HomeUiState())
+        val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    private val _uiState = MutableStateFlow(HomeUiState())
-    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+        private var popularPage = 0
+        private var newestPage = 0
 
-    private var popularPage = 0
-    private var newestPage = 0
+        private var loadContentJob: Job? = null
 
-    private var loadContentJob: Job? = null
+        init {
+            observeApiKeyStatus()
+            loadContent()
+            observeKeyshopPreferences()
+        }
 
-    init {
-        observeApiKeyStatus()
-        loadContent()
-        observeKeyshopPreferences()
-    }
+        private fun observeApiKeyStatus() {
+            viewModelScope.launch {
+                apiKeyRepository.isItadConfigured().collect { configured ->
+                    _uiState.update { it.copy(isItadConfigured = configured) }
+                    if (!configured) {
+                        _uiState.update { state ->
+                            state.copy(
+                                popularDeals = UiState.Locked,
+                                newestDeals = UiState.Locked,
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
-    private fun observeApiKeyStatus() {
-        viewModelScope.launch {
-            apiKeyRepository.isItadConfigured().collect { configured ->
-                _uiState.update { it.copy(isItadConfigured = configured) }
-                if (!configured) {
+        private fun observeKeyshopPreferences() {
+            viewModelScope.launch {
+                userPreferences.getKeyshopEnabled().drop(1).collect { loadContent() }
+            }
+            viewModelScope.launch {
+                userPreferences.getIgnoredKeyshopGameIds().drop(1).collect { loadContent() }
+            }
+        }
+
+        fun loadContent() {
+            loadContentJob?.cancel()
+            loadContentJob =
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isRefreshing = true) }
+
+                    val popularDeferred = async { loadDeals { gameRepository.getPopularDeals(PAGE_SIZE) } }
+                    val newestDeferred = async { loadDeals { gameRepository.getNewestDeals(PAGE_SIZE) } }
+                    val bannersDeferred = async { runCatching { gameRepository.getSteamSaleBannerUrls() }.getOrDefault(emptyList()) }
+
                     _uiState.update { state ->
                         state.copy(
-                            popularDeals = UiState.Locked,
-                            newestDeals = UiState.Locked,
+                            popularDeals = popularDeferred.await(),
+                            newestDeals = newestDeferred.await(),
+                            steamSaleBanners = bannersDeferred.await(),
+                            isRefreshing = false,
                         )
                     }
+                    popularPage = 1
+                    newestPage = 1
                 }
-            }
         }
-    }
 
-    private fun observeKeyshopPreferences() {
-        viewModelScope.launch {
-            userPreferences.getKeyshopEnabled().drop(1).collect { loadContent() }
-        }
-        viewModelScope.launch {
-            userPreferences.getIgnoredKeyshopGameIds().drop(1).collect { loadContent() }
-        }
-    }
+        fun loadMorePopular() = loadMoreSection(
+            isLoading = { it.isLoadingMorePopular },
+            setLoading = { state, v -> state.copy(isLoadingMorePopular = v) },
+            currentDeals = { (it.popularDeals as? UiState.Success)?.data ?: emptyList() },
+            page = { popularPage },
+            fetch = { offset -> gameRepository.getPopularDeals(PAGE_SIZE, offset) },
+            update = { state, deals -> state.copy(popularDeals = UiState.Success(deals)) },
+            incrementPage = { popularPage++ },
+        )
 
-    fun loadContent() {
-        loadContentJob?.cancel()
-        loadContentJob = viewModelScope.launch {
-            _uiState.update { it.copy(isRefreshing = true) }
+        fun loadMoreNewest() = loadMoreSection(
+            isLoading = { it.isLoadingMoreNewest },
+            setLoading = { state, v -> state.copy(isLoadingMoreNewest = v) },
+            currentDeals = { (it.newestDeals as? UiState.Success)?.data ?: emptyList() },
+            page = { newestPage },
+            fetch = { offset -> gameRepository.getNewestDeals(PAGE_SIZE, offset) },
+            update = { state, deals -> state.copy(newestDeals = UiState.Success(deals)) },
+            incrementPage = { newestPage++ },
+        )
 
-            val popularDeferred = async { loadDeals { gameRepository.getPopularDeals(PAGE_SIZE) } }
-            val newestDeferred = async { loadDeals { gameRepository.getNewestDeals(PAGE_SIZE) } }
-            val bannersDeferred = async { runCatching { gameRepository.getSteamSaleBannerUrls() }.getOrDefault(emptyList()) }
+        private fun loadMoreSection(
+            isLoading: (HomeUiState) -> Boolean,
+            setLoading: (HomeUiState, Boolean) -> HomeUiState,
+            currentDeals: (HomeUiState) -> List<Deal>,
+            page: () -> Int,
+            fetch: suspend (offset: Int) -> List<Deal>,
+            update: (HomeUiState, List<Deal>) -> HomeUiState,
+            incrementPage: () -> Unit,
+        ) {
+            if (isLoading(_uiState.value) || _uiState.value.isRefreshing) return
 
-            _uiState.update { state ->
-                state.copy(
-                    popularDeals = popularDeferred.await(),
-                    newestDeals = newestDeferred.await(),
-                    steamSaleBanners = bannersDeferred.await(),
-                    isRefreshing = false,
-                )
-            }
-            popularPage = 1
-            newestPage = 1
-        }
-    }
-
-    fun loadMorePopular() = loadMoreSection(
-        isLoading = { it.isLoadingMorePopular },
-        setLoading = { state, v -> state.copy(isLoadingMorePopular = v) },
-        currentDeals = { (it.popularDeals as? UiState.Success)?.data ?: emptyList() },
-        page = { popularPage },
-        fetch = { offset -> gameRepository.getPopularDeals(PAGE_SIZE, offset) },
-        update = { state, deals -> state.copy(popularDeals = UiState.Success(deals)) },
-        incrementPage = { popularPage++ },
-    )
-
-    fun loadMoreNewest() = loadMoreSection(
-        isLoading = { it.isLoadingMoreNewest },
-        setLoading = { state, v -> state.copy(isLoadingMoreNewest = v) },
-        currentDeals = { (it.newestDeals as? UiState.Success)?.data ?: emptyList() },
-        page = { newestPage },
-        fetch = { offset -> gameRepository.getNewestDeals(PAGE_SIZE, offset) },
-        update = { state, deals -> state.copy(newestDeals = UiState.Success(deals)) },
-        incrementPage = { newestPage++ },
-    )
-
-    private fun loadMoreSection(
-        isLoading: (HomeUiState) -> Boolean,
-        setLoading: (HomeUiState, Boolean) -> HomeUiState,
-        currentDeals: (HomeUiState) -> List<Deal>,
-        page: () -> Int,
-        fetch: suspend (offset: Int) -> List<Deal>,
-        update: (HomeUiState, List<Deal>) -> HomeUiState,
-        incrementPage: () -> Unit,
-    ) {
-        if (isLoading(_uiState.value) || _uiState.value.isRefreshing) return
-
-        viewModelScope.launch {
-            _uiState.update { setLoading(it, true) }
-            try {
-                val offset = page() * PAGE_SIZE
-                val newDeals = fetch(offset)
-                if (newDeals.isNotEmpty()) {
-                    val existing = currentDeals(_uiState.value)
-                    val existingIds = existing.map { it.id }.toSet()
-                    val unique = newDeals.filter { it.id !in existingIds }
-                    if (unique.isNotEmpty()) {
-                        _uiState.update { update(it, existing + unique) }
-                        incrementPage()
+            viewModelScope.launch {
+                _uiState.update { setLoading(it, true) }
+                try {
+                    val offset = page() * PAGE_SIZE
+                    val newDeals = fetch(offset)
+                    if (newDeals.isNotEmpty()) {
+                        val existing = currentDeals(_uiState.value)
+                        val existingIds = existing.map { it.id }.toSet()
+                        val unique = newDeals.filter { it.id !in existingIds }
+                        if (unique.isNotEmpty()) {
+                            _uiState.update { update(it, existing + unique) }
+                            incrementPage()
+                        }
                     }
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to load more deals")
                 }
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to load more deals")
+                _uiState.update { setLoading(it, false) }
             }
-            _uiState.update { setLoading(it, false) }
         }
-    }
 
-    private suspend fun loadDeals(fetch: suspend () -> List<Deal>): UiState<List<Deal>> = try {
-        UiState.Success(fetch())
-    } catch (e: Exception) {
-        Timber.e(e, "Failed to load deals")
-        UiState.Error(e.message ?: "Erro")
-    }
+        private suspend fun loadDeals(fetch: suspend () -> List<Deal>): UiState<List<Deal>> = try {
+            UiState.Success(fetch())
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to load deals")
+            UiState.Error(e.message ?: "Erro")
+        }
 
-    fun onRefresh() = loadContent()
-}
+        fun onRefresh() = loadContent()
+    }

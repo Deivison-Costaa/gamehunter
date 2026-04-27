@@ -12,15 +12,15 @@ data class SavedGameEntity(
     val description: String = "",
     val coverUrl: String?,
     val localCoverPath: String? = null,
-    val prices: String = "[]",          // JSON List<Price>
-    val allTimeLow: String? = null,     // JSON AllTimeLow?
+    val prices: String = "[]", // JSON List<Price>
+    val allTimeLow: String? = null, // JSON AllTimeLow?
     val criticScore: Int? = null,
     val criticTier: String = "UNKNOWN",
     val personalNote: String = "",
     val savedAt: Long,
     val pricesUpdatedAt: Long? = null,
     val hasFreshPrices: Boolean = false,
-    val tags: String = "[]",            // JSON List<String>
+    val tags: String = "[]", // JSON List<String>
     val keyshopPrice: Double? = null,
     val keyshopCurrency: String? = null,
     val ignoreKeyshopFromBestPrice: Boolean = false,

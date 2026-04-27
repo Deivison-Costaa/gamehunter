@@ -5,7 +5,6 @@ import retrofit2.http.GET
 import retrofit2.http.Query
 
 interface EpicFreeGamesApiService {
-
     @GET("freeGamesPromotions")
     suspend fun getFreeGames(
         @Query("locale") locale: String = "en-US",

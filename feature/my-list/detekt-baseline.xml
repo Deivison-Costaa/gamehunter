@@ -1,0 +1,13 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:MyListScreen.kt$@OptIn(ExperimentalFoundationApi::class) @Composable private fun SavedGameCard( game: SavedGame, hasMatchingAlert: Boolean, keyshopEnabled: Boolean = true, onClick: () -&gt; Unit, onDelete: () -&gt; Unit, onAlertClick: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:PriceAlertDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun PriceAlertDialog( gameId: String?, // null = alerta global gameTitle: String?, currentAlert: PriceAlert?, stores: List&lt;Store&gt;, onSave: (PriceAlert) -&gt; Unit, onDelete: () -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongMethod:MyListScreen.kt$@OptIn(ExperimentalFoundationApi::class) @Composable private fun SavedGameCard( game: SavedGame, hasMatchingAlert: Boolean, keyshopEnabled: Boolean = true, onClick: () -&gt; Unit, onDelete: () -&gt; Unit, onAlertClick: () -&gt; Unit, )</ID>
+    <ID>LongMethod:MyListScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun MyListScreen( modifier: Modifier = Modifier, onGameClick: (String) -&gt; Unit = {}, viewModel: MyListViewModel = hiltViewModel(), )</ID>
+    <ID>LongMethod:PriceAlertDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun PriceAlertDialog( gameId: String?, // null = alerta global gameTitle: String?, currentAlert: PriceAlert?, stores: List&lt;Store&gt;, onSave: (PriceAlert) -&gt; Unit, onDelete: () -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:MyListScreen.kt$( games: List&lt;SavedGame&gt;, matchingAlertGameIds: Set&lt;String&gt;, sortField: SortField, sortDirection: SortDirection, keyshopEnabled: Boolean, onGameClick: (String) -&gt; Unit, onDelete: (String) -&gt; Unit, onAlertClick: (String, String) -&gt; Unit, )</ID>
+    <ID>MayBeConst:MyListViewModel.kt$private val PRICE_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000L // 24h</ID>
+  </CurrentIssues>
+</SmellBaseline>

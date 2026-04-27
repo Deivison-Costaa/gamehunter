@@ -33,23 +33,29 @@ import com.dealhunter.app.core.ui.theme.PillShape
 enum class BadgeType { ATL, FREE, HOT }
 
 @Composable
-fun DealBadge(type: BadgeType, modifier: Modifier = Modifier) {
+fun DealBadge(
+    type: BadgeType,
+    modifier: Modifier = Modifier,
+) {
     val infiniteTransition = rememberInfiniteTransition(label = "badge_anim")
     val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.7f, targetValue = 1f,
+        initialValue = 0.7f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(1000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "badge_alpha",
     )
     val scale by infiniteTransition.animateFloat(
-        initialValue = 1f, targetValue = if (type == BadgeType.HOT) 1.08f else 1f,
+        initialValue = 1f,
+        targetValue = if (type == BadgeType.HOT) 1.08f else 1f,
         animationSpec = infiniteRepeatable(tween(600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "badge_scale",
     )
-    val (label, background) = when (type) {
-        BadgeType.ATL -> "ATL" to Brush.horizontalGradient(listOf(BadgeATL.copy(alpha = alpha), BadgeATL.copy(alpha = alpha * 0.6f)))
-        BadgeType.FREE -> "FREE" to Brush.horizontalGradient(listOf(BadgeFree.copy(alpha = alpha), BadgeFree.copy(alpha = alpha * 0.6f)))
-        BadgeType.HOT -> "HOT" to Brush.horizontalGradient(listOf(BadgeHot.copy(alpha = alpha), Color(0xFFFF8C00).copy(alpha = alpha * 0.8f)))
-    }
+    val (label, background) =
+        when (type) {
+            BadgeType.ATL -> "ATL" to Brush.horizontalGradient(listOf(BadgeATL.copy(alpha = alpha), BadgeATL.copy(alpha = alpha * 0.6f)))
+            BadgeType.FREE -> "FREE" to Brush.horizontalGradient(listOf(BadgeFree.copy(alpha = alpha), BadgeFree.copy(alpha = alpha * 0.6f)))
+            BadgeType.HOT -> "HOT" to Brush.horizontalGradient(listOf(BadgeHot.copy(alpha = alpha), Color(0xFFFF8C00).copy(alpha = alpha * 0.8f)))
+        }
     Text(
         text = label,
         color = Color(0xFF080B14),
@@ -57,7 +63,11 @@ fun DealBadge(type: BadgeType, modifier: Modifier = Modifier) {
         fontWeight = FontWeight.Bold,
         fontSize = 10.sp,
         letterSpacing = 0.5.sp,
-        modifier = modifier.scale(scale).clip(PillShape).background(background).padding(horizontal = 6.dp, vertical = 2.dp),
+        modifier = modifier
+            .scale(scale)
+            .clip(PillShape)
+            .background(background)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
 

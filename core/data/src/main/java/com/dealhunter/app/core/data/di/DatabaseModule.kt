@@ -23,36 +23,46 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
-
-    private val MIGRATION_4_5 = object : Migration(4, 5) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL("ALTER TABLE saved_games ADD COLUMN keyshopPrice REAL")
-            db.execSQL("ALTER TABLE saved_games ADD COLUMN keyshopCurrency TEXT")
+    private val MIGRATION_4_5 =
+        object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE saved_games ADD COLUMN keyshopPrice REAL")
+                db.execSQL("ALTER TABLE saved_games ADD COLUMN keyshopCurrency TEXT")
+            }
         }
-    }
 
-    private val MIGRATION_5_6 = object : Migration(5, 6) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL("ALTER TABLE saved_games ADD COLUMN ignoreKeyshopFromBestPrice INTEGER NOT NULL DEFAULT 0")
+    private val MIGRATION_5_6 =
+        object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE saved_games ADD COLUMN ignoreKeyshopFromBestPrice INTEGER NOT NULL DEFAULT 0")
+            }
         }
-    }
 
     @Provides
     @Singleton
-    fun provideDatabase(@ApplicationContext context: Context): DealHunterDatabase =
-        Room.databaseBuilder(context, DealHunterDatabase::class.java, DealHunterDatabase.DB_NAME)
-            // Preserve user data (saved games, price alerts, wishlist) across app updates.
-            // Only destroy on downgrade — schema bumps must come with a Migration.
-            .fallbackToDestructiveMigrationOnDowngrade()
-            .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
-            .build()
+    fun provideDatabase(
+        @ApplicationContext context: Context,
+    ): DealHunterDatabase = Room
+        .databaseBuilder(context, DealHunterDatabase::class.java, DealHunterDatabase.DB_NAME)
+        // Preserve user data (saved games, price alerts, wishlist) across app updates.
+        // Only destroy on downgrade — schema bumps must come with a Migration.
+        .fallbackToDestructiveMigrationOnDowngrade()
+        .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+        .build()
 
     @Provides fun provideGameDao(db: DealHunterDatabase): GameDao = db.gameDao()
+
     @Provides fun provideDealDao(db: DealHunterDatabase): DealDao = db.dealDao()
+
     @Provides fun provideWishlistDao(db: DealHunterDatabase): WishlistDao = db.wishlistDao()
+
     @Provides fun provideSavedGameDao(db: DealHunterDatabase): SavedGameDao = db.savedGameDao()
+
     @Provides fun provideSearchHistoryDao(db: DealHunterDatabase): SearchHistoryDao = db.searchHistoryDao()
+
     @Provides fun provideAlertLogDao(db: DealHunterDatabase): AlertLogDao = db.alertLogDao()
+
     @Provides fun providePriceHistoryDao(db: DealHunterDatabase): PriceHistoryDao = db.priceHistoryDao()
+
     @Provides fun providePriceAlertDao(db: DealHunterDatabase): PriceAlertDao = db.priceAlertDao()
 }

@@ -31,9 +31,10 @@ fun OfflineStorageCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            ),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -84,7 +85,10 @@ fun OfflineStorageCard(
 }
 
 @Composable
-private fun StorageRow(label: String, value: String) {
+private fun StorageRow(
+    label: String,
+    value: String,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -112,5 +116,5 @@ private fun formatBytes(bytes: Long): String {
         value /= 1024
         i++
     }
-    return if (i == 0) "${bytes} B" else String.format("%.1f %s", value, units[i])
+    return if (i == 0) "$bytes B" else String.format("%.1f %s", value, units[i])
 }

@@ -1,13 +1,11 @@
 package com.dealhunter.app.core.network.service
 
 import com.dealhunter.app.core.network.dto.itad.ItadBundleDto
-import com.dealhunter.app.core.network.dto.itad.ItadGameLookupDto
-import com.dealhunter.app.core.network.dto.itad.ItadDealDto
 import com.dealhunter.app.core.network.dto.itad.ItadDealsResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadGameDto
 import com.dealhunter.app.core.network.dto.itad.ItadGameInfoDto
+import com.dealhunter.app.core.network.dto.itad.ItadGameLookupDto
 import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
-import com.dealhunter.app.core.network.dto.itad.ItadOverviewDto
 import com.dealhunter.app.core.network.dto.itad.ItadOverviewResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
@@ -22,7 +20,6 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface ItadApiService {
-
     @GET("games/search/v1")
     suspend fun searchGames(
         @Query("title") title: String,

@@ -19,174 +19,200 @@ import javax.inject.Singleton
 private val json = Json { ignoreUnknownKeys = true }
 
 @Singleton
-class MyListRepositoryImpl @Inject constructor(
-    private val savedGameDao: SavedGameDao,
-) : MyListRepository {
+class MyListRepositoryImpl
+    @Inject
+    constructor(
+        private val savedGameDao: SavedGameDao,
+    ) : MyListRepository {
+        override fun getSavedGames(): Flow<List<SavedGame>> = savedGameDao.getAll().map { entities -> entities.map { it.toDomain() } }
 
-    override fun getSavedGames(): Flow<List<SavedGame>> =
-        savedGameDao.getAll().map { entities -> entities.map { it.toDomain() } }
+        override suspend fun getSavedGame(gameId: String): SavedGame? = savedGameDao.getByGameId(gameId)?.toDomain()
 
-    override suspend fun getSavedGame(gameId: String): SavedGame? =
-        savedGameDao.getByGameId(gameId)?.toDomain()
+        override suspend fun isGameSaved(gameId: String): Boolean = savedGameDao.isGameSaved(gameId) > 0
 
-    override suspend fun isGameSaved(gameId: String): Boolean =
-        savedGameDao.isGameSaved(gameId) > 0
+        override suspend fun saveMetadata(
+            gameId: String,
+            game: SavedGame,
+        ) {
+            savedGameDao.insert(game.toEntity())
+        }
 
-    override suspend fun saveMetadata(gameId: String, game: SavedGame) {
-        savedGameDao.insert(game.toEntity())
-    }
+        override suspend fun savePriceSnapshot(
+            gameId: String,
+            prices: List<Price>,
+        ) {
+            val pricesJson =
+                json.encodeToString(
+                    prices.map { price ->
+                        mapOf(
+                            "current" to price.current.toString(),
+                            "regular" to price.regular.toString(),
+                            "cut" to price.cut.toString(),
+                            "storeName" to price.storeName,
+                            "storeId" to price.storeId,
+                            "url" to price.url,
+                            "drm" to price.drm,
+                            "currency" to price.currency,
+                            "voucher" to (price.voucher ?: ""),
+                            "flag" to (price.flag ?: ""),
+                        )
+                    },
+                )
+            savedGameDao.updatePrices(gameId, pricesJson, System.currentTimeMillis())
+        }
 
-    override suspend fun savePriceSnapshot(gameId: String, prices: List<Price>) {
-        val pricesJson = json.encodeToString(prices.map { price ->
-            mapOf(
-                "current" to price.current.toString(),
-                "regular" to price.regular.toString(),
-                "cut" to price.cut.toString(),
-                "storeName" to price.storeName,
-                "storeId" to price.storeId,
-                "url" to price.url,
-                "drm" to price.drm,
-                "currency" to price.currency,
-                "voucher" to (price.voucher ?: ""),
-                "flag" to (price.flag ?: ""),
-            )
-        })
-        savedGameDao.updatePrices(gameId, pricesJson, System.currentTimeMillis())
-    }
+        override suspend fun saveAllTimeLow(
+            gameId: String,
+            atl: AllTimeLow?,
+        ) {
+            savedGameDao.updateAllTimeLow(gameId, serializeAllTimeLow(atl))
+        }
 
-    override suspend fun saveAllTimeLow(gameId: String, atl: AllTimeLow?) {
-        savedGameDao.updateAllTimeLow(gameId, serializeAllTimeLow(atl))
-    }
+        override suspend fun saveCoverPath(
+            gameId: String,
+            path: String?,
+        ) {
+            savedGameDao.updateCoverPath(gameId, path)
+        }
 
-    override suspend fun saveCoverPath(gameId: String, path: String?) {
-        savedGameDao.updateCoverPath(gameId, path)
-    }
+        override suspend fun markAsSaved(
+            gameId: String,
+            savedAt: Instant,
+        ) {
+            val existing = savedGameDao.getByGameId(gameId) ?: return
+            savedGameDao.update(existing.copy(savedAt = savedAt.toEpochMilli()))
+        }
 
-    override suspend fun markAsSaved(gameId: String, savedAt: Instant) {
-        val existing = savedGameDao.getByGameId(gameId) ?: return
-        savedGameDao.update(existing.copy(savedAt = savedAt.toEpochMilli()))
-    }
+        override suspend fun updateNote(
+            gameId: String,
+            note: String,
+        ) {
+            savedGameDao.updateNote(gameId, note)
+        }
 
-    override suspend fun updateNote(gameId: String, note: String) {
-        savedGameDao.updateNote(gameId, note)
-    }
+        override suspend fun updateKeyshopPrice(
+            gameId: String,
+            price: Double?,
+            currency: String?,
+        ) {
+            savedGameDao.updateKeyshopPrice(gameId, price, currency)
+        }
 
-    override suspend fun updateKeyshopPrice(gameId: String, price: Double?, currency: String?) {
-        savedGameDao.updateKeyshopPrice(gameId, price, currency)
-    }
+        override suspend fun updateIgnoreKeyshop(
+            gameId: String,
+            ignore: Boolean,
+        ) {
+            savedGameDao.updateIgnoreKeyshop(gameId, ignore)
+        }
 
-    override suspend fun updateIgnoreKeyshop(gameId: String, ignore: Boolean) {
-        savedGameDao.updateIgnoreKeyshop(gameId, ignore)
-    }
+        override suspend fun deleteGame(gameId: String) {
+            savedGameDao.deleteByGameId(gameId)
+        }
 
-    override suspend fun deleteGame(gameId: String) {
-        savedGameDao.deleteByGameId(gameId)
-    }
+        override suspend fun clearAll() {
+            savedGameDao.deleteAll()
+        }
 
-    override suspend fun clearAll() {
-        savedGameDao.deleteAll()
-    }
+        private fun SavedGameEntity.toDomain(): SavedGame = SavedGame(
+            id = id,
+            gameId = gameId,
+            title = title,
+            developer = developer,
+            description = description,
+            coverUrl = coverUrl,
+            localCoverPath = localCoverPath,
+            prices = parsePrices(prices),
+            allTimeLow = parseAllTimeLow(allTimeLow),
+            criticScore = criticScore,
+            criticTier = runCatching { CriticTier.valueOf(criticTier) }.getOrDefault(CriticTier.UNKNOWN),
+            personalNote = personalNote,
+            savedAt = Instant.ofEpochMilli(savedAt),
+            pricesUpdatedAt = pricesUpdatedAt?.let { Instant.ofEpochMilli(it) },
+            hasFreshPrices = hasFreshPrices,
+            tags = runCatching { json.decodeFromString<List<String>>(tags) }.getOrDefault(emptyList()),
+            keyshopPrice = keyshopPrice,
+            keyshopCurrency = keyshopCurrency,
+            ignoreKeyshopFromBestPrice = ignoreKeyshopFromBestPrice,
+        )
 
-    private fun SavedGameEntity.toDomain(): SavedGame = SavedGame(
-        id = id,
-        gameId = gameId,
-        title = title,
-        developer = developer,
-        description = description,
-        coverUrl = coverUrl,
-        localCoverPath = localCoverPath,
-        prices = parsePrices(prices),
-        allTimeLow = parseAllTimeLow(allTimeLow),
-        criticScore = criticScore,
-        criticTier = runCatching { CriticTier.valueOf(criticTier) }.getOrDefault(CriticTier.UNKNOWN),
-        personalNote = personalNote,
-        savedAt = Instant.ofEpochMilli(savedAt),
-        pricesUpdatedAt = pricesUpdatedAt?.let { Instant.ofEpochMilli(it) },
-        hasFreshPrices = hasFreshPrices,
-        tags = runCatching { json.decodeFromString<List<String>>(tags) }.getOrDefault(emptyList()),
-        keyshopPrice = keyshopPrice,
-        keyshopCurrency = keyshopCurrency,
-        ignoreKeyshopFromBestPrice = ignoreKeyshopFromBestPrice,
-    )
+        private fun parsePrices(pricesJson: String): List<Price> = runCatching {
+            json.decodeFromString<List<Map<String, String>>>(pricesJson).map { map ->
+                Price(
+                    current = map["current"]?.toDoubleOrNull() ?: 0.0,
+                    regular = map["regular"]?.toDoubleOrNull() ?: 0.0,
+                    cut = map["cut"]?.toIntOrNull() ?: 0,
+                    storeName = map["storeName"] ?: "",
+                    storeId = map["storeId"] ?: "",
+                    url = map["url"] ?: "",
+                    drm = map["drm"] ?: "",
+                    currency = map["currency"] ?: "BRL",
+                    voucher = map["voucher"]?.takeIf { it.isNotBlank() },
+                    flag = map["flag"]?.takeIf { it.isNotBlank() },
+                )
+            }
+        }.getOrDefault(emptyList())
 
-    private fun parsePrices(pricesJson: String): List<Price> = runCatching {
-        json.decodeFromString<List<Map<String, String>>>(pricesJson).map { map ->
-            Price(
-                current = map["current"]?.toDoubleOrNull() ?: 0.0,
-                regular = map["regular"]?.toDoubleOrNull() ?: 0.0,
-                cut = map["cut"]?.toIntOrNull() ?: 0,
-                storeName = map["storeName"] ?: "",
-                storeId = map["storeId"] ?: "",
-                url = map["url"] ?: "",
-                drm = map["drm"] ?: "",
-                currency = map["currency"] ?: "BRL",
-                voucher = map["voucher"]?.takeIf { it.isNotBlank() },
-                flag = map["flag"]?.takeIf { it.isNotBlank() },
+        private fun serializePrices(prices: List<Price>): String = json.encodeToString(
+            prices.map { price ->
+                mapOf(
+                    "current" to price.current.toString(),
+                    "regular" to price.regular.toString(),
+                    "cut" to price.cut.toString(),
+                    "storeName" to price.storeName,
+                    "storeId" to price.storeId,
+                    "url" to price.url,
+                    "drm" to price.drm,
+                    "currency" to price.currency,
+                    "voucher" to (price.voucher ?: ""),
+                    "flag" to (price.flag ?: ""),
+                )
+            },
+        )
+
+        private fun serializeAllTimeLow(atl: AllTimeLow?): String? {
+            if (atl == null) return null
+            return json.encodeToString(
+                mapOf(
+                    "price" to atl.price.toString(),
+                    "date" to atl.date.toString(),
+                    "storeName" to atl.storeName,
+                    "cut" to atl.cut.toString(),
+                ),
             )
         }
-    }.getOrDefault(emptyList())
 
-    private fun serializePrices(prices: List<Price>): String = json.encodeToString(
-        prices.map { price ->
-            mapOf(
-                "current" to price.current.toString(),
-                "regular" to price.regular.toString(),
-                "cut" to price.cut.toString(),
-                "storeName" to price.storeName,
-                "storeId" to price.storeId,
-                "url" to price.url,
-                "drm" to price.drm,
-                "currency" to price.currency,
-                "voucher" to (price.voucher ?: ""),
-                "flag" to (price.flag ?: ""),
-            )
+        private fun parseAllTimeLow(atlJson: String?): AllTimeLow? {
+            if (atlJson == null) return null
+            return runCatching {
+                val map = json.decodeFromString<Map<String, String>>(atlJson)
+                AllTimeLow(
+                    price = map["price"]?.toDoubleOrNull() ?: return@runCatching null,
+                    date = map["date"]?.toLongOrNull() ?: 0L,
+                    storeName = map["storeName"] ?: "",
+                    cut = map["cut"]?.toIntOrNull() ?: 0,
+                )
+            }.getOrNull()
         }
-    )
 
-    private fun serializeAllTimeLow(atl: AllTimeLow?): String? {
-        if (atl == null) return null
-        return json.encodeToString(
-            mapOf(
-                "price" to atl.price.toString(),
-                "date" to atl.date.toString(),
-                "storeName" to atl.storeName,
-                "cut" to atl.cut.toString(),
-            )
+        private fun SavedGame.toEntity(): SavedGameEntity = SavedGameEntity(
+            id = id,
+            gameId = gameId,
+            title = title,
+            developer = developer,
+            description = description,
+            coverUrl = coverUrl,
+            localCoverPath = localCoverPath,
+            prices = serializePrices(prices),
+            allTimeLow = serializeAllTimeLow(allTimeLow),
+            criticScore = criticScore,
+            criticTier = criticTier.name,
+            personalNote = personalNote,
+            savedAt = savedAt.toEpochMilli(),
+            pricesUpdatedAt = pricesUpdatedAt?.toEpochMilli(),
+            hasFreshPrices = hasFreshPrices,
+            tags = json.encodeToString(tags),
+            keyshopPrice = keyshopPrice,
+            keyshopCurrency = keyshopCurrency,
+            ignoreKeyshopFromBestPrice = ignoreKeyshopFromBestPrice,
         )
     }
-
-    private fun parseAllTimeLow(atlJson: String?): AllTimeLow? {
-        if (atlJson == null) return null
-        return runCatching {
-            val map = json.decodeFromString<Map<String, String>>(atlJson)
-            AllTimeLow(
-                price = map["price"]?.toDoubleOrNull() ?: return@runCatching null,
-                date = map["date"]?.toLongOrNull() ?: 0L,
-                storeName = map["storeName"] ?: "",
-                cut = map["cut"]?.toIntOrNull() ?: 0,
-            )
-        }.getOrNull()
-    }
-
-    private fun SavedGame.toEntity(): SavedGameEntity = SavedGameEntity(
-        id = id,
-        gameId = gameId,
-        title = title,
-        developer = developer,
-        description = description,
-        coverUrl = coverUrl,
-        localCoverPath = localCoverPath,
-        prices = serializePrices(prices),
-        allTimeLow = serializeAllTimeLow(allTimeLow),
-        criticScore = criticScore,
-        criticTier = criticTier.name,
-        personalNote = personalNote,
-        savedAt = savedAt.toEpochMilli(),
-        pricesUpdatedAt = pricesUpdatedAt?.toEpochMilli(),
-        hasFreshPrices = hasFreshPrices,
-        tags = json.encodeToString(tags),
-        keyshopPrice = keyshopPrice,
-        keyshopCurrency = keyshopCurrency,
-        ignoreKeyshopFromBestPrice = ignoreKeyshopFromBestPrice,
-    )
-}

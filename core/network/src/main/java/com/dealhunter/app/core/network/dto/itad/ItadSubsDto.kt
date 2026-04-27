@@ -13,5 +13,5 @@ data class ItadSubsResponseDto(
 data class ItadSubItemDto(
     val id: String = "",
     val name: String = "",
-    val leaving: String? = null,  // ISO-8601 date when leaving the service
+    val leaving: String? = null, // ISO-8601 date when leaving the service
 )

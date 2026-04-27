@@ -5,7 +5,6 @@ import retrofit2.http.GET
 import retrofit2.http.Query
 
 interface FreeToGameApiService {
-
     @GET("games")
     suspend fun getGames(
         @Query("platform") platform: String? = null,

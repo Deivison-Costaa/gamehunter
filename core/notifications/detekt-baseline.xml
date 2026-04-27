@@ -1,0 +1,10 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:PriceAlertWorker.kt$PriceAlertWorker$override suspend fun doWork(): Result</ID>
+    <ID>LongMethod:PriceAlertWorker.kt$PriceAlertWorker$override suspend fun doWork(): Result</ID>
+    <ID>LongParameterList:PriceAlertWorker.kt$PriceAlertWorker$( @Assisted context: Context, @Assisted params: WorkerParameters, private val savedGameDao: SavedGameDao, private val priceAlertRepository: PriceAlertRepository, private val itadApiService: ItadApiService, private val alertLogDao: AlertLogDao, private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase, private val notifier: PriceAlertNotifier, )</ID>
+    <ID>LoopWithTooManyJumpStatements:PriceAlertWorker.kt$PriceAlertWorker$for</ID>
+  </CurrentIssues>
+</SmellBaseline>

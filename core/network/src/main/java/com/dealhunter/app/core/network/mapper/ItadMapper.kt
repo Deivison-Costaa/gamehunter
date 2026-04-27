@@ -12,7 +12,6 @@ import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadShopDto
 
 object ItadMapper {
-
     fun ItadDealDto.toDomain(): Deal = Deal(
         id = id,
         gameId = id,
@@ -57,17 +56,16 @@ object ItadMapper {
         )
     }
 
-    fun ItadPriceHistoryResponseDto.toPriceHistoryList(): List<PriceHistory> =
-        history.mapNotNull { item ->
-            val ts = item.timestamp ?: return@mapNotNull null
-            PriceHistory(
-                price = item.price.amount,
-                date = parseTimestamp(ts),
-                storeId = item.shop.id.toString(),
-                storeName = item.shop.name,
-                cut = item.cut,
-            )
-        }
+    fun ItadPriceHistoryResponseDto.toPriceHistoryList(): List<PriceHistory> = history.mapNotNull { item ->
+        val ts = item.timestamp ?: return@mapNotNull null
+        PriceHistory(
+            price = item.price.amount,
+            date = parseTimestamp(ts),
+            storeId = item.shop.id.toString(),
+            storeName = item.shop.name,
+            cut = item.cut,
+        )
+    }
 
     fun ItadShopDto.toDomain(): Store = Store(
         id = id.toString(),
@@ -80,7 +78,9 @@ object ItadMapper {
     private fun parseTimestamp(timestamp: String?): Long {
         if (timestamp == null) return 0L
         return try {
-            java.time.Instant.parse(timestamp).toEpochMilli()
+            java.time.Instant
+                .parse(timestamp)
+                .toEpochMilli()
         } catch (e: Exception) {
             0L
         }

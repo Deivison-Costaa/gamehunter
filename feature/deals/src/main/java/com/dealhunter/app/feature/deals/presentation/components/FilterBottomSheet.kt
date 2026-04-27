@@ -48,7 +48,7 @@ fun FilterBottomSheet(
     var minDiscount by remember { mutableFloatStateOf(currentFilter.minDiscount.toFloat()) }
     var priceRange by remember {
         mutableStateOf(
-            (currentFilter.minPrice?.toFloat() ?: 0f)..(currentFilter.maxPrice?.toFloat() ?: 500f)
+            (currentFilter.minPrice?.toFloat() ?: 0f)..(currentFilter.maxPrice?.toFloat() ?: 500f),
         )
     }
     var priceFilterEnabled by remember {
@@ -62,11 +62,12 @@ fun FilterBottomSheet(
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Filtros", style = MaterialTheme.typography.titleLarge)
@@ -145,8 +146,11 @@ fun FilterBottomSheet(
                     FilterChip(
                         selected = "keyshop" in selectedStores,
                         onClick = {
-                            if ("keyshop" in selectedStores) selectedStores.remove("keyshop")
-                            else selectedStores.add("keyshop")
+                            if ("keyshop" in selectedStores) {
+                                selectedStores.remove("keyshop")
+                            } else {
+                                selectedStores.add("keyshop")
+                            }
                         },
                         label = { Text("Keyshop", style = MaterialTheme.typography.labelSmall) },
                     )
@@ -154,8 +158,11 @@ fun FilterBottomSheet(
                         FilterChip(
                             selected = store.id in selectedStores,
                             onClick = {
-                                if (store.id in selectedStores) selectedStores.remove(store.id)
-                                else selectedStores.add(store.id)
+                                if (store.id in selectedStores) {
+                                    selectedStores.remove(store.id)
+                                } else {
+                                    selectedStores.add(store.id)
+                                }
                             },
                             label = { Text(store.name, style = MaterialTheme.typography.labelSmall) },
                         )
@@ -185,7 +192,7 @@ fun FilterBottomSheet(
                             minPrice = if (priceFilterEnabled && priceRange.start > 0f) priceRange.start.toDouble() else null,
                             maxPrice = if (priceFilterEnabled && priceRange.endInclusive < 500f) priceRange.endInclusive.toDouble() else null,
                             storeIds = selectedStores.toList(),
-                        )
+                        ),
                     )
                 }) {
                     Text("Aplicar")

@@ -8,7 +8,6 @@ import retrofit2.http.GET
 import retrofit2.http.Query
 
 interface SteamStoreApiService {
-
     @GET("/")
     suspend fun getStoreFrontpage(
         @Query("cc") countryCode: String = "br",

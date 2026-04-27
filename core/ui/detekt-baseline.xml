@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>LongMethod:GameCard.kt$@Composable fun GameCard( deal: Deal, onClick: () -&gt; Unit, modifier: Modifier = Modifier, isSaved: Boolean = false, )</ID>
+    <ID>MaxLineLength:DealBadge.kt$BadgeType.FREE -&gt; "FREE" to Brush.horizontalGradient(listOf(BadgeFree.copy(alpha = alpha), BadgeFree.copy(alpha = alpha * 0.6f)))</ID>
+    <ID>MaxLineLength:DealBadge.kt$BadgeType.HOT -&gt; "HOT" to Brush.horizontalGradient(listOf(BadgeHot.copy(alpha = alpha), Color(0xFFFF8C00).copy(alpha = alpha * 0.8f)))</ID>
+  </CurrentIssues>
+</SmellBaseline>

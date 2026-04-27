@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>ConstructorParameterNaming:IgdbGameDto.kt$IgdbGameDto$val first_release_date: Long? = null</ID>
+    <ID>ConstructorParameterNaming:IgdbGameDto.kt$IgdbGameDto$val involved_companies: List&lt;IgdbInvolvedCompanyDto&gt; = emptyList()</ID>
+  </CurrentIssues>
+</SmellBaseline>

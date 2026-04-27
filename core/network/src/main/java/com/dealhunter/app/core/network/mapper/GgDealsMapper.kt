@@ -4,7 +4,6 @@ import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.network.dto.ggdeals.GgDealsGamePriceDto
 
 object GgDealsMapper {
-
     fun GgDealsGamePriceDto.toKeyshopPrice(): KeyshopPrice? {
         val p = prices ?: return null
         // Ignorar entradas onde a GG.deals retornou USD mesmo com region=br

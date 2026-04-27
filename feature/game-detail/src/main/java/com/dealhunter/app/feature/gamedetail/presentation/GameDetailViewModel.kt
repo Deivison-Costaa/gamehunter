@@ -3,6 +3,7 @@ package com.dealhunter.app.feature.gamedetail.presentation
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
@@ -13,18 +14,17 @@ import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.SteamPackage
-import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -32,8 +32,13 @@ import java.time.Instant
 import javax.inject.Inject
 
 sealed class DlcNavEvent {
-    data class InApp(val gameId: String) : DlcNavEvent()
-    data class External(val url: String) : DlcNavEvent()
+    data class InApp(
+        val gameId: String,
+    ) : DlcNavEvent()
+
+    data class External(
+        val url: String,
+    ) : DlcNavEvent()
 }
 
 data class GameDetailUiState(
@@ -59,200 +64,204 @@ data class GameDetailUiState(
 )
 
 @HiltViewModel
-class GameDetailViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
-    private val gameRepository: GameRepository,
-    private val myListRepository: MyListRepository,
-    private val userPreferences: UserPreferencesDataStore,
-) : ViewModel() {
+class GameDetailViewModel
+    @Inject
+    constructor(
+        savedStateHandle: SavedStateHandle,
+        private val gameRepository: GameRepository,
+        private val myListRepository: MyListRepository,
+        private val userPreferences: UserPreferencesDataStore,
+    ) : ViewModel() {
+        private val gameId: String = checkNotNull(savedStateHandle["gameId"])
 
-    private val gameId: String = checkNotNull(savedStateHandle["gameId"])
+        private val _uiState = MutableStateFlow(GameDetailUiState())
+        val uiState: StateFlow<GameDetailUiState> = _uiState.asStateFlow()
 
-    private val _uiState = MutableStateFlow(GameDetailUiState())
-    val uiState: StateFlow<GameDetailUiState> = _uiState.asStateFlow()
+        private val _dlcNavEvent = MutableSharedFlow<DlcNavEvent>()
+        val dlcNavEvent: SharedFlow<DlcNavEvent> = _dlcNavEvent.asSharedFlow()
 
-    private val _dlcNavEvent = MutableSharedFlow<DlcNavEvent>()
-    val dlcNavEvent: SharedFlow<DlcNavEvent> = _dlcNavEvent.asSharedFlow()
-
-    init {
-        loadAll()
-        checkIfSaved()
-    }
-
-    fun retry() = loadAll()
-
-    fun onDlcClick(dlc: GameDlc) {
-        viewModelScope.launch {
-            val itadId = dlc.itadGameId
-            if (itadId != null) {
-                _dlcNavEvent.emit(DlcNavEvent.InApp(itadId))
-            } else {
-                _dlcNavEvent.emit(DlcNavEvent.External("https://store.steampowered.com/app/${dlc.appId}/"))
-            }
+        init {
+            loadAll()
+            checkIfSaved()
         }
-    }
 
-    fun onPackageClick(pkg: SteamPackage) {
-        viewModelScope.launch {
-            // Usa o itadGameId resolvido; se não existe no ITAD, navega para o jogo atual (base do pacote)
-            val itadId = pkg.itadGameId ?: gameId
-            _dlcNavEvent.emit(DlcNavEvent.InApp(itadId))
-        }
-    }
+        fun retry() = loadAll()
 
-    private fun checkIfSaved() {
-        viewModelScope.launch {
-            val saved = runCatching { myListRepository.isGameSaved(gameId) }.getOrDefault(false)
-            val ignore = runCatching {
-                userPreferences.getIgnoredKeyshopGameIds().first().contains(gameId)
-            }.getOrDefault(false)
-            _uiState.update { it.copy(isSaved = saved, ignoreKeyshopFromBestPrice = ignore) }
-        }
-    }
-
-    fun toggleIgnoreKeyshop() {
-        val newValue = !_uiState.value.ignoreKeyshopFromBestPrice
-        _uiState.update { it.copy(ignoreKeyshopFromBestPrice = newValue) }
-        viewModelScope.launch {
-            runCatching { userPreferences.setIgnoredKeyshopGameId(gameId, newValue) }
-            // Mantém SavedGameEntity em sincronia para o card da Lista
-            if (_uiState.value.isSaved) {
-                runCatching { myListRepository.updateIgnoreKeyshop(gameId, newValue) }
-            }
-        }
-    }
-
-    fun toggleSave() {
-        val game = _uiState.value.game ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true) }
-            try {
-                if (_uiState.value.isSaved) {
-                    myListRepository.deleteGame(gameId)
-                    _uiState.update { it.copy(isSaved = false, isSaving = false) }
+        fun onDlcClick(dlc: GameDlc) {
+            viewModelScope.launch {
+                val itadId = dlc.itadGameId
+                if (itadId != null) {
+                    _dlcNavEvent.emit(DlcNavEvent.InApp(itadId))
                 } else {
-                    val savedGame = SavedGame(
-                        id = gameId,
-                        gameId = gameId,
-                        title = game.title,
-                        developer = game.developer,
-                        description = game.description,
-                        coverUrl = game.coverUrl,
-                        prices = _uiState.value.prices,
-                        allTimeLow = _uiState.value.allTimeLow,
-                        criticScore = game.criticScore,
-                        criticTier = game.criticTier,
-                        savedAt = Instant.now(),
-                        keyshopPrice = _uiState.value.keyshopPrice?.currentPrice,
-                        keyshopCurrency = _uiState.value.keyshopPrice?.currency,
-                        ignoreKeyshopFromBestPrice = _uiState.value.ignoreKeyshopFromBestPrice,
-                    )
-                    myListRepository.saveMetadata(gameId, savedGame)
-                    myListRepository.savePriceSnapshot(gameId, _uiState.value.prices)
-                    myListRepository.markAsSaved(gameId, Instant.now())
-                    _uiState.update { it.copy(isSaved = true, isSaving = false) }
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "toggleSave failed")
-                _uiState.update { it.copy(isSaving = false) }
-            }
-        }
-    }
-
-    private fun loadAll() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            try {
-                val gameDeferred = async { gameRepository.getGame(gameId) }
-                val pricesDeferred = async { runCatching { gameRepository.getGamePrices(gameId) } }
-                val atlDeferred = async { gameRepository.getAllTimeLow(gameId) }
-                val historyDeferred = async { gameRepository.getPriceHistory(gameId) }
-                val subsDeferred = async { runCatching { gameRepository.getSubscriptions(gameId) }.getOrDefault(emptyList()) }
-                val bundlesDeferred = async { runCatching { gameRepository.getBundles(gameId) }.getOrDefault(emptyList()) }
-
-                val game = gameDeferred.await()
-                val pricesResult = pricesDeferred.await()
-                val atl = atlDeferred.await()
-                val history = historyDeferred.await()
-                val subs = subsDeferred.await()
-                val bundles = bundlesDeferred.await()
-
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        game = game,
-                        prices = pricesResult.getOrDefault(emptyList()),
-                        pricesError = pricesResult.isFailure,
-                        allTimeLow = atl,
-                        priceHistory = history,
-                        subscriptions = subs,
-                        bundles = bundles,
-                    )
-                }
-
-                // Load screenshots, packages, DLCs e keyshop price após dados principais (não bloqueantes)
-                if (game != null) {
-                    loadScreenshots(game)
-                    loadPackages()
-                    loadDlcs()
-                    game.steamAppId?.let { loadKeyshopPrice(it) }
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "GameDetail load failed for id=$gameId")
-                _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar") }
-            }
-        }
-    }
-
-    private fun loadScreenshots(game: Game) {
-        viewModelScope.launch {
-            // Prefer cached screenshotUrls from Room, then try RAWG
-            val cached = game.screenshotUrls
-            if (cached.isNotEmpty()) {
-                _uiState.update { it.copy(screenshots = cached) }
-                return@launch
-            }
-            val fetched = runCatching {
-                gameRepository.getGameScreenshots(gameId, game.title)
-            }.getOrDefault(emptyList())
-            if (fetched.isNotEmpty()) {
-                _uiState.update { it.copy(screenshots = fetched) }
-            }
-        }
-    }
-
-    private fun loadPackages() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isPackagesLoading = true) }
-            val packages = runCatching { gameRepository.getSteamPackages(gameId) }.getOrDefault(emptyList())
-            _uiState.update { it.copy(steamPackages = packages, isPackagesLoading = false) }
-        }
-    }
-
-    private fun loadDlcs() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isDlcsLoading = true) }
-            val dlcs = runCatching { gameRepository.getDlcs(gameId) }.getOrDefault(emptyList())
-            _uiState.update { it.copy(dlcs = dlcs, isDlcsLoading = false) }
-        }
-    }
-
-    private fun loadKeyshopPrice(steamAppId: Int) {
-        viewModelScope.launch {
-            val keyshopEnabled = runCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
-            if (!keyshopEnabled) {
-                _uiState.update { it.copy(isKeyshopLoading = false) }
-                return@launch
-            }
-            _uiState.update { it.copy(isKeyshopLoading = true) }
-            val price = runCatching { gameRepository.getKeyshopPrice(steamAppId) }.getOrNull()
-            _uiState.update { it.copy(keyshopPrice = price, isKeyshopLoading = false) }
-            // Se o jogo estiver salvo, atualiza o preço de keyshop armazenado para o card na lista
-            if (_uiState.value.isSaved) {
-                runCatching {
-                    myListRepository.updateKeyshopPrice(gameId, price?.currentPrice, price?.currency)
+                    _dlcNavEvent.emit(DlcNavEvent.External("https://store.steampowered.com/app/${dlc.appId}/"))
                 }
             }
         }
+
+        fun onPackageClick(pkg: SteamPackage) {
+            viewModelScope.launch {
+                // Usa o itadGameId resolvido; se não existe no ITAD, navega para o jogo atual (base do pacote)
+                val itadId = pkg.itadGameId ?: gameId
+                _dlcNavEvent.emit(DlcNavEvent.InApp(itadId))
+            }
+        }
+
+        private fun checkIfSaved() {
+            viewModelScope.launch {
+                val saved = runCatching { myListRepository.isGameSaved(gameId) }.getOrDefault(false)
+                val ignore =
+                    runCatching {
+                        userPreferences.getIgnoredKeyshopGameIds().first().contains(gameId)
+                    }.getOrDefault(false)
+                _uiState.update { it.copy(isSaved = saved, ignoreKeyshopFromBestPrice = ignore) }
+            }
+        }
+
+        fun toggleIgnoreKeyshop() {
+            val newValue = !_uiState.value.ignoreKeyshopFromBestPrice
+            _uiState.update { it.copy(ignoreKeyshopFromBestPrice = newValue) }
+            viewModelScope.launch {
+                runCatching { userPreferences.setIgnoredKeyshopGameId(gameId, newValue) }
+                // Mantém SavedGameEntity em sincronia para o card da Lista
+                if (_uiState.value.isSaved) {
+                    runCatching { myListRepository.updateIgnoreKeyshop(gameId, newValue) }
+                }
+            }
+        }
+
+        fun toggleSave() {
+            val game = _uiState.value.game ?: return
+            viewModelScope.launch {
+                _uiState.update { it.copy(isSaving = true) }
+                try {
+                    if (_uiState.value.isSaved) {
+                        myListRepository.deleteGame(gameId)
+                        _uiState.update { it.copy(isSaved = false, isSaving = false) }
+                    } else {
+                        val savedGame =
+                            SavedGame(
+                                id = gameId,
+                                gameId = gameId,
+                                title = game.title,
+                                developer = game.developer,
+                                description = game.description,
+                                coverUrl = game.coverUrl,
+                                prices = _uiState.value.prices,
+                                allTimeLow = _uiState.value.allTimeLow,
+                                criticScore = game.criticScore,
+                                criticTier = game.criticTier,
+                                savedAt = Instant.now(),
+                                keyshopPrice = _uiState.value.keyshopPrice?.currentPrice,
+                                keyshopCurrency = _uiState.value.keyshopPrice?.currency,
+                                ignoreKeyshopFromBestPrice = _uiState.value.ignoreKeyshopFromBestPrice,
+                            )
+                        myListRepository.saveMetadata(gameId, savedGame)
+                        myListRepository.savePriceSnapshot(gameId, _uiState.value.prices)
+                        myListRepository.markAsSaved(gameId, Instant.now())
+                        _uiState.update { it.copy(isSaved = true, isSaving = false) }
+                    }
+                } catch (e: Exception) {
+                    Timber.e(e, "toggleSave failed")
+                    _uiState.update { it.copy(isSaving = false) }
+                }
+            }
+        }
+
+        private fun loadAll() {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isLoading = true, error = null) }
+                try {
+                    val gameDeferred = async { gameRepository.getGame(gameId) }
+                    val pricesDeferred = async { runCatching { gameRepository.getGamePrices(gameId) } }
+                    val atlDeferred = async { gameRepository.getAllTimeLow(gameId) }
+                    val historyDeferred = async { gameRepository.getPriceHistory(gameId) }
+                    val subsDeferred = async { runCatching { gameRepository.getSubscriptions(gameId) }.getOrDefault(emptyList()) }
+                    val bundlesDeferred = async { runCatching { gameRepository.getBundles(gameId) }.getOrDefault(emptyList()) }
+
+                    val game = gameDeferred.await()
+                    val pricesResult = pricesDeferred.await()
+                    val atl = atlDeferred.await()
+                    val history = historyDeferred.await()
+                    val subs = subsDeferred.await()
+                    val bundles = bundlesDeferred.await()
+
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            game = game,
+                            prices = pricesResult.getOrDefault(emptyList()),
+                            pricesError = pricesResult.isFailure,
+                            allTimeLow = atl,
+                            priceHistory = history,
+                            subscriptions = subs,
+                            bundles = bundles,
+                        )
+                    }
+
+                    // Load screenshots, packages, DLCs e keyshop price após dados principais (não bloqueantes)
+                    if (game != null) {
+                        loadScreenshots(game)
+                        loadPackages()
+                        loadDlcs()
+                        game.steamAppId?.let { loadKeyshopPrice(it) }
+                    }
+                } catch (e: Exception) {
+                    Timber.e(e, "GameDetail load failed for id=$gameId")
+                    _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar") }
+                }
+            }
+        }
+
+        private fun loadScreenshots(game: Game) {
+            viewModelScope.launch {
+                // Prefer cached screenshotUrls from Room, then try RAWG
+                val cached = game.screenshotUrls
+                if (cached.isNotEmpty()) {
+                    _uiState.update { it.copy(screenshots = cached) }
+                    return@launch
+                }
+                val fetched =
+                    runCatching {
+                        gameRepository.getGameScreenshots(gameId, game.title)
+                    }.getOrDefault(emptyList())
+                if (fetched.isNotEmpty()) {
+                    _uiState.update { it.copy(screenshots = fetched) }
+                }
+            }
+        }
+
+        private fun loadPackages() {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isPackagesLoading = true) }
+                val packages = runCatching { gameRepository.getSteamPackages(gameId) }.getOrDefault(emptyList())
+                _uiState.update { it.copy(steamPackages = packages, isPackagesLoading = false) }
+            }
+        }
+
+        private fun loadDlcs() {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isDlcsLoading = true) }
+                val dlcs = runCatching { gameRepository.getDlcs(gameId) }.getOrDefault(emptyList())
+                _uiState.update { it.copy(dlcs = dlcs, isDlcsLoading = false) }
+            }
+        }
+
+        private fun loadKeyshopPrice(steamAppId: Int) {
+            viewModelScope.launch {
+                val keyshopEnabled = runCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
+                if (!keyshopEnabled) {
+                    _uiState.update { it.copy(isKeyshopLoading = false) }
+                    return@launch
+                }
+                _uiState.update { it.copy(isKeyshopLoading = true) }
+                val price = runCatching { gameRepository.getKeyshopPrice(steamAppId) }.getOrNull()
+                _uiState.update { it.copy(keyshopPrice = price, isKeyshopLoading = false) }
+                // Se o jogo estiver salvo, atualiza o preço de keyshop armazenado para o card na lista
+                if (_uiState.value.isSaved) {
+                    runCatching {
+                        myListRepository.updateKeyshopPrice(gameId, price?.currentPrice, price?.currency)
+                    }
+                }
+            }
+        }
     }
-}

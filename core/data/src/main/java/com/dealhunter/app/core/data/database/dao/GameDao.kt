@@ -7,7 +7,6 @@ import com.dealhunter.app.core.data.database.entity.GameEntity
 
 @Dao
 interface GameDao {
-
     @Upsert
     suspend fun upsert(game: GameEntity)
 
@@ -30,5 +29,8 @@ interface GameDao {
     suspend fun deleteAll()
 
     @Query("UPDATE games SET steamAppId = :steamAppId WHERE id = :gameId AND steamAppId IS NULL")
-    suspend fun updateSteamAppIdIfMissing(gameId: String, steamAppId: Int)
+    suspend fun updateSteamAppIdIfMissing(
+        gameId: String,
+        steamAppId: Int,
+    )
 }

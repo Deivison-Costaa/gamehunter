@@ -10,7 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 
 @Composable
-fun StoresScreen(modifier: Modifier = Modifier, onStoreClick: (String) -> Unit = {}) {
+fun StoresScreen(
+    modifier: Modifier = Modifier,
+    onStoreClick: (String) -> Unit = {},
+) {
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,

@@ -2,7 +2,6 @@ package com.dealhunter.app.feature.mylist.presentation
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +48,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -132,19 +130,26 @@ fun MyListScreen(
                     // Botão de alerta global
                     IconButton(onClick = { viewModel.openGlobalAlertDialog() }) {
                         Icon(
-                            imageVector = if (uiState.globalAlert?.isEnabled == true)
-                                Icons.Default.Notifications
-                            else
-                                Icons.Default.NotificationAdd,
+                            imageVector =
+                                if (uiState.globalAlert?.isEnabled == true) {
+                                    Icons.Default.Notifications
+                                } else {
+                                    Icons.Default.NotificationAdd
+                                },
                             contentDescription = "Alerta global",
-                            tint = if (uiState.globalAlert?.isEnabled == true) CyanAccent
-                            else MaterialTheme.colorScheme.onBackground,
+                            tint =
+                                if (uiState.globalAlert?.isEnabled == true) {
+                                    CyanAccent
+                                } else {
+                                    MaterialTheme.colorScheme.onBackground
+                                },
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ),
             )
         },
         floatingActionButton = {
@@ -247,36 +252,48 @@ private fun SortDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
     ) {
-        val options = listOf(
-            Triple(SortField.DISCOUNT, SortDirection.DESCENDING, "Desconto (maior)"),
-            Triple(SortField.DISCOUNT, SortDirection.ASCENDING, "Desconto (menor)"),
-            Triple(SortField.PRICE, SortDirection.ASCENDING, "Preço (menor)"),
-            Triple(SortField.PRICE, SortDirection.DESCENDING, "Preço (maior)"),
-            Triple(SortField.ALPHABETICAL, SortDirection.ASCENDING, "A - Z"),
-            Triple(SortField.ALPHABETICAL, SortDirection.DESCENDING, "Z - A"),
-        )
+        val options =
+            listOf(
+                Triple(SortField.DISCOUNT, SortDirection.DESCENDING, "Desconto (maior)"),
+                Triple(SortField.DISCOUNT, SortDirection.ASCENDING, "Desconto (menor)"),
+                Triple(SortField.PRICE, SortDirection.ASCENDING, "Preço (menor)"),
+                Triple(SortField.PRICE, SortDirection.DESCENDING, "Preço (maior)"),
+                Triple(SortField.ALPHABETICAL, SortDirection.ASCENDING, "A - Z"),
+                Triple(SortField.ALPHABETICAL, SortDirection.DESCENDING, "Z - A"),
+            )
         options.forEach { (field, direction, label) ->
             val isSelected = field == currentField && direction == currentDirection
             DropdownMenuItem(
                 text = {
                     Text(
                         text = label,
-                        color = if (isSelected) CyanAccent
-                        else MaterialTheme.colorScheme.onSurface,
+                        color =
+                            if (isSelected) {
+                                CyanAccent
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                     )
                 },
                 onClick = { onSortChanged(field, direction) },
-                leadingIcon = if (isSelected) {
-                    {
-                        Icon(
-                            imageVector = if (direction == SortDirection.ASCENDING)
-                                Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
-                            contentDescription = null,
-                            tint = CyanAccent,
-                        )
-                    }
-                } else null,
+                leadingIcon =
+                    if (isSelected) {
+                        {
+                            Icon(
+                                imageVector =
+                                    if (direction == SortDirection.ASCENDING) {
+                                        Icons.Default.ArrowUpward
+                                    } else {
+                                        Icons.Default.ArrowDownward
+                                    },
+                                contentDescription = null,
+                                tint = CyanAccent,
+                            )
+                        }
+                    } else {
+                        null
+                    },
             )
         }
     }
@@ -364,56 +381,66 @@ private fun SavedGameCard(
 ) {
     val cheapest = game.prices.minByOrNull { it.current }
     val keyshopPrice = game.keyshopPrice
-    val useKeyshop = keyshopEnabled &&
-        keyshopPrice != null &&
-        !game.ignoreKeyshopFromBestPrice &&
-        (cheapest == null || keyshopPrice < cheapest.current)
+    val useKeyshop =
+        keyshopEnabled &&
+            keyshopPrice != null &&
+            !game.ignoreKeyshopFromBestPrice &&
+            (cheapest == null || keyshopPrice < cheapest.current)
     val displayPrice = if (useKeyshop) keyshopPrice else cheapest?.current
     val displayCurrency = if (useKeyshop) game.keyshopCurrency ?: "BRL" else cheapest?.currency ?: "BRL"
     val displayStoreName = if (useKeyshop) "Keyshop" else cheapest?.storeName
-    val discount = when {
-        useKeyshop && keyshopPrice != null && cheapest != null && cheapest.regular > 0 ->
-            ((1.0 - keyshopPrice / cheapest.regular) * 100).toInt().coerceAtLeast(0)
-        else -> cheapest?.cut ?: 0
-    }
-    val isStale = game.prices.isNotEmpty() && game.pricesUpdatedAt?.let {
-        System.currentTimeMillis() - it.toEpochMilli() > 24 * 60 * 60 * 1000L
-    } ?: true
+    val discount =
+        when {
+            useKeyshop && keyshopPrice != null && cheapest != null && cheapest.regular > 0 ->
+                ((1.0 - keyshopPrice / cheapest.regular) * 100).toInt().coerceAtLeast(0)
+            else -> cheapest?.cut ?: 0
+        }
+    val isStale =
+        game.prices.isNotEmpty() &&
+            game.pricesUpdatedAt?.let {
+                System.currentTimeMillis() - it.toEpochMilli() > 24 * 60 * 60 * 1000L
+            } ?: true
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onAlertClick,
-            ),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onAlertClick,
+                ),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = SurfaceVariant,
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = SurfaceVariant,
+            ),
     ) {
         Column {
             // ── Image ──────────────────────────────────────
             Box {
                 AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(game.localCoverPath ?: game.coverUrl)
-                        .crossfade(true)
-                        .build(),
+                    model =
+                        ImageRequest
+                            .Builder(LocalContext.current)
+                            .data(game.localCoverPath ?: game.coverUrl)
+                            .crossfade(true)
+                            .build(),
                     contentDescription = game.title,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
                 )
                 // Delete button top-left
                 IconButton(
                     onClick = onDelete,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .size(32.dp)
-                        .padding(4.dp),
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .size(32.dp)
+                            .padding(4.dp),
                 ) {
                     Icon(
                         Icons.Default.BookmarkRemove,
@@ -427,24 +454,30 @@ private fun SavedGameCard(
                     val atlPrice = game.allTimeLow?.price
                     // Quando keyshop é o preço exibido, as flags do ITAD referem-se a lojas
                     // ITAD (não ao keyshop), então usamos apenas a comparação com ATL histórico
-                    val isHot = if (useKeyshop) {
-                        atlPrice != null && displayPrice < atlPrice
-                    } else {
-                        game.prices.any { it.flag == "N" } ||
-                            (atlPrice != null && displayPrice < atlPrice)
-                    }
-                    val isAtl = if (useKeyshop) {
-                        !isHot && (atlPrice != null && displayPrice == atlPrice)
-                    } else {
-                        !isHot && (game.prices.any { it.flag == "H" } ||
-                            (atlPrice != null && displayPrice == atlPrice))
-                    }
+                    val isHot =
+                        if (useKeyshop) {
+                            atlPrice != null && displayPrice < atlPrice
+                        } else {
+                            game.prices.any { it.flag == "N" } ||
+                                (atlPrice != null && displayPrice < atlPrice)
+                        }
+                    val isAtl =
+                        if (useKeyshop) {
+                            !isHot && (atlPrice != null && displayPrice == atlPrice)
+                        } else {
+                            !isHot &&
+                                (
+                                    game.prices.any { it.flag == "H" } ||
+                                        (atlPrice != null && displayPrice == atlPrice)
+                                )
+                        }
                     val isFree = displayPrice == 0.0
                     if (isHot || isAtl || isFree) {
                         Row(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(8.dp),
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(8.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             if (isAtl) DealBadge(BadgeType.ATL)
@@ -456,11 +489,12 @@ private fun SavedGameCard(
                 // Discount badge top-right
                 if (discount > 0) {
                     PriceTag(
-                        price = "-${discount}%",
+                        price = "-$discount%",
                         type = PriceTagType.DISCOUNT,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp),
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp),
                     )
                 }
                 // Alert indicator bottom-right
@@ -469,12 +503,13 @@ private fun SavedGameCard(
                         imageVector = Icons.Default.Notifications,
                         contentDescription = "Promoção no seu alerta",
                         tint = CyanAccent,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(6.dp)
-                            .size(26.dp)
-                            .background(Color(0xCC080B14), CircleShape)
-                            .padding(4.dp),
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(6.dp)
+                                .size(26.dp)
+                                .background(Color(0xCC080B14), CircleShape)
+                                .padding(4.dp),
                     )
                 }
             }
@@ -521,8 +556,12 @@ private fun SavedGameCard(
                     ) {
                         PriceTag(
                             price = PriceFormatter.format(displayPrice, displayCurrency),
-                            type = if (displayPrice == 0.0) PriceTagType.FREE
-                            else PriceTagType.CURRENT,
+                            type =
+                                if (displayPrice == 0.0) {
+                                    PriceTagType.FREE
+                                } else {
+                                    PriceTagType.CURRENT
+                                },
                             style = PriceCardTextStyle,
                         )
                         val regularPrice = cheapest?.regular

@@ -7,7 +7,6 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface OpenCriticApiService {
-
     @GET("game/search")
     suspend fun search(
         @Query("criteria") criteria: String,

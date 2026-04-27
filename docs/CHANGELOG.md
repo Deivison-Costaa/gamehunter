@@ -13,6 +13,21 @@
 
 ---
 
+## [v1.8.2] — 2026-04-27
+
+### Adicionado
+- **ktlint + detekt ativos no build e no CI** (item D.16 do ROADMAP): plugins aplicados em todos os 16 módulos via `subprojects { }` no `build.gradle.kts` raiz; ktlint 1.4.1 (compatível com Kotlin 2.0.21); detekt 1.23.7
+- **Config detekt em `config/detekt/detekt.yml`**: herda defaults, ajusta thresholds (LongMethod=80, LongParameterList=8 ignorando `@Composable`, MaxLineLength=140) e desliga regras barulhentas (`MagicNumber`, `TooManyFunctions`, `WildcardImport` mais permissiva)
+- **`.editorconfig`** na raiz com convenções de estilo + regras opinativas do ktlint desativadas (multiline-expression-wrapping, discouraged-comment-location, property-naming, max-line-length) — ver D.17 para reativar incrementalmente
+- **Baselines do detekt por módulo** (`<module>/detekt-baseline.xml`) para issues legados; CI falha apenas em código novo
+- **CI (`.github/workflows/ci.yml`)**: novos steps `ktlintCheck` e `detekt` antes de `assembleDebug`
+- **Item D.17 no ROADMAP:** reativar as 4 regras opinativas do ktlint uma a uma
+
+### Alterado
+- ROADMAP marca D.16 como ✅; Quick Wins atualizados
+
+---
+
 ## [v1.8.1] — 2026-04-27
 
 ### Adicionado

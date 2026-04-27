@@ -14,36 +14,40 @@ import javax.inject.Singleton
  * Tokens are stored in-memory; call [updateToken] to set/refresh them.
  */
 @Singleton
-class IgdbAuthInterceptor @Inject constructor(
-    private val apiKeyProvider: ApiKeyProvider,
-) : Interceptor {
+class IgdbAuthInterceptor
+    @Inject
+    constructor(
+        private val apiKeyProvider: ApiKeyProvider,
+    ) : Interceptor {
+        private val cachedToken = AtomicReference<String?>(null)
 
-    private val cachedToken = AtomicReference<String?>(null)
-
-    fun updateToken(token: String) {
-        cachedToken.set(token)
-    }
-
-    override fun intercept(chain: Interceptor.Chain): Response {
-        val clientId = runBlocking { apiKeyProvider.getIgdbClientId() }
-        val token = cachedToken.get() ?: runBlocking { apiKeyProvider.getIgdbToken() }
-
-        if (clientId == null || token == null) {
-            Timber.w("IgdbAuthInterceptor: missing credentials, skipping auth headers")
-            return chain.proceed(chain.request())
+        fun updateToken(token: String) {
+            cachedToken.set(token)
         }
 
-        val request = chain.request().newBuilder()
-            .header("Client-ID", clientId)
-            .header("Authorization", "Bearer $token")
-            .build()
+        override fun intercept(chain: Interceptor.Chain): Response {
+            val clientId = runBlocking { apiKeyProvider.getIgdbClientId() }
+            val token = cachedToken.get() ?: runBlocking { apiKeyProvider.getIgdbToken() }
 
-        val response = chain.proceed(request)
+            if (clientId == null || token == null) {
+                Timber.w("IgdbAuthInterceptor: missing credentials, skipping auth headers")
+                return chain.proceed(chain.request())
+            }
 
-        if (response.code == 401) {
-            Timber.w("IGDB returned 401 — token may be expired")
+            val request =
+                chain
+                    .request()
+                    .newBuilder()
+                    .header("Client-ID", clientId)
+                    .header("Authorization", "Bearer $token")
+                    .build()
+
+            val response = chain.proceed(request)
+
+            if (response.code == 401) {
+                Timber.w("IGDB returned 401 — token may be expired")
+            }
+
+            return response
         }
-
-        return response
     }
-}

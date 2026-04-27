@@ -8,7 +8,6 @@ import com.dealhunter.app.core.data.database.entity.PriceHistoryEntity
 
 @Dao
 interface PriceHistoryDao {
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: PriceHistoryEntity)
 

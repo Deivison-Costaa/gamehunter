@@ -42,7 +42,7 @@ Os 5 itens com melhor relação esforço/impacto — comece por eles:
 1. 🔥 **Stores funcional** (Trilha A) — só plugar em endpoints já integrados
 2. 🔥 **App Shortcuts dinâmicos** (Trilha C) — 1 dia de trabalho, melhora UX
 3. 🔥 **Material You / cores dinâmicas** (Trilha C) — diferencial visual em Android 12+
-4. 🔥 **Ativar ktlint + detekt** (Trilha D — D.16) — completa o gate de CI já existente
+4. ✅ ~~**Ativar ktlint + detekt** (Trilha D — D.16)~~ — concluído em v1.8.2
 5. 🔥 **Compartilhar deal** (Trilha C) — viralidade orgânica via Share Sheet
 
 > ✅ **Já concluído:** D.1 — CI/CD GitHub Actions (v1.8.1, 2026-04-27)
@@ -355,7 +355,7 @@ suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
 
 **Status:** Concluído em 2026-04-27. Workflow em `.github/workflows/ci.yml` rodando `testDebugUnitTest` + `assembleDebug` em cada PR e push para master. Templates de PR e issue adicionados em `.github/`.
 
-**Próximo passo relacionado:** D.16 (ativar ktlint + detekt) para completar o gate.
+**Próximo passo relacionado:** ✅ D.16 concluído em v1.8.2; ver D.17 para reativar regras opinativas.
 
 ---
 
@@ -479,18 +479,30 @@ suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
 
 ---
 
-### D.16 — Ativar ktlint + detekt no build 🟢🔥
+### D.16 — Ativar ktlint + detekt no build ✅
 
-**Estado:** Plugins declarados em `gradle/libs.versions.toml` (versions `12.1.2` e `1.23.7`) e referenciados no root `build.gradle.kts` com `apply false`, mas **nunca aplicados** em nenhum módulo. CONTRIBUTING menciona `./gradlew ktlintCheck` mas o comando hoje falha.
+**Implementado em v1.8.2 ([PR #4](https://github.com/Deivison-Costaa/gamehunter/pull/4)):**
 
-**O que fazer:**
-1. Aplicar `id("org.jlleitschuh.gradle.ktlint")` e `id("io.gitlab.arturbosch.detekt")` em todos os módulos (root `subprojects { ... }` ou plugin de convenção)
-2. Configurar `detekt.yml` com regras coerentes (herdar default + ajustes)
-3. Rodar uma vez e corrigir issues (ou marcar como warnings iniciais)
-4. Adicionar steps `ktlintCheck` e `detekt` ao `.github/workflows/ci.yml`
-5. Atualizar CONTRIBUTING removendo o disclaimer de "configurados" (porque agora estarão de verdade)
+- Plugins ktlint (12.1.2, com runtime ktlint 1.4.1) e detekt (1.23.7) aplicados via `subprojects { }` no `build.gradle.kts` raiz
+- Config detekt em `config/detekt/detekt.yml` (herda defaults + ajusta thresholds e desabilita regras barulhentas como `MagicNumber` e `TooManyFunctions`)
+- `.editorconfig` na raiz com convenções de estilo + 4 regras opinativas do ktlint desativadas (ver D.17)
+- Baselines do detekt por módulo (`<module>/detekt-baseline.xml`) para issues legados
+- CI atualizado com steps `ktlintCheck` e `detekt` antes de `assembleDebug`
 
-**Esforço:** 4-8 horas (dependendo de quantos issues aparecerem na primeira execução)
+---
+
+### D.17 — Reativar regras opinativas do ktlint 🟢
+
+**Estado:** No PR de ativação (D.16), as 4 regras a seguir foram **temporariamente desativadas** no `.editorconfig` para evitar refactor massivo do legado:
+
+- `ktlint_standard_multiline-expression-wrapping`
+- `ktlint_standard_discouraged-comment-location`
+- `ktlint_standard_property-naming`
+- `ktlint_standard_max-line-length`
+
+**O que fazer:** reativar uma de cada vez, corrigindo violações em PR separado por regra. Ordem sugerida (menos invasiva → mais): `max-line-length` → `property-naming` → `discouraged-comment-location` → `multiline-expression-wrapping`.
+
+**Esforço:** 1-2h por regra.
 
 ---
 

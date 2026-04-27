@@ -16,7 +16,6 @@ import timber.log.Timber
  * Usa START_STICKY para reiniciar automaticamente se o sistema matar o processo.
  */
 class PriceMonitorService : Service() {
-
     companion object {
         private const val NOTIFICATION_ID = 3001
 
@@ -39,7 +38,11 @@ class PriceMonitorService : Service() {
         startForegroundNotification()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         Timber.d("PriceMonitorService: onStartCommand")
         return START_STICKY
     }
@@ -52,14 +55,16 @@ class PriceMonitorService : Service() {
     }
 
     private fun startForegroundNotification() {
-        val notification = NotificationCompat.Builder(this, PriceAlertNotificationChannel.WORKER_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("GameHunter")
-            .setContentText("Monitorando preços de jogos")
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setSilent(true)
-            .setOngoing(true)
-            .build()
+        val notification =
+            NotificationCompat
+                .Builder(this, PriceAlertNotificationChannel.WORKER_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("GameHunter")
+                .setContentText("Monitorando preços de jogos")
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setSilent(true)
+                .setOngoing(true)
+                .build()
 
         ServiceCompat.startForeground(
             this,

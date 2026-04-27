@@ -9,7 +9,6 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface RawgApiService {
-
     @GET("games")
     suspend fun searchGames(
         @Query("search") search: String,

@@ -60,9 +60,10 @@ fun ApiKeyCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            ),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Header
@@ -107,8 +108,12 @@ fun ApiKeyCard(
                         onValueChange = { keyInput = it },
                         label = { Text("API Key") },
                         modifier = Modifier.fillMaxWidth(),
-                        visualTransformation = if (showKey) VisualTransformation.None
-                        else PasswordVisualTransformation(),
+                        visualTransformation =
+                            if (showKey) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
                         trailingIcon = {
                             IconButton(onClick = { showKey = !showKey }) {
                                 Icon(
@@ -150,24 +155,27 @@ fun ApiKeyCard(
 @Composable
 private fun StatusIndicator(status: ApiKeyStatus) {
     when (status) {
-        ApiKeyStatus.VALID -> Icon(
-            Icons.Default.CheckCircle,
-            contentDescription = "Válida",
-            tint = Color(0xFF00E5C8),
-            modifier = Modifier.size(20.dp),
-        )
-        ApiKeyStatus.INVALID -> Icon(
-            Icons.Default.Error,
-            contentDescription = "Inválida",
-            tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(20.dp),
-        )
+        ApiKeyStatus.VALID ->
+            Icon(
+                Icons.Default.CheckCircle,
+                contentDescription = "Válida",
+                tint = Color(0xFF00E5C8),
+                modifier = Modifier.size(20.dp),
+            )
+        ApiKeyStatus.INVALID ->
+            Icon(
+                Icons.Default.Error,
+                contentDescription = "Inválida",
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp),
+            )
         ApiKeyStatus.VALIDATING -> CircularProgressIndicator(modifier = Modifier.size(20.dp))
-        ApiKeyStatus.UNCONFIGURED -> Icon(
-            Icons.Default.Error,
-            contentDescription = "Não configurada",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
+        ApiKeyStatus.UNCONFIGURED ->
+            Icon(
+                Icons.Default.Error,
+                contentDescription = "Não configurada",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
     }
 }

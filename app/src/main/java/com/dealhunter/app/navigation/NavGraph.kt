@@ -13,9 +13,9 @@ import com.dealhunter.app.feature.deals.presentation.DealsScreen
 import com.dealhunter.app.feature.freegames.presentation.FreeGamesScreen
 import com.dealhunter.app.feature.gamedetail.presentation.GameDetailScreen
 import com.dealhunter.app.feature.home.presentation.HomeScreen
-import com.dealhunter.app.feature.search.presentation.SearchScreen
 import com.dealhunter.app.feature.mediaviewer.presentation.MediaViewerScreen
 import com.dealhunter.app.feature.mylist.presentation.MyListScreen
+import com.dealhunter.app.feature.search.presentation.SearchScreen
 import com.dealhunter.app.feature.settings.presentation.SettingsScreen
 import com.dealhunter.app.feature.stores.presentation.StoresScreen
 import com.dealhunter.app.feature.wishlist.presentation.WishlistScreen
@@ -57,11 +57,12 @@ fun DealHunterNavGraph(
 
         composable(
             route = Screen.Deals.route,
-            deepLinks = listOf(
-                navDeepLink {
-                    uriPattern = "${DEEP_LINK_BASE}deals?store={storeId}&minDiscount={value}"
-                }
-            ),
+            deepLinks =
+                listOf(
+                    navDeepLink {
+                        uriPattern = "${DEEP_LINK_BASE}deals?store={storeId}&minDiscount={value}"
+                    },
+                ),
         ) {
             DealsScreen(
                 onGameClick = { gameId ->
@@ -96,13 +97,15 @@ fun DealHunterNavGraph(
 
         composable(
             route = Screen.GameDetail.route,
-            arguments = listOf(
-                navArgument("gameId") { type = NavType.StringType },
-            ),
-            deepLinks = listOf(
-                navDeepLink { uriPattern = "${DEEP_LINK_BASE}game/{gameId}" },
-                navDeepLink { uriPattern = "${DEEP_LINK_BASE}price-alert/{gameId}" },
-            ),
+            arguments =
+                listOf(
+                    navArgument("gameId") { type = NavType.StringType },
+                ),
+            deepLinks =
+                listOf(
+                    navDeepLink { uriPattern = "${DEEP_LINK_BASE}game/{gameId}" },
+                    navDeepLink { uriPattern = "${DEEP_LINK_BASE}price-alert/{gameId}" },
+                ),
         ) { backStackEntry ->
             val gameId = backStackEntry.arguments?.getString("gameId") ?: return@composable
             GameDetailScreen(
@@ -119,13 +122,18 @@ fun DealHunterNavGraph(
 
         composable(
             route = Screen.MediaViewer.route,
-            arguments = listOf(
-                navArgument("gameId") { type = NavType.StringType },
-                navArgument("mediaIndex") { type = NavType.IntType; defaultValue = 0 },
-            ),
-            deepLinks = listOf(
-                navDeepLink { uriPattern = "${DEEP_LINK_BASE}game/{gameId}/media/{mediaIndex}" },
-            ),
+            arguments =
+                listOf(
+                    navArgument("gameId") { type = NavType.StringType },
+                    navArgument("mediaIndex") {
+                        type = NavType.IntType
+                        defaultValue = 0
+                    },
+                ),
+            deepLinks =
+                listOf(
+                    navDeepLink { uriPattern = "${DEEP_LINK_BASE}game/{gameId}/media/{mediaIndex}" },
+                ),
         ) { backStackEntry ->
             val gameId = backStackEntry.arguments?.getString("gameId") ?: return@composable
             val mediaIndex = backStackEntry.arguments?.getInt("mediaIndex") ?: 0
@@ -153,10 +161,11 @@ fun DealHunterNavGraph(
 
         composable(
             route = Screen.Settings.route,
-            deepLinks = listOf(
-                navDeepLink { uriPattern = "${DEEP_LINK_BASE}settings/api-keys" },
-                navDeepLink { uriPattern = "${DEEP_LINK_BASE}settings/notifications" },
-            ),
+            deepLinks =
+                listOf(
+                    navDeepLink { uriPattern = "${DEEP_LINK_BASE}settings/api-keys" },
+                    navDeepLink { uriPattern = "${DEEP_LINK_BASE}settings/notifications" },
+                ),
         ) {
             SettingsScreen(onBackClick = { navController.popBackStack() })
         }

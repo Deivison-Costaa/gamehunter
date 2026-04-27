@@ -42,37 +42,38 @@ data class MatchingDeal(
 )
 
 @HiltWorker
-class PriceAlertWorker @AssistedInject constructor(
-    @Assisted context: Context,
-    @Assisted params: WorkerParameters,
-    private val savedGameDao: SavedGameDao,
-    private val priceAlertRepository: PriceAlertRepository,
-    private val itadApiService: ItadApiService,
-    private val alertLogDao: AlertLogDao,
-    private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase,
-    private val notifier: PriceAlertNotifier,
-) : CoroutineWorker(context, params) {
-
-    companion object {
-        const val KEY_BYPASS_DEDUP = "bypass_dedup"
-        private const val WORKER_NOTIFICATION_ID = 2001
-    }
-
-    override suspend fun getForegroundInfo(): ForegroundInfo {
-        val notification = buildWorkerNotification()
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(
-                WORKER_NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-            )
-        } else {
-            ForegroundInfo(WORKER_NOTIFICATION_ID, notification)
+class PriceAlertWorker
+    @AssistedInject
+    constructor(
+        @Assisted context: Context,
+        @Assisted params: WorkerParameters,
+        private val savedGameDao: SavedGameDao,
+        private val priceAlertRepository: PriceAlertRepository,
+        private val itadApiService: ItadApiService,
+        private val alertLogDao: AlertLogDao,
+        private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase,
+        private val notifier: PriceAlertNotifier,
+    ) : CoroutineWorker(context, params) {
+        companion object {
+            const val KEY_BYPASS_DEDUP = "bypass_dedup"
+            private const val WORKER_NOTIFICATION_ID = 2001
         }
-    }
 
-    private fun buildWorkerNotification(): Notification =
-        NotificationCompat.Builder(applicationContext, PriceAlertNotificationChannel.WORKER_CHANNEL_ID)
+        override suspend fun getForegroundInfo(): ForegroundInfo {
+            val notification = buildWorkerNotification()
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ForegroundInfo(
+                    WORKER_NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                )
+            } else {
+                ForegroundInfo(WORKER_NOTIFICATION_ID, notification)
+            }
+        }
+
+        private fun buildWorkerNotification(): Notification = NotificationCompat
+            .Builder(applicationContext, PriceAlertNotificationChannel.WORKER_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("GameHunter")
             .setContentText("Verificando preços...")
@@ -80,202 +81,235 @@ class PriceAlertWorker @AssistedInject constructor(
             .setSilent(true)
             .build()
 
-    override suspend fun doWork(): Result = runCatching {
-        val bypassDedup = inputData.getBoolean(KEY_BYPASS_DEDUP, false)
-        val allGames = savedGameDao.getAllOnce()
-        if (allGames.isEmpty()) {
-            Timber.d("PriceAlertWorker: nenhum jogo salvo, encerrando")
-            return Result.success()
-        }
-        Timber.d("PriceAlertWorker: %d jogos salvos encontrados", allGames.size)
+        override suspend fun doWork(): Result = runCatching {
+            val bypassDedup = inputData.getBoolean(KEY_BYPASS_DEDUP, false)
+            val allGames = savedGameDao.getAllOnce()
+            if (allGames.isEmpty()) {
+                Timber.d("PriceAlertWorker: nenhum jogo salvo, encerrando")
+                return Result.success()
+            }
+            Timber.d("PriceAlertWorker: %d jogos salvos encontrados", allGames.size)
 
-        val globalAlert = priceAlertRepository.getGlobalAlert().first()
-        val perGameAlerts = priceAlertRepository.getAllGameAlertsOnce()
-            .associateBy { it.gameId }
+            val globalAlert = priceAlertRepository.getGlobalAlert().first()
+            val perGameAlerts =
+                priceAlertRepository
+                    .getAllGameAlertsOnce()
+                    .associateBy { it.gameId }
 
-        val effectiveAlerts = allGames.mapNotNull { game ->
-            val alert = perGameAlerts[game.gameId] ?: globalAlert ?: return@mapNotNull null
-            if (!alert.isEnabled) return@mapNotNull null
-            game.gameId to alert
-        }.toMap()
+            val effectiveAlerts =
+                allGames
+                    .mapNotNull { game ->
+                        val alert = perGameAlerts[game.gameId] ?: globalAlert ?: return@mapNotNull null
+                        if (!alert.isEnabled) return@mapNotNull null
+                        game.gameId to alert
+                    }.toMap()
 
-        val recentlyNotified = if (bypassDedup) emptySet() else {
-            alertLogDao.getRecent(System.currentTimeMillis() - DEDUP_WINDOW_MS)
-                .map { it.gameId }
-                .toSet()
-        }
+            val recentlyNotified =
+                if (bypassDedup) {
+                    emptySet()
+                } else {
+                    alertLogDao
+                        .getRecent(System.currentTimeMillis() - DEDUP_WINDOW_MS)
+                        .map { it.gameId }
+                        .toSet()
+                }
 
-        val allMatches = mutableListOf<MatchingDeal>()
+            val allMatches = mutableListOf<MatchingDeal>()
 
-        // 1) Verificar alertas e atualizar cache dos jogos COM alerta
-        if (effectiveAlerts.isNotEmpty()) {
-            Timber.d("PriceAlertWorker: verificando alertas para %d jogos", effectiveAlerts.size)
-            val byStoreFilter = effectiveAlerts.entries
-                .groupBy { (_, alert) -> alert.storeIds.sorted() }
+            // 1) Verificar alertas e atualizar cache dos jogos COM alerta
+            if (effectiveAlerts.isNotEmpty()) {
+                Timber.d("PriceAlertWorker: verificando alertas para %d jogos", effectiveAlerts.size)
+                val byStoreFilter =
+                    effectiveAlerts.entries
+                        .groupBy { (_, alert) -> alert.storeIds.sorted() }
 
-            for ((storeIds, entries) in byStoreFilter) {
-                // KEYSHOP_STORE_ID (-1) é um sentinela interno — não é um ID de loja do ITAD
-                val itadStoreIds = storeIds.filter { it != KEYSHOP_STORE_ID }
-                val shopsParam = itadStoreIds.takeIf { it.isNotEmpty() }?.joinToString(",")
-                val gameIds = entries.map { (gameId, _) -> gameId }
+                for ((storeIds, entries) in byStoreFilter) {
+                    // KEYSHOP_STORE_ID (-1) é um sentinela interno — não é um ID de loja do ITAD
+                    val itadStoreIds = storeIds.filter { it != KEYSHOP_STORE_ID }
+                    val shopsParam = itadStoreIds.takeIf { it.isNotEmpty() }?.joinToString(",")
+                    val gameIds = entries.map { (gameId, _) -> gameId }
 
-                gameIds.chunked(BATCH_SIZE).forEach { batch ->
+                    gameIds.chunked(BATCH_SIZE).forEach { batch ->
+                        runCatching {
+                            val prices =
+                                itadApiService.getPrices(
+                                    country = "BR",
+                                    vouchers = true,
+                                    shops = shopsParam,
+                                    ids = batch,
+                                )
+
+                            for (priceDto in prices) {
+                                val alert = effectiveAlerts[priceDto.id] ?: continue
+                                val freshPrices =
+                                    priceDto
+                                        .toPriceList()
+                                        .filter { p ->
+                                            !p.storeName.contains("Epic", ignoreCase = true) &&
+                                                (p.drm.isEmpty() || p.drm.contains("Steam", ignoreCase = true))
+                                        }
+
+                                if (freshPrices.isNotEmpty()) {
+                                    savedGameDao.updatePrices(priceDto.id, serializePrices(freshPrices), System.currentTimeMillis())
+                                }
+
+                                if (priceDto.id in recentlyNotified) continue
+
+                                val game = allGames.find { it.gameId == priceDto.id } ?: continue
+                                val pricesForAlert = freshPrices.withKeyshop(game.keyshopPrice, game.keyshopCurrency)
+                                val matching = checkPriceAlertsUseCase(pricesForAlert, alert)
+                                if (matching.isEmpty()) continue
+
+                                val bestDeal = matching.minByOrNull { it.current } ?: continue
+
+                                allMatches +=
+                                    MatchingDeal(
+                                        gameId = priceDto.id,
+                                        gameTitle = game.title,
+                                        price = bestDeal.current,
+                                        storeName = bestDeal.storeName,
+                                        storeId = bestDeal.storeId,
+                                        discount = bestDeal.cut,
+                                        dealUrl = bestDeal.url,
+                                        alert = alert,
+                                        currency = bestDeal.currency,
+                                    )
+                            }
+                        }.onFailure { Timber.e(it, "Erro ao verificar preços para batch $batch") }
+                    }
+                }
+            }
+
+            // 2) Atualizar cache de preços dos jogos SEM alerta (ou sem nenhum alerta configurado)
+            val refreshedIds = effectiveAlerts.keys
+            val remainingGames = allGames.filter { it.gameId !in refreshedIds }
+            if (remainingGames.isNotEmpty()) {
+                Timber.d("PriceAlertWorker: atualizando cache de %d jogos sem alerta", remainingGames.size)
+                remainingGames.map { it.gameId }.chunked(BATCH_SIZE).forEach { batch ->
                     runCatching {
-                        val prices = itadApiService.getPrices(
-                            country = "BR",
-                            vouchers = true,
-                            shops = shopsParam,
-                            ids = batch,
-                        )
-
-                        for (priceDto in prices) {
-                            val alert = effectiveAlerts[priceDto.id] ?: continue
-                            val freshPrices = priceDto.toPriceList()
-                                .filter { p ->
+                        val batchPrices =
+                            itadApiService.getPrices(
+                                country = "BR",
+                                deals = true,
+                                vouchers = true,
+                                ids = batch,
+                            )
+                        for (priceDto in batchPrices) {
+                            val freshPrices =
+                                priceDto.toPriceList().filter { p ->
                                     !p.storeName.contains("Epic", ignoreCase = true) &&
                                         (p.drm.isEmpty() || p.drm.contains("Steam", ignoreCase = true))
                                 }
-
                             if (freshPrices.isNotEmpty()) {
                                 savedGameDao.updatePrices(priceDto.id, serializePrices(freshPrices), System.currentTimeMillis())
                             }
-
-                            if (priceDto.id in recentlyNotified) continue
-
-                            val game = allGames.find { it.gameId == priceDto.id } ?: continue
-                            val pricesForAlert = freshPrices.withKeyshop(game.keyshopPrice, game.keyshopCurrency)
-                            val matching = checkPriceAlertsUseCase(pricesForAlert, alert)
-                            if (matching.isEmpty()) continue
-
-                            val bestDeal = matching.minByOrNull { it.current } ?: continue
-
-                            allMatches += MatchingDeal(
-                                gameId = priceDto.id,
-                                gameTitle = game.title,
-                                price = bestDeal.current,
-                                storeName = bestDeal.storeName,
-                                storeId = bestDeal.storeId,
-                                discount = bestDeal.cut,
-                                dealUrl = bestDeal.url,
-                                alert = alert,
-                                currency = bestDeal.currency,
-                            )
                         }
-                    }.onFailure { Timber.e(it, "Erro ao verificar preços para batch $batch") }
+                    }.onFailure { Timber.e(it, "Erro ao atualizar preços para batch sem alertas") }
                 }
             }
-        }
 
-        // 2) Atualizar cache de preços dos jogos SEM alerta (ou sem nenhum alerta configurado)
-        val refreshedIds = effectiveAlerts.keys
-        val remainingGames = allGames.filter { it.gameId !in refreshedIds }
-        if (remainingGames.isNotEmpty()) {
-            Timber.d("PriceAlertWorker: atualizando cache de %d jogos sem alerta", remainingGames.size)
-            remainingGames.map { it.gameId }.chunked(BATCH_SIZE).forEach { batch ->
-                runCatching {
-                    val batchPrices = itadApiService.getPrices(
-                        country = "BR",
-                        deals = true,
-                        vouchers = true,
-                        ids = batch,
-                    )
-                    for (priceDto in batchPrices) {
-                        val freshPrices = priceDto.toPriceList().filter { p ->
-                            !p.storeName.contains("Epic", ignoreCase = true) &&
-                                (p.drm.isEmpty() || p.drm.contains("Steam", ignoreCase = true))
-                        }
-                        if (freshPrices.isNotEmpty()) {
-                            savedGameDao.updatePrices(priceDto.id, serializePrices(freshPrices), System.currentTimeMillis())
-                        }
+            // 3) Atualizar allTimeLow de todos os jogos
+            runCatching {
+                val allIds = allGames.map { it.gameId }
+                val historyLows =
+                    allIds.chunked(BATCH_SIZE).flatMap { chunk ->
+                        itadApiService.getHistoryLow(ids = chunk)
                     }
-                }.onFailure { Timber.e(it, "Erro ao atualizar preços para batch sem alertas") }
-            }
-        }
-
-        // 3) Atualizar allTimeLow de todos os jogos
-        runCatching {
-            val allIds = allGames.map { it.gameId }
-            val historyLows = allIds.chunked(BATCH_SIZE).flatMap { chunk ->
-                itadApiService.getHistoryLow(ids = chunk)
-            }
-            for (hl in historyLows) {
-                val low = hl.low ?: continue
-                val dateMs = try {
-                    java.time.Instant.parse(low.timestamp).toEpochMilli()
-                } catch (_: Exception) { 0L }
-                val atlJson = Json.encodeToString(mapOf(
-                    "price" to low.price.amount.toString(),
-                    "date" to dateMs.toString(),
-                    "storeName" to low.shop.name,
-                    "cut" to low.cut.toString(),
-                ))
-                savedGameDao.updateAllTimeLow(hl.id, atlJson)
-            }
-        }.onFailure { Timber.w(it, "Erro ao atualizar allTimeLow") }
-
-        // 4) Enviar notificações dos matches encontrados
-        if (allMatches.isNotEmpty()) {
-            Timber.d("PriceAlertWorker: %d ofertas encontradas, notificando", allMatches.size)
-            notifier.notifyDeals(allMatches)
-
-            if (!bypassDedup) {
-                allMatches.forEach { match ->
-                    alertLogDao.insert(
-                        AlertLogEntity(
-                            gameId = match.gameId,
-                            gameName = match.gameTitle,
-                            currentPrice = match.price,
-                            storeName = match.storeName,
-                            storeId = match.storeId,
-                            alertType = match.alert.alertType.name,
-                            threshold = match.alert.threshold,
-                            discount = match.discount,
-                            dealUrl = match.dealUrl,
+                for (hl in historyLows) {
+                    val low = hl.low ?: continue
+                    val dateMs =
+                        try {
+                            java.time.Instant
+                                .parse(low.timestamp)
+                                .toEpochMilli()
+                        } catch (_: Exception) {
+                            0L
+                        }
+                    val atlJson =
+                        Json.encodeToString(
+                            mapOf(
+                                "price" to low.price.amount.toString(),
+                                "date" to dateMs.toString(),
+                                "storeName" to low.shop.name,
+                                "cut" to low.cut.toString(),
+                            ),
                         )
-                    )
+                    savedGameDao.updateAllTimeLow(hl.id, atlJson)
                 }
+            }.onFailure { Timber.w(it, "Erro ao atualizar allTimeLow") }
+
+            // 4) Enviar notificações dos matches encontrados
+            if (allMatches.isNotEmpty()) {
+                Timber.d("PriceAlertWorker: %d ofertas encontradas, notificando", allMatches.size)
+                notifier.notifyDeals(allMatches)
+
+                if (!bypassDedup) {
+                    allMatches.forEach { match ->
+                        alertLogDao.insert(
+                            AlertLogEntity(
+                                gameId = match.gameId,
+                                gameName = match.gameTitle,
+                                currentPrice = match.price,
+                                storeName = match.storeName,
+                                storeId = match.storeId,
+                                alertType = match.alert.alertType.name,
+                                threshold = match.alert.threshold,
+                                discount = match.discount,
+                                dealUrl = match.dealUrl,
+                            ),
+                        )
+                    }
+                }
+            } else {
+                Timber.d("PriceAlertWorker: nenhuma oferta corresponde aos alertas")
             }
-        } else {
-            Timber.d("PriceAlertWorker: nenhuma oferta corresponde aos alertas")
+
+            Timber.d("PriceAlertWorker: concluído com sucesso")
+            Result.success()
+        }.getOrElse { e ->
+            Timber.e(e, "PriceAlertWorker falhou")
+            Result.retry()
         }
 
-        Timber.d("PriceAlertWorker: concluído com sucesso")
-        Result.success()
-    }.getOrElse { e ->
-        Timber.e(e, "PriceAlertWorker falhou")
-        Result.retry()
-    }
+        private fun List<Price>.withKeyshop(
+            keyshopPrice: Double?,
+            keyshopCurrency: String?,
+        ): List<Price> {
+            val kp = keyshopPrice ?: return this
+            val cheapestRegular = minByOrNull { it.current }?.regular ?: 0.0
+            val regular =
+                if (cheapestRegular > 0) {
+                    cheapestRegular
+                } else {
+                    firstOrNull { it.regular > 0 }?.regular ?: kp
+                }
+            val cut = if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceIn(0, 100) else 0
+            return this +
+                Price(
+                    current = kp,
+                    regular = regular,
+                    cut = cut,
+                    storeName = "Keyshop",
+                    storeId = "keyshop",
+                    url = "",
+                    currency = keyshopCurrency ?: "BRL",
+                )
+        }
 
-    private fun List<Price>.withKeyshop(keyshopPrice: Double?, keyshopCurrency: String?): List<Price> {
-        val kp = keyshopPrice ?: return this
-        val cheapestRegular = minByOrNull { it.current }?.regular ?: 0.0
-        val regular = if (cheapestRegular > 0) cheapestRegular
-                      else firstOrNull { it.regular > 0 }?.regular ?: kp
-        val cut = if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceIn(0, 100) else 0
-        return this + Price(
-            current = kp,
-            regular = regular,
-            cut = cut,
-            storeName = "Keyshop",
-            storeId = "keyshop",
-            url = "",
-            currency = keyshopCurrency ?: "BRL",
+        private fun serializePrices(prices: List<Price>): String = Json.encodeToString(
+            prices.map { p ->
+                mapOf(
+                    "current" to p.current.toString(),
+                    "regular" to p.regular.toString(),
+                    "cut" to p.cut.toString(),
+                    "storeName" to p.storeName,
+                    "storeId" to p.storeId,
+                    "url" to p.url,
+                    "drm" to p.drm,
+                    "currency" to p.currency,
+                    "voucher" to (p.voucher ?: ""),
+                    "flag" to (p.flag ?: ""),
+                )
+            },
         )
     }
-
-    private fun serializePrices(prices: List<Price>): String =
-        Json.encodeToString(prices.map { p ->
-            mapOf(
-                "current" to p.current.toString(),
-                "regular" to p.regular.toString(),
-                "cut" to p.cut.toString(),
-                "storeName" to p.storeName,
-                "storeId" to p.storeId,
-                "url" to p.url,
-                "drm" to p.drm,
-                "currency" to p.currency,
-                "voucher" to (p.voucher ?: ""),
-                "flag" to (p.flag ?: ""),
-            )
-        })
-}

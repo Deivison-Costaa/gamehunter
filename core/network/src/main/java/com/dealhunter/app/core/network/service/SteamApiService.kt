@@ -8,7 +8,6 @@ import retrofit2.http.GET
 import retrofit2.http.Query
 
 interface SteamApiService {
-
     @GET("IMarketingMessagesService/GetActiveMarketingMessages/v1/")
     suspend fun getActiveMarketingMessages(
         @Query("input_json") inputJson: String,

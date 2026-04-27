@@ -5,8 +5,10 @@ import java.util.Currency
 import java.util.Locale
 
 object PriceFormatter {
-
-    fun format(amount: Double, currencyCode: String = "BRL"): String {
+    fun format(
+        amount: Double,
+        currencyCode: String = "BRL",
+    ): String {
         if (amount == 0.0) return "GRÁTIS"
         return try {
             val currency = Currency.getInstance(currencyCode)

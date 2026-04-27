@@ -1,0 +1,25 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:DealsPagingSource.kt$DealsPagingSource$private suspend fun enrichWithKeyshop(deals: List&lt;Deal&gt;): List&lt;Deal&gt;</ID>
+    <ID>CyclomaticComplexMethod:GameRepositoryImpl.kt$GameRepositoryImpl$override suspend fun getDlcs(gameId: String): List&lt;GameDlc&gt;</ID>
+    <ID>CyclomaticComplexMethod:PopularDealsPagingSource.kt$PopularDealsPagingSource$override suspend fun load(params: LoadParams&lt;Int&gt;): LoadResult&lt;Int, Deal&gt;</ID>
+    <ID>CyclomaticComplexMethod:PopularDealsPagingSource.kt$PopularDealsPagingSource$private suspend fun enrichWithKeyshop(deals: List&lt;Deal&gt;): List&lt;Deal&gt;</ID>
+    <ID>LargeClass:GameRepositoryImpl.kt$GameRepositoryImpl : GameRepository</ID>
+    <ID>LongMethod:GameRepositoryImpl.kt$GameRepositoryImpl$override suspend fun getCoupons(): List&lt;StoreCoupons&gt;</ID>
+    <ID>LongMethod:GameRepositoryImpl.kt$GameRepositoryImpl$override suspend fun getDlcs(gameId: String): List&lt;GameDlc&gt;</ID>
+    <ID>LongMethod:GameRepositoryImpl.kt$GameRepositoryImpl$override suspend fun getSteamPackages(gameId: String): List&lt;SteamPackage&gt;</ID>
+    <ID>LongMethod:PopularDealsPagingSource.kt$PopularDealsPagingSource$override suspend fun load(params: LoadParams&lt;Int&gt;): LoadResult&lt;Int, Deal&gt;</ID>
+    <ID>LongParameterList:GameRepositoryImpl.kt$GameRepositoryImpl$( private val itadApiService: ItadApiService, private val rawgApiService: RawgApiService, private val steamStoreApiService: SteamStoreApiService, private val epicService: EpicFreeGamesApiService, private val f2pService: FreeToGameApiService, private val gamerPowerService: GamerPowerApiService, private val ggDealsApiService: GgDealsApiService, private val apiKeyDataStore: ApiKeyDataStore, private val gameDao: GameDao, private val dealDao: DealDao, private val userPreferences: UserPreferencesDataStore, )</ID>
+    <ID>LoopWithTooManyJumpStatements:GameRepositoryImpl.kt$GameRepositoryImpl$for</ID>
+    <ID>MaxLineLength:Converters.kt$Converters$fun</ID>
+    <ID>MaxLineLength:PriceAlertRepositoryImpl.kt$PriceAlertRepositoryImpl$override</ID>
+    <ID>ReturnCount:DealsPagingSource.kt$DealsPagingSource$private suspend fun enrichWithKeyshop(deals: List&lt;Deal&gt;): List&lt;Deal&gt;</ID>
+    <ID>ReturnCount:GameRepositoryImpl.kt$GameRepositoryImpl$override suspend fun getDlcs(gameId: String): List&lt;GameDlc&gt;</ID>
+    <ID>ReturnCount:GameRepositoryImpl.kt$GameRepositoryImpl$override suspend fun getSteamPackages(gameId: String): List&lt;SteamPackage&gt;</ID>
+    <ID>ReturnCount:GameRepositoryImpl.kt$GameRepositoryImpl$private suspend fun enrichDealsWithKeyshopPrice(deals: List&lt;Deal&gt;): List&lt;Deal&gt;</ID>
+    <ID>ReturnCount:PopularDealsPagingSource.kt$PopularDealsPagingSource$private suspend fun enrichWithKeyshop(deals: List&lt;Deal&gt;): List&lt;Deal&gt;</ID>
+    <ID>UnusedPrivateProperty:PopularDealsPagingSource.kt$PopularDealsPagingSource$private val pageSize: Int = 20</ID>
+  </CurrentIssues>
+</SmellBaseline>

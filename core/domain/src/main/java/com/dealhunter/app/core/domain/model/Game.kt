@@ -15,9 +15,9 @@ data class Game(
     val description: String = "",
     val criticScore: Int? = null,
     val criticTier: CriticTier = CriticTier.UNKNOWN,
-    val steamScore: Int? = null,           // 0-100 % positive reviews
-    val steamText: String? = null,         // "Very Positive", etc.
-    val steamReviewCount: Int? = null,     // total review count
+    val steamScore: Int? = null, // 0-100 % positive reviews
+    val steamText: String? = null, // "Very Positive", etc.
+    val steamReviewCount: Int? = null, // total review count
     val screenshotUrls: List<String> = emptyList(),
     val trailerUrls: List<String> = emptyList(),
     val prices: List<Price> = emptyList(),
@@ -25,7 +25,7 @@ data class Game(
     val isAllTimeLow: Boolean = false,
     val isFree: Boolean = false,
     val isHotDeal: Boolean = false,
-    val gameUrl: String = "",  // external URL (F2P profile, store page, etc.)
+    val gameUrl: String = "", // external URL (F2P profile, store page, etc.)
     val steamAppId: Int? = null,
 )
 

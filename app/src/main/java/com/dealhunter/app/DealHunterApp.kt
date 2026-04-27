@@ -18,19 +18,25 @@ import timber.log.Timber
 import javax.inject.Inject
 
 @HiltAndroidApp
-class DealHunterApp : Application(), Configuration.Provider {
-
+class DealHunterApp :
+    Application(),
+    Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
+
     @Inject lateinit var databaseCleanup: DatabaseCleanup
+
     @Inject lateinit var notificationConfigDataStore: NotificationConfigDataStore
+
     @Inject lateinit var priceAlertScheduler: PriceAlertScheduler
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override val workManagerConfiguration: Configuration
-        get() = Configuration.Builder()
-            .setWorkerFactory(workerFactory)
-            .build()
+        get() =
+            Configuration
+                .Builder()
+                .setWorkerFactory(workerFactory)
+                .build()
 
     override fun onCreate() {
         super.onCreate()
