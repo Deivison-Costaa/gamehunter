@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>LongMethod:HeroCarousel.kt$@Composable private fun HeroCard( deal: Deal, onClick: () -&gt; Unit, )</ID>
+    <ID>LongMethod:HomeScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun HomeScreen( modifier: Modifier = Modifier, onGameClick: (String) -&gt; Unit = {}, onNavigateToSettings: () -&gt; Unit = {}, onNavigateToDeals: () -&gt; Unit = {}, viewModel: HomeViewModel = hiltViewModel(), )</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -1,0 +1,7 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues></ManuallySuppressedIssues>
+  <CurrentIssues>
+    <ID>LongMethod:SearchScreen.kt$@Composable fun SearchScreen( onGameClick: (String) -&gt; Unit = {}, viewModel: SearchViewModel = hiltViewModel(), )</ID>
+  </CurrentIssues>
+</SmellBaseline>
