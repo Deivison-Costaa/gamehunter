@@ -1,0 +1,518 @@
+# Roadmap — GameHunter
+
+> Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
+
+**Versão atual:** `v1.8.1`
+**Última atualização:** 27/04/2026
+
+> 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
+
+---
+
+## Sumário
+
+- [Como Ler Este Roadmap](#como-ler-este-roadmap)
+- [🚀 Quick Wins (top picks)](#-quick-wins-top-picks)
+- [Trilha A — Completar Telas Placeholder](#trilha-a--completar-telas-placeholder)
+- [Trilha B — Novas Integrações de APIs Gratuitas](#trilha-b--novas-integrações-de-apis-gratuitas)
+- [Trilha C — Features Mobile-First Nativas](#trilha-c--features-mobile-first-nativas)
+- [Trilha D — Qualidade, Infra e Crescimento](#trilha-d--qualidade-infra-e-crescimento)
+- [Anti-Roadmap (descartados)](#anti-roadmap-descartados)
+
+---
+
+## Como Ler Este Roadmap
+
+| Símbolo | Significado |
+|---|---|
+| 🟢 | Esforço baixo (≤ 1 dia) |
+| 🟡 | Esforço médio (2-5 dias) |
+| 🔴 | Esforço alto (1+ semana) |
+| 🔥 | Quick win — alto impacto, baixo esforço |
+| 💎 | Diferenciador competitivo |
+
+> Antes de começar qualquer item, **abra uma issue** linkando para esta seção e marque-a com a label da trilha (`trilha-a`, `trilha-b`, etc.).
+
+---
+
+## 🚀 Quick Wins (top picks)
+
+Os 5 itens com melhor relação esforço/impacto — comece por eles:
+
+1. 🔥 **Stores funcional** (Trilha A) — só plugar em endpoints já integrados
+2. 🔥 **App Shortcuts dinâmicos** (Trilha C) — 1 dia de trabalho, melhora UX
+3. 🔥 **Material You / cores dinâmicas** (Trilha C) — diferencial visual em Android 12+
+4. 🔥 **Ativar ktlint + detekt** (Trilha D — D.16) — completa o gate de CI já existente
+5. 🔥 **Compartilhar deal** (Trilha C) — viralidade orgânica via Share Sheet
+
+> ✅ **Já concluído:** D.1 — CI/CD GitHub Actions (v1.8.1, 2026-04-27)
+
+---
+
+## Trilha A — Completar Telas Placeholder
+
+> Hoje `Wishlist`, `Collection` e `Stores` são `Text("...")` centralizados. Concluir essa trilha encerra a maior fonte de "promessa não cumprida" do app.
+
+### A.1 — Stores funcional 🟢🔥
+
+**Estado:** Placeholder (`feature/stores/.../StoresScreen.kt` só renderiza `Text("Stores")`)
+
+**O que fazer:**
+- Reusar `getStores()` (interno) que mapeia `service/shops/v1` do ITAD
+- Reusar `stats/most-popular/v1` para ordenar por relevância
+- Cada loja → tela de filtragem de deals (já existe deep link `dealHunter://deals?store={storeId}`)
+
+**APIs/recursos:** ITAD (já integrada — sem chave nova)
+
+**Definição de pronto:**
+- Lista de lojas com logo, nome, contagem de deals ativos
+- Toque navega para `Deals` filtrado pela loja
+- Ordenação por nome ou popularidade
+
+---
+
+### A.2 — Wishlist com sync Steam 🟡
+
+**Estado:** Placeholder
+
+**O que fazer:**
+1. Implementar wishlist local (já há tabela `wishlist` mas usada só pelo Worker)
+2. Adicionar botão "Importar Steam Wishlist" — usuário cola Steam ID
+3. Fazer parsing de `https://store.steampowered.com/wishlist/profiles/{steamid}/wishlistdata/`
+4. Reaproveitar `PriceAlertScheduler` para alertas
+
+**APIs/recursos:** Steam Web API (chave já configurável); endpoint público de wishlist
+
+**Definição de pronto:**
+- Adicionar/remover jogo da wishlist via tela de detalhe
+- Botão "Importar do Steam" funcional
+- Alertas de preço configuráveis por item
+
+---
+
+### A.3 — Collection (jogos possuídos) 🟡💎
+
+**Estado:** Placeholder
+
+**O que fazer:**
+1. Tela pede Steam ID e chave
+2. Importar via `IPlayerService/GetOwnedGames/v0001/`
+3. Exibir biblioteca + filtros (não jogados, recentes, por gênero)
+4. **Filtro implícito em outras telas:** ocultar jogos já possuídos das listagens de deals
+
+**APIs/recursos:** Steam Web API (chave já configurável)
+
+**Definição de pronto:**
+- Importação completa com loading
+- Toggle "Ocultar jogos que já tenho" em Settings
+- Cache local em Room (nova tabela `owned_games`)
+
+---
+
+## Trilha B — Novas Integrações de APIs Gratuitas
+
+> Cada item adiciona uma camada de informação ao app. Todas as APIs abaixo têm tier gratuito ou são públicas. Recomendo começar pelas marcadas 🔥.
+
+### B.1 — CheapShark (cross-check de preços US) 🟢🔥
+
+**API:** https://apidocs.cheapshark.com/
+**Endpoint:** `GET https://www.cheapshark.com/api/1.0/deals?storeID=1&upperPrice=15`
+**Auth:** Nenhuma
+
+**Valor:** Backup do ITAD para deals US. Útil para usuários que compram em chave US (Humble, GMG). Permite cross-check em caso de discrepância.
+
+**Esforço:** 1-2 dias (criar service + DTO + integração no DealsScreen como aba "US prices")
+
+---
+
+### B.2 — ProtonDB (compatibilidade Steam Deck) 🟢💎
+
+**API:** https://www.protondb.com/api/v1/reports/summaries/{appid}.json
+**Auth:** Nenhuma
+
+**Valor:** Mostrar tier (Platinum/Gold/Silver/Bronze/Borked) na tela de detalhe. **Atrai público Steam Deck**, segmento crescente.
+
+**Esforço:** 1 dia (badge na seção Steam do GameDetail)
+
+**Exemplo:**
+```kotlin
+@GET("api/v1/reports/summaries/{appid}.json")
+suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
+```
+
+---
+
+### B.3 — HowLongToBeat (tempo de jogo) 🟡💎
+
+**API:** Não-oficial — scraping de `howlongtobeat.com/search` ou wrapper Java/Kotlin existente
+
+**Valor:** Tempo médio em horas para Main Story / Main+Sides / 100% — **info crítica para decisão de compra**.
+
+**Esforço:** 2-3 dias (scraping + parsing HTML; tem libs de referência em Python e JavaScript)
+
+---
+
+### B.4 — GOG Free Games 🟢
+
+**API:** `GET https://www.gog.com/games/ajax/filtered?mediaType=game&price=free`
+**Auth:** Nenhuma
+
+**Valor:** Adicionar GOG ao feed "Gratuitos" junto a Epic. Audiência de PC sem DRM aprecia.
+
+**Esforço:** 1 dia (mais uma seção em FreeGamesScreen)
+
+---
+
+### B.5 — Itch.io (indies em promoção) 🟢
+
+**API:** https://itch.io/docs/api/serverside
+**Endpoint:** `GET https://itch.io/api/1/{api_key}/games/sales`
+**Auth:** API key gratuita
+
+**Valor:** Indies super-criativos, mercado complementar.
+
+**Esforço:** 1-2 dias (UI similar ao FreeToGame)
+
+---
+
+### B.6 — Reddit r/GameDeals 🟡
+
+**API:** `GET https://www.reddit.com/r/GameDeals/new.json`
+**Auth:** Rate-limited, mas funciona com User-Agent customizado
+
+**Valor:** Feed comunitário curado por humanos — bom complemento a feeds algorítmicos.
+
+**Esforço:** 2-3 dias (parsing de `selftext`/`title` para extrair título do jogo + URL)
+
+---
+
+### B.7 — YouTube Data API v3 (trailers) 🟢
+
+**API:** https://developers.google.com/youtube/v3
+**Endpoint:** `GET https://www.googleapis.com/youtube/v3/search?q=hades+trailer&type=video&key=...`
+**Auth:** API Key gratuita (10k req/dia)
+
+**Valor:** Trailers oficiais quando IGDB falhar. Atualmente trailers ficam ausentes se IGDB token expirar.
+
+**Esforço:** 1 dia (fallback no GameDetail)
+
+---
+
+### B.8 — Twitch Helix (streamers ao vivo) 🟢💎
+
+**API:** https://dev.twitch.tv/docs/api/reference#get-streams
+**Endpoint:** `GET https://api.twitch.tv/helix/streams?game_id={igdb_id}`
+**Auth:** OAuth Twitch (já configurado para IGDB!)
+
+**Valor:** Mostrar "X canais ao vivo" na tela de detalhe → cria urgência e curiosidade.
+
+**Esforço:** 1 dia (já tem token IGDB; só montar request Helix)
+
+---
+
+### B.9 — Steam Charts (jogadores online) 🟢
+
+**API:** Não-oficial: `https://steamcharts.com/app/{appid}/chart-data.json`
+**Auth:** Nenhuma
+
+**Valor:** Sinal real de popularidade — "150k jogando agora". Útil para detectar revival de jogos antigos.
+
+**Esforço:** 1 dia (badge na seção Steam do GameDetail)
+
+---
+
+### B.10 — PCGamingWiki (compatibilidade, fixes) 🟡
+
+**API:** MediaWiki — `https://www.pcgamingwiki.com/w/api.php`
+
+**Valor:** Requisitos de sistema, fixes conhecidos, modding. Para audiência hardcore.
+
+**Esforço:** 3-5 dias (parsing wiki é trabalhoso)
+
+---
+
+## Trilha C — Features Mobile-First Nativas
+
+> Aproveitar APIs do Android para virar um app de verdade, não apenas um catálogo web.
+
+### C.1 — App Shortcuts dinâmicos 🟢🔥
+
+**O que:** Long-press no ícone do app abre menu com atalhos: "Buscar", "Free Games", "Minha Lista".
+
+**API:** `ShortcutManager` + `ShortcutInfoCompat`
+
+**Esforço:** 4-6 horas
+
+---
+
+### C.2 — Material You (cores dinâmicas) 🟢🔥
+
+**O que:** Em Android 12+, derivar a paleta do wallpaper do usuário. Hoje a paleta é fixa.
+
+**API:** `dynamicLightColorScheme(context)` / `dynamicDarkColorScheme(context)` em `Theme.kt`
+
+**Esforço:** 4-6 horas (toggle em Settings: Tema fixo vs Dynamic)
+
+---
+
+### C.3 — Compartilhar deal 🟢🔥
+
+**O que:** Botão "Compartilhar" na tela de detalhe abre Share Sheet com texto pré-formatado:
+
+> 🎮 *Hades por R$ 19,99 (-80%) na Steam!*
+> Menor preço histórico. Vou comprar antes que suba!
+> https://store.steampowered.com/app/1145360
+
+**API:** `Intent.ACTION_SEND` + `ShareCompat.IntentBuilder`
+
+**Esforço:** 4 horas
+
+---
+
+### C.4 — Widget Glance 🟡
+
+**O que:** Widget de homescreen com top 3 deals do dia (ou wishlist do usuário). Toque deep-linka para o detalhe.
+
+**API:** `androidx.glance:glance-appwidget`
+
+**Esforço:** 3-5 dias (Glance ainda é "novo" — requires setup cuidadoso de remote views)
+
+---
+
+### C.5 — Quick Settings Tile 🟢
+
+**O que:** Tile que abre direto em Free Games. Útil para quem checa diariamente.
+
+**API:** `TileService`
+
+**Esforço:** 1 dia
+
+---
+
+### C.6 — Light mode opt-in 🟢
+
+**O que:** `Theme.kt` já define `lightColorScheme` mas nunca é usado. Adicionar toggle em Settings: "Tema → Dark / Light / Sistema".
+
+**API:** Material 3 (já em deps)
+
+**Esforço:** 1 dia (requer testar todas as telas em light)
+
+---
+
+### C.7 — Predictive Back (Android 14+) 🟢
+
+**O que:** Habilitar gesto preditivo de back. Hoje volta abruptamente.
+
+**API:** `android:enableOnBackInvokedCallback="true"` no Manifest + `BackHandler` em Compose
+
+**Esforço:** 1-2 dias (cuidado com fluxos com state)
+
+---
+
+### C.8 — Baseline Profile 🟡
+
+**O que:** Gerar perfil de inicialização que reduz cold start em ~15-30%.
+
+**API:** `androidx.benchmark:benchmark-macro-junit4` + módulo `:benchmark`
+
+**Esforço:** 2-3 dias
+
+---
+
+### C.9 — In-app reviews (Play Store) 🟢
+
+**O que:** Pedir avaliação após N usos sem sair do app.
+
+**API:** Play Core `ReviewManager`
+
+**Esforço:** 4 horas
+
+---
+
+### C.10 — Wear OS companion 🔴💎
+
+**O que:** App watch que mostra alertas de preço e top deals. Cool mas escopo grande.
+
+**API:** Wear Compose
+
+**Esforço:** 2-3 semanas
+
+---
+
+### C.11 — Onboarding inicial 🟡
+
+**O que:** Wizard de 3 telas: 1) explica o app, 2) pede ITAD key (com tutorial visual de onde pegar), 3) configura primeiro alerta. Reduz fricção do "API key obrigatória".
+
+**Esforço:** 3-5 dias (UI + lógica de "primeiro uso")
+
+---
+
+## Trilha D — Qualidade, Infra e Crescimento
+
+> Sem essas, o projeto não escala (nem em código, nem em base de usuários).
+
+### D.1 — CI/CD GitHub Actions ✅ (v1.8.1)
+
+**Status:** Concluído em 2026-04-27. Workflow em `.github/workflows/ci.yml` rodando `testDebugUnitTest` + `assembleDebug` em cada PR e push para master. Templates de PR e issue adicionados em `.github/`.
+
+**Próximo passo relacionado:** D.16 (ativar ktlint + detekt) para completar o gate.
+
+---
+
+### D.2 — Cobertura de testes (unit + integration) 🔴
+
+**O que:** Sair de 0% para 50%+. Toda a infra (MockK, Turbine, JUnit5, coroutines-test) já está em deps.
+
+**Prioridade:** `core:domain` → `core:network` (mappers) → `core:data` (repositories) → ViewModels
+
+**Meta:** 60% em core, 40% em features
+
+**Esforço:** 2-3 semanas distribuídas
+
+---
+
+### D.3 — Push remoto via FCM 🟡💎
+
+**O que:** `firebase-messaging-ktx` está em deps mas sem código. Permitiria notificar drops globais sem AlarmManager local — funciona mesmo com bateria otimizada.
+
+**Custo:** Cloud Functions free tier (Spark plan da Firebase)
+
+**Esforço:** 5-7 dias (backend mínimo + integração no app)
+
+---
+
+### D.4 — i18n (en + es) 🔴
+
+**O que:** Extrair todas as strings hardcoded para `strings.xml` e adicionar `values-en/`, `values-es/`. Veja [`design/INTERNACIONALIZACAO.md`](./design/INTERNACIONALIZACAO.md).
+
+**Esforço:** 2-3 semanas
+
+---
+
+### D.5 — Acessibilidade (auditoria + correções) 🟡
+
+**O que:** Rodar Accessibility Scanner em cada tela, adicionar `contentDescription` faltando, garantir contraste, testar com TalkBack.
+
+**Veja:** [`design/ACESSIBILIDADE.md`](./design/ACESSIBILIDADE.md)
+
+**Esforço:** 1-2 semanas
+
+---
+
+### D.6 — Crash reporting (Crashlytics) 🟢
+
+**O que:** Ativar Firebase Crashlytics. Já há google-services plugin configurado.
+
+**Esforço:** 4 horas
+
+---
+
+### D.7 — Analytics opt-in 🟢
+
+**O que:** Firebase Analytics ou alternativas focadas em privacidade (Plausible). **Sempre opt-in** para não comprometer a política de privacidade.
+
+**Esforço:** 1 dia
+
+---
+
+### D.8 — Backup automático (validar) 🟢
+
+**O que:** Já há `backup_rules.xml`. Auditar se está realmente excluindo `dealhunter_api_keys`. Testar restore em device limpo.
+
+**Esforço:** 4-6 horas
+
+---
+
+### D.9 — Modo offline mais robusto 🟡
+
+**O que:** Snackbar "Sem conexão" quando offline. Indicador "última atualização há Xh" em cards. Ícone de "snapshot" em vez de "ao vivo".
+
+**Esforço:** 3-5 dias
+
+---
+
+### D.10 — Recomendações personalizadas (sem ML) 🟡
+
+**O que:** Com base nos gêneros dos jogos da MyList, mostrar seção "Você pode gostar" na Home. Cálculo local (similaridade Jaccard sobre tags).
+
+**Esforço:** 3-5 dias
+
+---
+
+### D.11 — Migrações Room versionadas 🟢
+
+**O que:** Hoje `exportSchema = false`. Habilitar para versionar schemas no repo (`schemas/`).
+
+**Esforço:** 4 horas + 1 dia escrevendo migrations passadas
+
+---
+
+### D.12 — Renovação automática do token IGDB 🟢
+
+**O que:** Hoje o token expira (~60 dias) e o usuário precisa regerar manualmente. Implementar renovação OAuth Client Credentials no `IgdbAuthInterceptor` ao detectar 401.
+
+**Esforço:** 1-2 dias
+
+---
+
+### D.13 — App Bundle (AAB) e release na Play Store 🟡
+
+**O que:** Atualmente o app só foi testado em debug. Documentar e executar primeiro release na Play Store usando AAB. Inclui Data Safety form (já preparado em [`seguranca/PRIVACIDADE.md`](./seguranca/PRIVACIDADE.md)).
+
+**Esforço:** 3-5 dias (signing + criação de assets de loja + screenshots + descrição)
+
+---
+
+### D.14 — Backup/Export manual (JSON) 🟢
+
+**O que:** Botão em Settings: "Exportar minha lista para JSON". Cuida dos casos de troca de dispositivo sem backup automático.
+
+**Esforço:** 1-2 dias
+
+---
+
+### D.15 — Documentação OpenAPI das APIs externas 🟢
+
+**O que:** Gerar specs OpenAPI das APIs consumidas e adicionar a `docs/api/`. Útil para mockar em testes.
+
+**Esforço:** 2-3 dias
+
+---
+
+### D.16 — Ativar ktlint + detekt no build 🟢🔥
+
+**Estado:** Plugins declarados em `gradle/libs.versions.toml` (versions `12.1.2` e `1.23.7`) e referenciados no root `build.gradle.kts` com `apply false`, mas **nunca aplicados** em nenhum módulo. CONTRIBUTING menciona `./gradlew ktlintCheck` mas o comando hoje falha.
+
+**O que fazer:**
+1. Aplicar `id("org.jlleitschuh.gradle.ktlint")` e `id("io.gitlab.arturbosch.detekt")` em todos os módulos (root `subprojects { ... }` ou plugin de convenção)
+2. Configurar `detekt.yml` com regras coerentes (herdar default + ajustes)
+3. Rodar uma vez e corrigir issues (ou marcar como warnings iniciais)
+4. Adicionar steps `ktlintCheck` e `detekt` ao `.github/workflows/ci.yml`
+5. Atualizar CONTRIBUTING removendo o disclaimer de "configurados" (porque agora estarão de verdade)
+
+**Esforço:** 4-8 horas (dependendo de quantos issues aparecerem na primeira execução)
+
+---
+
+## Anti-Roadmap (descartados)
+
+Ideias avaliadas e **não recomendadas** — para constar:
+
+| Ideia | Por que não |
+|---|---|
+| **Login social (Google/Apple)** | Quebra a promessa "tudo local"; aumenta superfície de ataque sem ganho real |
+| **Loja própria/afiliados** | Conflito de interesse com posicionamento "neutro"; complexidade legal |
+| **Android Auto** | Casos de uso não mapeados (você compra jogo dirigindo?) |
+| **Recomendação ML on-device** | Modelo > 5MB; ganho marginal sobre filtro por gênero |
+| **TV / Chromecast** | Apple Pencil de problema |
+| **Ads / monetização** | Quebra a relação de confiança; comunidade open-source perderia interesse |
+| **Backend próprio para sync entre devices** | Custo de manutenção alto; preferir backup via Drive |
+
+---
+
+## Veja também
+
+- [CHANGELOG.md](./CHANGELOG.md) — Histórico do que foi feito
+- [FEATURES.md](./FEATURES.md) — O que já existe
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — Como pegar um item e contribuir
+- [arquitetura/ARQUITETURA.md](./arquitetura/ARQUITETURA.md) — Para entender onde encaixar cada melhoria
