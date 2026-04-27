@@ -2,8 +2,8 @@
 
 > Documento de visão arquitetural. Descreve os componentes, as interações e as decisões técnicas centrais do sistema.
 
-**Última atualização:** 17/04/2026  
-**Autor:** GianBala
+**Última atualização:** 27/04/2026  
+**Autor:** Deivison Costa
 
 ---
 
