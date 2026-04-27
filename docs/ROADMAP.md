@@ -463,11 +463,45 @@ suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
 
 ---
 
-### D.14 — Backup/Export manual (JSON) 🟢
+### D.14 — Backup/Export manual (formato `.gh`) 🟡
 
-**O que:** Botão em Settings: "Exportar minha lista para JSON". Cuida dos casos de troca de dispositivo sem backup automático.
+**O que:** Botão em Settings: "Exportar dados" → gera arquivo `meu-backup.gh` (JSON estruturado com extensão própria) que o usuário salva no Drive/Files. Também: botão "Importar de `.gh`" que lê o arquivo e restaura tudo. Cuida dos casos de troca de dispositivo sem backup automático.
 
-**Esforço:** 1-2 dias
+**O que entra no `.gh`:**
+- **Lista pessoal** (`my_list`): jogos salvos pelo usuário com seus alertas de preço configurados
+- **Wishlist** (`wishlist`)
+- **Coleção** (importada do Steam, quando A.3 entrar)
+- **Chaves de API** (`dealhunter_api_keys`): ITAD, Steam Web API, IGDB OAuth — para o usuário não precisar reconfigurar tudo no novo aparelho
+- **Preferências** (`UserPreferencesDataStore`): tema, viewMode, lojas keyshop ignoradas, jogos ignorados em alerta, etc.
+
+**Schema do arquivo:**
+```json
+{
+  "schemaVersion": 1,
+  "app": "gamehunter",
+  "exportedAt": "2026-04-27T18:30:00Z",
+  "appVersion": "1.9.0",
+  "data": { "myList": [...], "wishlist": [...], "apiKeys": {...}, "preferences": {...} }
+}
+```
+
+**Segurança das chaves de API (decisão de design pendente):**
+- As chaves vivem hoje em DataStore criptografado e estão excluídas do Auto Backup (`backup_rules.xml`)
+- Exportá-las em plain text num `.gh` re-introduz o vetor de exposição. Opções: (a) cifrar o arquivo inteiro com uma senha que o usuário define no momento da exportação (passphrase-based AES-GCM); (b) tornar o export de chaves um toggle opt-in com warning explícito; (c) ambas — recomendado
+- Definir antes de implementar; refletir no doc `seguranca/PRIVACIDADE.md`
+
+**Integração nativa:**
+- Registrar MIME type `application/vnd.gamehunter+json` para extensão `.gh` no `AndroidManifest.xml`
+- Intent filter `ACTION_VIEW` em arquivos `.gh` → app abre direto no fluxo de import
+- Usar Storage Access Framework (`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT`) para escolher local
+
+**Definição de pronto:**
+- Exportar gera `.gh` válido e legível
+- Importar restaura tudo (com migração se `schemaVersion` for menor que a corrente)
+- Chaves de API tratadas com a estratégia de segurança escolhida
+- Smoke test: exportar → desinstalar → reinstalar → importar → estado idêntico
+
+**Esforço:** 2-3 dias (a + b da segurança); +1 dia para intent filter `.gh`
 
 ---
 
