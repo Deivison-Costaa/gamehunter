@@ -13,6 +13,17 @@
 
 ---
 
+## [v1.8.3] — 2026-04-27
+
+### Adicionado
+- **Camada de rede para HowLongToBeat** (item B.3 do ROADMAP, PR1 de 3): `HltbApiService` Retrofit com endpoints `init` e `search`, DTOs `kotlinx.serialization` (`HltbInitDto`, `HltbSearchResponseDto`, `HltbGameDto`), `HltbBrowserHeadersInterceptor` (User-Agent + Referer obrigatórios — sem isso o servidor responde 403), builder de body `buildHltbSearchBody` que injeta o par dinâmico `hpKey: hpVal` exigido pelo endpoint, provides Hilt no `NetworkModule` para cliente nomeado `@Named("hltb")`
+- **Setup de testes em `core:network`** (não existia): `testImplementation(libs.junit)` + `src/test/`; testes de parsing com fixtures reais capturadas da API (`init.json`, `search_hades.json`, `search_empty.json` em `src/test/resources/hltb/`); testes do builder do body validando o campo dinâmico `hpKey`
+- **`.gitignore`**: novo padrão `.scratch/` para isolar POCs e scripts de captura de fixtures
+
+> ⚠️ Sem efeito visível ao usuário ainda. PR2 adiciona repository + cache Room; PR3 adiciona o badge na tela de detalhe atrás de uma flag opt-in.
+
+---
+
 ## [v1.8.2] — 2026-04-27
 
 ### Adicionado
