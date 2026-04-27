@@ -83,6 +83,7 @@ import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.HltbTimes
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
@@ -92,6 +93,7 @@ import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.PriceTag
 import com.dealhunter.app.core.ui.components.PriceTagType
 import com.dealhunter.app.core.ui.util.PriceFormatter
+import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSection
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -209,6 +211,7 @@ fun GameDetailScreen(
                         isSaved = uiState.isSaved,
                         ignoreKeyshopFromBestPrice = uiState.ignoreKeyshopFromBestPrice,
                         onToggleIgnoreKeyshop = viewModel::toggleIgnoreKeyshop,
+                        hltbTimes = uiState.hltbTimes,
                     )
                 }
             }
@@ -237,6 +240,7 @@ private fun GameDetailContent(
     isSaved: Boolean = false,
     ignoreKeyshopFromBestPrice: Boolean = false,
     onToggleIgnoreKeyshop: () -> Unit = {},
+    hltbTimes: HltbTimes? = null,
 ) {
     Column(
         modifier =
@@ -309,6 +313,12 @@ private fun GameDetailContent(
                     openCriticScore = game?.criticScore,
                     criticTier = game?.criticTier,
                 )
+            }
+
+            // ── 3b. HowLongToBeat (opt-in via Settings) ─────────────────────
+            if (hltbTimes != null) {
+                Spacer(Modifier.height(16.dp))
+                HowLongToBeatSection(hltbTimes)
             }
 
             // ── 4. Description ────────────────────────────────────────────────

@@ -205,6 +205,43 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(8.dp))
 
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Tempo de jogo (HowLongToBeat) — beta",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text =
+                                "Mostra tempo médio em horas (Main / Main+Sides / 100%) na tela de detalhe. " +
+                                    "Dados via HowLongToBeat — endpoint não-oficial; pode ficar indisponível sem aviso.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                    }
+                    Switch(
+                        checked = uiState.hltbEnabled,
+                        onCheckedChange = viewModel::onToggleHltb,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
             // ── Storage section ────────────────────────────────────────────────
             Text(
                 text = "Armazenamento",

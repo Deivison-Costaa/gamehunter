@@ -142,13 +142,13 @@ suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
 
 ---
 
-### B.3 — HowLongToBeat (tempo de jogo) 🟡💎
+### B.3 — HowLongToBeat (tempo de jogo) ✅ (v1.9.0)
 
-**API:** Não-oficial — scraping de `howlongtobeat.com/search` ou wrapper Java/Kotlin existente
+**Status:** Concluído em 2026-04-27 em 3 PRs incrementais — PR1 [#9](https://github.com/Deivison-Costaa/gamehunter/pull/9) (network), PR2 [#11](https://github.com/Deivison-Costaa/gamehunter/pull/11) (data) e PR3 (UI + flag opt-in).
 
-**Valor:** Tempo médio em horas para Main Story / Main+Sides / 100% — **info crítica para decisão de compra**.
+**Implementação final:** API JSON interna `/api/find/init` + `/api/find` (descoberta via POC inspecionando os chunks Next.js do site — mais robusto que scraping HTML). Headers `User-Agent` e `Referer` obrigatórios; campo dinâmico `hpKey/hpVal` injetado no body. Match defensivo via Levenshtein (threshold 0.8) + cache Room TTL 30 dias + flag opt-in default OFF em Settings + fallback gracioso (badge esconde em qualquer falha; usuário nunca vê erro).
 
-**Esforço:** 2-3 dias (scraping + parsing HTML; tem libs de referência em Python e JavaScript)
+**Valor entregue:** card "Tempo de jogo" na tela de detalhe com Main / Main+Sides / 100% em horas, atribuição "via HLTB: {nome} · {ano}" para verificação visual da desambiguação.
 
 ---
 

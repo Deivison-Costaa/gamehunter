@@ -32,6 +32,7 @@
 | **Epic Games** | ❌ Não requer | — | Sem chave (CDN público) | Sem rate limit conhecido | Seção Epic vazia |
 | **FreeToGame** | ❌ Não requer | — | Sem chave | Sem rate limit | Seção F2P vazia |
 | **GamerPower** | ❌ Não requer | — | Sem chave | Sem rate limit | Seção giveaways vazia |
+| **HowLongToBeat** | ❌ Opt-in | — | Sem chave (não-oficial) | Não documentado; protocolo pode mudar sem aviso | Card "Tempo de jogo" não aparece |
 
 ---
 
@@ -83,6 +84,20 @@
 - **Sem cadastro.**
 - **Cuidado #1 — Scraping HTML do banner:** se a Steam mudar o CSS da frontpage, a regex `clusters/frontpage/page_bg_mobile` pode parar de capturar. Tem `runCatching` em volta para falhar silenciosamente.
 - **Cuidado #2 — Sem batch:** `appdetails` aceita apenas UM `appid` por chamada. Para N DLCs: `Semaphore(5)` + `delay(100ms)`.
+
+### HowLongToBeat — Tempo de jogo (opt-in beta, v1.9.0+)
+
+- **Endpoint:** não-oficial. Descoberto via inspeção dos chunks Next.js do site.
+- **Protocolo (2 chamadas):**
+    1. `GET https://howlongtobeat.com/api/find/init?t={Date.now()}` → retorna `{token, hpKey, hpVal}`. O `hpKey` é um nome dinâmico (formato `ign_xxxxxxxx`) que rotaciona; o servidor amarra o token a IP+User-Agent.
+    2. `POST https://howlongtobeat.com/api/find` com headers `x-auth-token`, `x-hp-key`, `x-hp-val`, e body JSON com `searchType`, `searchTerms`, opções de filtro padrão **e mais o par `[hpKey]: hpVal`** (sim, hpKey/hpVal aparece tanto em headers quanto no corpo — sem isso o servidor responde 400).
+- **Headers obrigatórios** (ambas as chamadas): `User-Agent` browser-like + `Referer: https://howlongtobeat.com/`. Sem eles → 403.
+- **Resposta da search:** `{count, data: [{game_id, game_name, comp_main, comp_plus, comp_100, ...}]}`. Tempos em **segundos** — converter dividindo por 3600.
+- **Cuidado #1 — feature opt-in:** default OFF em Settings (`hltb_enabled=false`). O `GameDetailViewModel` só chama o repository se a flag estiver ligada.
+- **Cuidado #2 — fallback gracioso obrigatório:** qualquer falha (timeout, 4xx/5xx, parse error, similaridade < 0.8, `comp_main=0`) → repository retorna `null`, badge não renderiza. Nunca expor erro ao usuário.
+- **Cuidado #3 — match defensivo:** Levenshtein normalizado entre query e `game_name` retornado, threshold 0.8. Honra ordem de popularidade da HLTB mas troca pra resultado posterior se claramente mais próximo (lookup "Hades II" não pode pegar "Hades").
+- **Cuidado #4 — token expira (403 mid-session):** repository repete `init + retry` 1x automaticamente — comportamento idêntico ao próprio JS do site.
+- **Cache local:** Room (tabela `hltb_cache`, TTL 30 dias). Em falhas de rede, dados stale ainda são surfaced em vez de esconder o card.
 
 ### OpenCritic, Epic, FreeToGame, GamerPower
 
