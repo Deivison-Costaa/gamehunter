@@ -37,7 +37,9 @@ fun BottomNavBar(
     val activeTabRoute =
         bottomNavItems
             .map { it.screen.route }
-            .lastOrNull { tabRoute -> currentBackStack.any { it.destination.route == tabRoute } }
+            .lastOrNull { tabRoute ->
+                currentBackStack.any { it.destination.route.matchesTab(tabRoute) }
+            }
 
     // Frosted glass background: use RenderEffect on API 31+,
     // solid fallback for older versions
@@ -71,14 +73,15 @@ fun BottomNavBar(
                 selected = selected,
                 onClick = {
                     // Check if this tab is already in the current back stack
-                    val tabInBackStack =
-                        navController.currentBackStack.value.any {
-                            it.destination.route == item.screen.route
+                    val matchingEntry =
+                        navController.currentBackStack.value.firstOrNull {
+                            it.destination.route.matchesTab(item.screen.route)
                         }
 
-                    if (tabInBackStack) {
-                        // Tab is in the stack — pop any child screens to reach the tab root
-                        navController.popBackStack(item.screen.route, inclusive = false)
+                    if (matchingEntry?.destination?.route != null) {
+                        // Tab is in the stack — pop any child screens to reach the tab root.
+                        // Use the destination's literal route (may include query placeholders).
+                        navController.popBackStack(matchingEntry.destination.route!!, inclusive = false)
                     } else {
                         // Switch to a different tab
                         navController.navigate(item.screen.route) {
@@ -115,6 +118,16 @@ fun BottomNavBar(
             )
         }
     }
+}
+
+/**
+ * Returns true when this destination route corresponds to the given tab.
+ * Tolerates routes declared with optional query arguments (e.g. "deals?storeId={storeId}"
+ * still belongs to the "deals" tab).
+ */
+private fun String?.matchesTab(tabRoute: String): Boolean {
+    if (this == null) return false
+    return this == tabRoute || this.startsWith("$tabRoute?")
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFF080B14)

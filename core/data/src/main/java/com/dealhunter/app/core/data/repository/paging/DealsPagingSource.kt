@@ -106,6 +106,21 @@ class DealsPagingSource(
         }
     }
 
+    /**
+     * Aplica preço keyshop apenas quando o usuário não filtrou por uma loja específica.
+     * Preserva o preço da loja filtrada (ex: filtro Steam mostra preço Steam, não GG.deals).
+     */
+    private suspend fun applyKeyshopIfAllowed(deals: List<Deal>): List<Deal> {
+        val keyshopAllowed = filter.storeIds.isEmpty() || "keyshop" in filter.storeIds
+        if (!keyshopAllowed) return deals
+        val enriched = enrichWithKeyshop(deals)
+        return if (filter.storeIds.singleOrNull() == "keyshop") {
+            enriched.filter { it.storeName == "Keyshop" }
+        } else {
+            enriched
+        }
+    }
+
     private suspend fun enrichWithVoucherAtl(deals: List<Deal>): List<Deal> {
         if (deals.isEmpty()) return deals
         val ids = deals.map { it.gameId }.distinct()
@@ -145,7 +160,6 @@ class DealsPagingSource(
                     else -> filter.sortBy
                 }
 
-            val keyshopOnly = filter.storeIds.singleOrNull() == "keyshop"
             val itadShops = filter.storeIds
                 .filter { it != "keyshop" }
                 .joinToString(",")
@@ -186,10 +200,7 @@ class DealsPagingSource(
                         }.map { it.toDomain() }
                 }
 
-            // Aplicar preço keyshop primeiro (recalcula savings e reseta flags ATL/HOT)
-            deals = enrichWithKeyshop(deals)
-            // Se o filtro for exclusivamente keyshop, exibir só deals onde keyshop ganhou
-            if (keyshopOnly) deals = deals.filter { it.storeName == "Keyshop" }
+            deals = applyKeyshopIfAllowed(deals)
 
             // Reavaliar ATL/HOT com base no preço final (keyshop ou loja)
             deals = enrichWithVoucherAtl(deals)

@@ -169,8 +169,12 @@ class PopularDealsPagingSource(
                     val cover = cachedCovers[deal.id]
                     if (cover != null) deal.copy(coverUrl = cover) else deal
                 }
-            var enriched = enrichWithVoucherAtl(enrichWithKeyshop(withCovers))
-            if (keyshopOnly) enriched = enriched.filter { it.storeName == "Keyshop" }
+            // Keyshop só substitui preço quando o usuário não filtrou por uma loja
+            // específica (ver DealsPagingSource para o mesmo raciocínio).
+            val keyshopAllowed = filter.storeIds.isEmpty() || "keyshop" in filter.storeIds
+            val keyshopEnriched = if (keyshopAllowed) enrichWithKeyshop(withCovers) else withCovers
+            var enriched = enrichWithVoucherAtl(keyshopEnriched)
+            if (keyshopAllowed && keyshopOnly) enriched = enriched.filter { it.storeName == "Keyshop" }
 
             LoadResult.Page(
                 data = enriched,

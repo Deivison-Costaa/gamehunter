@@ -15,4 +15,5 @@ data class DealsUiState(
     val viewMode: ViewMode = ViewMode.GRID,
     val availableStores: List<Store> = emptyList(),
     val showFilterSheet: Boolean = false,
+    val activeStoreName: String? = null,
 )

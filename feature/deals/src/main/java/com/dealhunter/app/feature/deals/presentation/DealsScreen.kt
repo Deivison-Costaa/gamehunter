@@ -9,11 +9,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -66,7 +70,13 @@ fun DealsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Deals") },
+                title = {
+                    Text(
+                        text =
+                            uiState.activeStoreName?.let { "Deals — $it" }
+                                ?: "Deals",
+                    )
+                },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
@@ -96,48 +106,83 @@ fun DealsScreen(
             return@Scaffold
         }
 
-        PullToRefreshBox(
-            isRefreshing = deals.loadState.refresh is LoadState.Loading && deals.itemCount > 0,
-            onRefresh = { deals.refresh() },
-            modifier = modifier.fillMaxSize().padding(paddingValues),
-        ) {
-            when {
-                deals.loadState.refresh is LoadState.Loading && deals.itemCount == 0 ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                deals.loadState.refresh is LoadState.Error ->
-                    ErrorState(
-                        message = (deals.loadState.refresh as LoadState.Error).error.message ?: "Erro",
-                        onRetry = { deals.retry() },
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                deals.loadState.refresh is LoadState.NotLoading && deals.itemCount == 0 ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "Nenhum deal encontrado",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = "Tente ajustar os filtros",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                            )
+        Column(modifier = modifier.fillMaxSize().padding(paddingValues)) {
+            uiState.activeStoreName?.let { storeName ->
+                ActiveStoreFilterChip(
+                    storeName = storeName,
+                    onClear = viewModel::onClearStoreFilter,
+                )
+            }
+
+            PullToRefreshBox(
+                isRefreshing = deals.loadState.refresh is LoadState.Loading && deals.itemCount > 0,
+                onRefresh = { deals.refresh() },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when {
+                    deals.loadState.refresh is LoadState.Loading && deals.itemCount == 0 ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
                         }
-                    }
-                else -> {
-                    if (uiState.viewMode == ViewMode.GRID) {
-                        DealsGrid(deals = deals, onGameClick = onGameClick)
-                    } else {
-                        DealsList(deals = deals, onGameClick = onGameClick)
+                    deals.loadState.refresh is LoadState.Error ->
+                        ErrorState(
+                            message = (deals.loadState.refresh as LoadState.Error).error.message ?: "Erro",
+                            onRetry = { deals.retry() },
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    deals.loadState.refresh is LoadState.NotLoading && deals.itemCount == 0 ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "Nenhum deal encontrado",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "Tente ajustar os filtros",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                )
+                            }
+                        }
+                    else -> {
+                        if (uiState.viewMode == ViewMode.GRID) {
+                            DealsGrid(deals = deals, onGameClick = onGameClick)
+                        } else {
+                            DealsList(deals = deals, onGameClick = onGameClick)
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ActiveStoreFilterChip(
+    storeName: String,
+    onClear: () -> Unit,
+) {
+    AssistChip(
+        onClick = onClear,
+        label = { Text("Filtrado: $storeName · toque para limpar") },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Default.FilterList,
+                contentDescription = null,
+                modifier = Modifier.size(AssistChipDefaults.IconSize),
+            )
+        },
+        trailingIcon = {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Limpar filtro de loja",
+                modifier = Modifier.size(AssistChipDefaults.IconSize),
+            )
+        },
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+    )
 }
 
 @Composable

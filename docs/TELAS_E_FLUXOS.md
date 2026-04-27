@@ -20,22 +20,23 @@
 
 ## Mapa de Telas
 
-### Bottom Navigation (5 abas)
+### Bottom Navigation (6 abas)
 
 ```
-┌──────────┬──────────┬──────────┬──────────┬──────────┐
-│  Home    │ Buscar   │  Deals   │  Lista   │ Gratuitos│
-│   🏠     │    🔎    │   🏷️     │    📋    │    🆓    │
-└──────────┴──────────┴──────────┴──────────┴──────────┘
+┌────────┬────────┬────────┬────────┬─────────┬────────┐
+│  Home  │ Buscar │ Deals  │ Lista  │Gratuitos│ Lojas  │
+│   🏠   │   🔎   │  🏷️   │   📋   │   🆓   │   🏬   │
+└────────┴────────┴────────┴────────┴─────────┴────────┘
 ```
 
 | Aba | Rota | Composable | ViewModel |
 |---|---|---|---|
 | Home | `home` | `HomeScreen` | `HomeViewModel` |
 | Buscar | `search` | `SearchScreen` | `SearchViewModel` |
-| Deals | `deals` | `DealsScreen` | `DealsViewModel` |
+| Deals | `deals?storeId={storeId}` | `DealsScreen` | `DealsViewModel` |
 | Lista | `my-list` | `MyListScreen` | `MyListViewModel` |
 | Gratuitos | `free-games` | `FreeGamesScreen` | `FreeGamesViewModel` |
+| Lojas | `stores` | `StoresScreen` | `StoresViewModel` |
 
 ### Telas de Detalhe (acessadas via navegação)
 
@@ -51,7 +52,6 @@
 | Configurações | `settings` | `SettingsScreen` | ✅ Funcional |
 | Wishlist | `wishlist` | `WishlistScreen` | ⚠️ Placeholder |
 | Coleção | `collection` | `CollectionScreen` | ⚠️ Placeholder |
-| Lojas | `stores` | `StoresScreen` | ⚠️ Placeholder |
 
 ---
 
@@ -66,6 +66,7 @@ graph TD
     B --> D[Deals]
     B --> M[My List]
     B --> F[Free Games]
+    B --> ST[Stores]
 
     H --> GD[Game Detail]
     S --> GD
@@ -83,15 +84,13 @@ graph TD
 
     H --> WL[Wishlist]
     H --> COL[Collection]
-    H --> ST[Stores]
-    ST --> D
+    ST -- storeId --> D
 
     style WL fill:#ffeecc
     style COL fill:#ffeecc
-    style ST fill:#ffeecc
 ```
 
-> Telas em amarelo (Wishlist, Collection, Stores) são placeholders nesta versão.
+> Telas em amarelo (Wishlist, Collection) são placeholders nesta versão. Stores virou funcional na v1.9.0 — cada loja navega para `Deals` filtrado via deep link `dealHunter://deals?storeId={id}`.
 
 **Comportamento da BottomNavBar:**
 

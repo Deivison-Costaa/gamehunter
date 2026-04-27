@@ -2,7 +2,7 @@
 
 > Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
 
-**Versão atual:** `v1.8.1`
+**Versão atual:** `v1.9.0`
 **Última atualização:** 27/04/2026
 
 > 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
@@ -39,13 +39,13 @@
 
 Os 5 itens com melhor relação esforço/impacto — comece por eles:
 
-1. 🔥 **Stores funcional** (Trilha A) — só plugar em endpoints já integrados
+1. ✅ ~~**Stores funcional** (Trilha A — A.1)~~ — concluído em v1.9.0
 2. 🔥 **App Shortcuts dinâmicos** (Trilha C) — 1 dia de trabalho, melhora UX
 3. 🔥 **Material You / cores dinâmicas** (Trilha C) — diferencial visual em Android 12+
 4. ✅ ~~**Ativar ktlint + detekt** (Trilha D — D.16)~~ — concluído em v1.8.2
 5. 🔥 **Compartilhar deal** (Trilha C) — viralidade orgânica via Share Sheet
 
-> ✅ **Já concluído:** D.1 — CI/CD GitHub Actions (v1.8.1, 2026-04-27)
+> ✅ **Já concluído:** D.1 — CI/CD GitHub Actions (v1.8.1, 2026-04-27); D.16 — ktlint + detekt (v1.8.2); A.1 — Stores funcional (v1.9.0)
 
 ---
 
@@ -53,21 +53,11 @@ Os 5 itens com melhor relação esforço/impacto — comece por eles:
 
 > Hoje `Wishlist`, `Collection` e `Stores` são `Text("...")` centralizados. Concluir essa trilha encerra a maior fonte de "promessa não cumprida" do app.
 
-### A.1 — Stores funcional 🟢🔥
+### A.1 — Stores funcional ✅ (v1.9.0)
 
-**Estado:** Placeholder (`feature/stores/.../StoresScreen.kt` só renderiza `Text("Stores")`)
+**Status:** Concluído em 2026-04-27 — `feature/stores/.../StoresScreen.kt` consome `GetStoresUseCase` e renderiza lista vertical de lojas com bandeira colorida + inicial, nome, contagem de deals ativos. Toggle de ordenação entre popularidade (`dealsCount`) e alfabética. Pull-to-refresh ativo. Tocar uma loja navega via `dealHunter://deals?storeId={id}` para `DealsScreen` que aplica filtro inicial via `SavedStateHandle`, exibe `Deals — {loja}` no TopBar e um chip "Filtrado" abaixo dele para limpar.
 
-**O que fazer:**
-- Reusar `getStores()` (interno) que mapeia `service/shops/v1` do ITAD
-- Reusar `stats/most-popular/v1` para ordenar por relevância
-- Cada loja → tela de filtragem de deals (já existe deep link `dealHunter://deals?store={storeId}`)
-
-**APIs/recursos:** ITAD (já integrada — sem chave nova)
-
-**Definição de pronto:**
-- Lista de lojas com logo, nome, contagem de deals ativos
-- Toque navega para `Deals` filtrado pela loja
-- Ordenação por nome ou popularidade
+**Próximos passos relacionados:** ordenar por relevância via `stats/most-popular/v1` (atualmente usa `dealsCount` como proxy) — abrir como item separado se necessário.
 
 ---
 

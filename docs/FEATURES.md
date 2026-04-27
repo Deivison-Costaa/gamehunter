@@ -163,7 +163,7 @@
 |---|---|---|---|
 | **Wishlist independente** | Tela placeholder (`WishlistScreen.kt` só mostra `Text("Wishlist")`) | Funcionalidade de "lista com alertas" foi consolidada em **My List**; Wishlist está reservada para integração futura com Steam Wishlist | Trilha A do [ROADMAP](./ROADMAP.md) |
 | **Collection** | Tela placeholder | Reservada para importar jogos possuídos via Steam Web API (`GetOwnedGames`) | Trilha A do ROADMAP |
-| **Stores (lista de lojas dedicada)** | Tela placeholder | Filtro por loja já existe dentro de Deals; tela dedicada está reservada para listagem completa com cupons ativos | Trilha A do ROADMAP |
+| ~~**Stores (lista de lojas dedicada)**~~ | ✅ Funcional desde v1.9.0 | Lista de lojas via ITAD com bandeira colorida, contagem de ofertas, ordenação Popular/Alfabética. Toque navega para Deals filtrado. | Item A.1 concluído |
 | **Light mode** | `lightColorScheme` definido mas nunca aplicado | Decisão de produto: foco em dark | Trilha C do ROADMAP |
 | **Push remoto via FCM** | `firebase-messaging-ktx` em deps mas sem código | Notificações hoje são 100% locais (AlarmManager) | Trilha D do ROADMAP |
 

@@ -13,6 +13,24 @@
 
 ---
 
+## [v1.9.0] — 2026-04-27
+
+### Adicionado
+- **Aba Stores funcional** (item A.1 do ROADMAP, Trilha A): substitui o placeholder `Text("Stores")` por uma lista navegável de lojas digitais consumida via `service/shops/v1` do ITAD. Cada card mostra bandeira colorida (campo `Store.color` do ITAD) com a inicial do nome, o nome da loja e a contagem de ofertas ativas. Toque no ícone de ordenação alterna entre **popularidade** (default, por `dealsCount`) e **alfabética**. Pull-to-refresh recarrega.
+- **Stores como 6ª aba na bottom navigation** (ícone `Storefront`, label "Lojas"): a tela passou de órfã (rota declarada mas sem entrada na UI) para destino direto da bottom nav
+- **Navegação Stores → Deals com filtro por loja:** tocar numa loja navega para `dealHunter://deals?storeId={id}` e a `DealsScreen` aplica `DealsFilter(storeIds = listOf(id))` no carregamento inicial via `SavedStateHandle`. O TopBar passa a exibir `Deals — {nome da loja}` e um chip "Filtrado: {loja}" aparece logo abaixo, permitindo limpar o filtro com um toque (volta para a lista global)
+- **`Screen.Deals.createRoute(storeId: String?)`** e `Screen.Deals.ROUTE_WITH_ARGS` para suportar query opcional `storeId` na rota
+
+### Alterado
+- Deep link da rota `deals` migrou de `dealHunter://deals?store={storeId}&minDiscount={value}` para `dealHunter://deals?storeId={storeId}&minDiscount={value}` (parâmetro renomeado para casar com o `navArgument`)
+- ROADMAP marca A.1 como ✅; Quick Wins atualizados
+
+### Corrigido
+- **`BottomNavBar` matching de tab tolerante a query strings:** a comparação `it.destination.route == item.screen.route` falhava quando a destination registrada incluía argumentos de query opcionais (ex: rota `deals?storeId={storeId}` não casava com a tab `deals`). O efeito visual era a tab Deals não ficar selecionada e o clique cair em Home (via `popUpTo` + `restoreState`). Novo helper `String?.matchesTab(tabRoute)` aceita `route == tab` ou `route.startsWith("$tab?")`. `popBackStack` agora usa o `route` literal da destination correspondente
+- **Preço respeita a loja filtrada:** `DealsPagingSource` e `PopularDealsPagingSource` chamavam `enrichWithKeyshop` incondicionalmente, fazendo GG.deals (keyshops) sobrescrever o preço da loja filtrada quando menor. Agora `enrichWithKeyshop` só roda se `filter.storeIds` está vazio ou contém `"keyshop"` — filtrar por Steam mostra preço Steam, não keyshop
+
+---
+
 ## [v1.8.2] — 2026-04-27
 
 ### Adicionado

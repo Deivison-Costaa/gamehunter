@@ -1,8 +1,10 @@
 package com.dealhunter.app.feature.deals.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.domain.usecase.GetDealsUseCase
@@ -26,11 +28,18 @@ class DealsViewModel
         private val getStoresUseCase: GetStoresUseCase,
         private val apiKeyRepository: ApiKeyRepository,
         private val userPreferences: UserPreferencesDataStore,
+        savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(DealsUiState())
         val uiState: StateFlow<DealsUiState> = _uiState.asStateFlow()
 
         init {
+            val initialStoreId = savedStateHandle.get<String>("storeId")
+            if (!initialStoreId.isNullOrBlank()) {
+                _uiState.update {
+                    it.copy(activeFilters = DealsFilter(storeIds = listOf(initialStoreId)))
+                }
+            }
             observeApiKeyStatus()
             loadStores()
             observeViewMode()
@@ -60,7 +69,11 @@ class DealsViewModel
             viewModelScope.launch {
                 try {
                     val stores = getStoresUseCase()
-                    _uiState.update { it.copy(availableStores = stores) }
+                    _uiState.update {
+                        val activeId = it.activeFilters.storeIds.firstOrNull()
+                        val activeName = activeId?.let { id -> stores.firstOrNull { s -> s.id == id }?.name }
+                        it.copy(availableStores = stores, activeStoreName = activeName)
+                    }
                 } catch (e: Exception) {
                     Timber.e(e, "Failed to load stores")
                 }
@@ -86,8 +99,34 @@ class DealsViewModel
         }
 
         fun onFilterChanged(filter: DealsFilter) {
-            _uiState.update { it.copy(activeFilters = filter, showFilterSheet = false) }
+            _uiState.update { current ->
+                val activeName = resolveActiveStoreName(filter, current.availableStores)
+                current.copy(
+                    activeFilters = filter,
+                    showFilterSheet = false,
+                    activeStoreName = activeName,
+                )
+            }
             refreshDeals()
+        }
+
+        fun onClearStoreFilter() {
+            _uiState.update { current ->
+                current.copy(
+                    activeFilters = current.activeFilters.copy(storeIds = emptyList()),
+                    activeStoreName = null,
+                )
+            }
+            refreshDeals()
+        }
+
+        private fun resolveActiveStoreName(
+            filter: DealsFilter,
+            stores: List<Store>,
+        ): String? {
+            if (filter.storeIds.size != 1) return null
+            val id = filter.storeIds.first()
+            return stores.firstOrNull { it.id == id }?.name
         }
 
         fun onToggleViewMode() {

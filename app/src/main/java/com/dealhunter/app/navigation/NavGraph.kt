@@ -56,11 +56,19 @@ fun DealHunterNavGraph(
         }
 
         composable(
-            route = Screen.Deals.route,
+            route = Screen.Deals.ROUTE_WITH_ARGS,
+            arguments =
+                listOf(
+                    navArgument("storeId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
             deepLinks =
                 listOf(
                     navDeepLink {
-                        uriPattern = "${DEEP_LINK_BASE}deals?store={storeId}&minDiscount={value}"
+                        uriPattern = "${DEEP_LINK_BASE}deals?storeId={storeId}&minDiscount={value}"
                     },
                 ),
         ) {
@@ -155,7 +163,9 @@ fun DealHunterNavGraph(
 
         composable(route = Screen.Stores.route) {
             StoresScreen(
-                onStoreClick = { navController.navigate(Screen.Deals.route) },
+                onStoreClick = { storeId ->
+                    navController.navigate(Screen.Deals.createRoute(storeId))
+                },
             )
         }
 
