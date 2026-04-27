@@ -8,6 +8,7 @@ import com.dealhunter.app.core.data.database.DealHunterDatabase
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
 import com.dealhunter.app.core.data.database.dao.DealDao
 import com.dealhunter.app.core.data.database.dao.GameDao
+import com.dealhunter.app.core.data.database.dao.HltbCacheDao
 import com.dealhunter.app.core.data.database.dao.PriceAlertDao
 import com.dealhunter.app.core.data.database.dao.PriceHistoryDao
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
@@ -38,6 +39,26 @@ object DatabaseModule {
             }
         }
 
+    private val MIGRATION_6_7 =
+        object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS hltb_cache (
+                        queryNorm TEXT NOT NULL PRIMARY KEY,
+                        matchedName TEXT NOT NULL,
+                        releaseYear INTEGER,
+                        mainHours REAL,
+                        mainPlusHours REAL,
+                        completionistHours REAL,
+                        confidence REAL NOT NULL,
+                        fetchedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
     @Provides
     @Singleton
     fun provideDatabase(
@@ -47,7 +68,7 @@ object DatabaseModule {
         // Preserve user data (saved games, price alerts, wishlist) across app updates.
         // Only destroy on downgrade — schema bumps must come with a Migration.
         .fallbackToDestructiveMigrationOnDowngrade()
-        .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+        .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
         .build()
 
     @Provides fun provideGameDao(db: DealHunterDatabase): GameDao = db.gameDao()
@@ -65,4 +86,6 @@ object DatabaseModule {
     @Provides fun providePriceHistoryDao(db: DealHunterDatabase): PriceHistoryDao = db.priceHistoryDao()
 
     @Provides fun providePriceAlertDao(db: DealHunterDatabase): PriceAlertDao = db.priceAlertDao()
+
+    @Provides fun provideHltbCacheDao(db: DealHunterDatabase): HltbCacheDao = db.hltbCacheDao()
 }

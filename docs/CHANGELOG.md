@@ -13,6 +13,17 @@
 
 ---
 
+## [v1.8.4] — 2026-04-27
+
+### Adicionado
+- **Camada domain + data para HowLongToBeat** (item B.3 do ROADMAP, PR2 de 3): `HltbRepository` interface em `core:domain` + model `HltbTimes` (horas como `Double?` para distinguir "sem dados" de "0h"); `HltbRepositoryImpl` em `core:data` combinando cache Room (TTL 30 dias) + sessão em memória + auto-refresh em 403 + matching defensivo via Levenshtein (threshold 0.8) + fallback para cache stale em falhas de rede; `HltbCacheEntity` + `HltbCacheDao`; `HltbMapper.toDomain()` em `core:network`; bind Hilt em `RepositoryModule`
+- **Migration Room 6→7**: cria tabela `hltb_cache` (key normalizada query lowercase/trim → matched name + 3 tempos + confidence + fetchedAt)
+- **Testes do repository** (`core:data/src/test/`): mockK + coroutines-test cobrindo cache hit fresco, cache miss + write, resultado vazio, low similarity, match sem playtime, 403 retry, fallback para cache stale, desambiguação Hades vs Hades II
+
+> ⚠️ Sem efeito visível ao usuário ainda. PR3 adiciona o badge na tela de detalhe atrás de uma flag opt-in em Settings e marca a B.3 como concluída no ROADMAP.
+
+---
+
 ## [v1.8.3] — 2026-04-27
 
 ### Adicionado

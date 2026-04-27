@@ -2,11 +2,13 @@ package com.dealhunter.app.core.data.di
 
 import com.dealhunter.app.core.data.repository.ApiKeyRepositoryImpl
 import com.dealhunter.app.core.data.repository.GameRepositoryImpl
+import com.dealhunter.app.core.data.repository.HltbRepositoryImpl
 import com.dealhunter.app.core.data.repository.MyListRepositoryImpl
 import com.dealhunter.app.core.data.repository.PriceAlertRepositoryImpl
 import com.dealhunter.app.core.data.repository.WishlistRepositoryImpl
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.repository.GameRepository
+import com.dealhunter.app.core.domain.repository.HltbRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.repository.WishlistRepository
@@ -33,4 +35,7 @@ abstract class RepositoryModule {
 
     @Binds @Singleton
     abstract fun bindPriceAlertRepository(impl: PriceAlertRepositoryImpl): PriceAlertRepository
+
+    @Binds @Singleton
+    abstract fun bindHltbRepository(impl: HltbRepositoryImpl): HltbRepository
 }
