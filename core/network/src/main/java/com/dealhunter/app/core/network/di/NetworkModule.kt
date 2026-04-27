@@ -2,12 +2,14 @@ package com.dealhunter.app.core.network.di
 
 import com.dealhunter.app.core.network.interceptor.ApiKeyInterceptor
 import com.dealhunter.app.core.network.interceptor.GgDealsApiKeyInterceptor
+import com.dealhunter.app.core.network.interceptor.HltbBrowserHeadersInterceptor
 import com.dealhunter.app.core.network.interceptor.IgdbAuthInterceptor
 import com.dealhunter.app.core.network.interceptor.RateLimitInterceptor
 import com.dealhunter.app.core.network.service.EpicFreeGamesApiService
 import com.dealhunter.app.core.network.service.FreeToGameApiService
 import com.dealhunter.app.core.network.service.GamerPowerApiService
 import com.dealhunter.app.core.network.service.GgDealsApiService
+import com.dealhunter.app.core.network.service.HltbApiService
 import com.dealhunter.app.core.network.service.IgdbApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.OpenCriticApiService
@@ -194,6 +196,32 @@ object NetworkModule {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(GgDealsApiService::class.java)
+
+    // ── HowLongToBeat ─────────────────────────────────────────────────────────
+
+    @Provides
+    @Singleton
+    @Named("hltb")
+    fun provideHltbOkHttpClient(
+        hltbBrowserHeadersInterceptor: HltbBrowserHeadersInterceptor,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = OkHttpClient
+        .Builder()
+        .addInterceptor(hltbBrowserHeadersInterceptor)
+        .addInterceptor(loggingInterceptor)
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideHltbApiService(
+        @Named("hltb") client: OkHttpClient,
+    ): HltbApiService = Retrofit
+        .Builder()
+        .baseUrl("https://howlongtobeat.com/")
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(HltbApiService::class.java)
 
     // ── Default OkHttpClient (OpenCritic, Epic, FreeToGame, GamerPower) ───────
 

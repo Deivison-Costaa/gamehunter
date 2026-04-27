@@ -43,3 +43,6 @@ CLAUDE.md
 
 # Claude Code memory (local dev only)
 .claude/
+
+# Local scratch / spike directory (POCs, fixture capture scripts)
+.scratch/
