@@ -10,10 +10,10 @@ const val KEYSHOP_STORE_ID = -1
 
 @Immutable
 data class PriceAlert(
-    val gameId: String,        // "" = alerta global
+    val gameId: String, // "" = alerta global
     val alertType: AlertType,
-    val threshold: Double,     // % (ex: 50.0) ou R$ (ex: 30.0)
-    val storeIds: List<Int>,   // vazio = todas as lojas
+    val threshold: Double, // % (ex: 50.0) ou R$ (ex: 30.0)
+    val storeIds: List<Int>, // vazio = todas as lojas
     val isEnabled: Boolean,
     val createdAt: Instant,
 )

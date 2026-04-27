@@ -79,9 +79,10 @@ fun HomeScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ),
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -89,14 +90,16 @@ fun HomeScreen(
         PullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
             onRefresh = viewModel::onRefresh,
-            modifier = modifier
-                .fillMaxSize()
-                .padding(paddingValues),
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 // API Key banner
@@ -162,26 +165,30 @@ private fun DealsSection(
     content: @Composable (List<Deal>) -> Unit,
 ) {
     when (state) {
-        is UiState.Loading -> Box(
-            modifier = Modifier.fillMaxWidth().height(220.dp),
-            contentAlignment = Alignment.Center,
-        ) { CircularProgressIndicator() }
+        is UiState.Loading ->
+            Box(
+                modifier = Modifier.fillMaxWidth().height(220.dp),
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
 
-        is UiState.Success -> if (state.data.isNotEmpty()) {
-            content(state.data)
-        }
+        is UiState.Success ->
+            if (state.data.isNotEmpty()) {
+                content(state.data)
+            }
 
-        is UiState.Locked -> ApiKeyLockedState(
-            apiName = "ITAD",
-            onConfigureClick = onNavigateToSettings,
-            modifier = Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
-        )
+        is UiState.Locked ->
+            ApiKeyLockedState(
+                apiName = "ITAD",
+                onConfigureClick = onNavigateToSettings,
+                modifier = Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
+            )
 
-        is UiState.Error -> ErrorState(
-            message = state.message,
-            onRetry = onRefresh,
-            modifier = Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
-        )
+        is UiState.Error ->
+            ErrorState(
+                message = state.message,
+                onRetry = onRefresh,
+                modifier = Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
+            )
 
         else -> Unit
     }
@@ -198,25 +205,28 @@ private fun DealsRowSection(
     onRetry: () -> Unit = {},
 ) {
     when (state) {
-        is UiState.Success -> if (state.data.isNotEmpty()) {
-            DealsRow(
-                title = title,
-                deals = state.data,
-                onDealClick = onDealClick,
-                onSeeAll = onSeeAll,
-                onLoadMore = onLoadMore,
-                isLoadingMore = isLoadingMore,
+        is UiState.Success ->
+            if (state.data.isNotEmpty()) {
+                DealsRow(
+                    title = title,
+                    deals = state.data,
+                    onDealClick = onDealClick,
+                    onSeeAll = onSeeAll,
+                    onLoadMore = onLoadMore,
+                    isLoadingMore = isLoadingMore,
+                )
+            }
+        is UiState.Loading ->
+            Box(
+                modifier = Modifier.fillMaxWidth().height(180.dp),
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
+        is UiState.Error ->
+            ErrorState(
+                message = state.message,
+                onRetry = onRetry,
+                modifier = Modifier.fillMaxWidth().height(180.dp).padding(16.dp),
             )
-        }
-        is UiState.Loading -> Box(
-            modifier = Modifier.fillMaxWidth().height(180.dp),
-            contentAlignment = Alignment.Center,
-        ) { CircularProgressIndicator() }
-        is UiState.Error -> ErrorState(
-            message = state.message,
-            onRetry = onRetry,
-            modifier = Modifier.fillMaxWidth().height(180.dp).padding(16.dp),
-        )
         else -> Unit
     }
 }
@@ -251,7 +261,9 @@ private fun DealsRow(
         // Continuously detect when user scrolls near the end
         LaunchedEffect(listState, isLoadingMore) {
             snapshotFlow {
-                val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                val lastVisible = listState.layoutInfo.visibleItemsInfo
+                    .lastOrNull()
+                    ?.index ?: 0
                 val totalItems = listState.layoutInfo.totalItemsCount
                 lastVisible >= totalItems - 3 && totalItems > 0
             }.collect { nearEnd ->
@@ -276,9 +288,10 @@ private fun DealsRow(
             if (isLoadingMore) {
                 item {
                     Box(
-                        modifier = Modifier
-                            .width(60.dp)
-                            .height(180.dp),
+                        modifier =
+                            Modifier
+                                .width(60.dp)
+                                .height(180.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator(

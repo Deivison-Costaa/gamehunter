@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material3.Card
@@ -61,31 +60,36 @@ fun GameCard(
             // ── Image ──────────────────────────────────────────
             Box {
                 SubcomposeAsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(deal.coverUrl)
-                        .crossfade(true)
-                        .build(),
+                    model =
+                        ImageRequest
+                            .Builder(LocalContext.current)
+                            .data(deal.coverUrl)
+                            .crossfade(true)
+                            .build(),
                     contentDescription = deal.title,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(DealHunterShapes.medium)
-                        .background(SurfaceVariant),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(DealHunterShapes.medium)
+                            .background(SurfaceVariant),
                     loading = {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(16f / 9f)
-                                .background(SurfaceVariant),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(16f / 9f)
+                                    .background(SurfaceVariant),
                         )
                     },
                     error = {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(16f / 9f)
-                                .background(SurfaceVariant),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(16f / 9f)
+                                    .background(SurfaceVariant),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -99,15 +103,16 @@ fun GameCard(
                 )
                 // Gradient overlay
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Background.copy(alpha = 0.7f)),
-                                startY = 80f,
-                            )
-                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, Background.copy(alpha = 0.7f)),
+                                    startY = 80f,
+                                ),
+                            ),
                 )
                 // Badges top-left (HOT, ATL, FREE)
                 Row(
@@ -123,18 +128,20 @@ fun GameCard(
                     PriceTag(
                         price = "-${deal.savings}%",
                         type = PriceTagType.DISCOUNT,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp),
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp),
                     )
                 }
                 // Offline badge top-right (below discount if both present)
                 if (isSaved) {
                     OfflineBadge(
                         compact = true,
-                        modifier = Modifier
-                            .align(if (deal.savings > 0) Alignment.BottomEnd else Alignment.TopEnd)
-                            .padding(8.dp),
+                        modifier =
+                            Modifier
+                                .align(if (deal.savings > 0) Alignment.BottomEnd else Alignment.TopEnd)
+                                .padding(8.dp),
                     )
                 }
             }
@@ -195,20 +202,21 @@ fun GameCard(
 private fun GameCardPreview() {
     DealHunterTheme {
         GameCard(
-            deal = Deal(
-                id = "1",
-                gameId = "cyberpunk-2077",
-                title = "Cyberpunk 2077",
-                coverUrl = null,
-                salePrice = 29.90,
-                normalPrice = 199.90,
-                savings = 85,
-                storeName = "Steam",
-                storeId = "steam",
-                dealUrl = "",
-                isHotDeal = true,
-                isAllTimeLow = true,
-            ),
+            deal =
+                Deal(
+                    id = "1",
+                    gameId = "cyberpunk-2077",
+                    title = "Cyberpunk 2077",
+                    coverUrl = null,
+                    salePrice = 29.90,
+                    normalPrice = 199.90,
+                    savings = 85,
+                    storeName = "Steam",
+                    storeId = "steam",
+                    dealUrl = "",
+                    isHotDeal = true,
+                    isAllTimeLow = true,
+                ),
             onClick = {},
             modifier = Modifier.padding(16.dp),
         )

@@ -5,7 +5,6 @@ import retrofit2.http.GET
 import retrofit2.http.Query
 
 interface GgDealsApiService {
-
     @GET("v1/prices/by-steam-app-id/")
     suspend fun getPricesBySteamAppId(
         @Query("ids") ids: String,

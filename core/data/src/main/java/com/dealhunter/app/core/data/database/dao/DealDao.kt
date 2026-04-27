@@ -8,7 +8,6 @@ import com.dealhunter.app.core.data.database.entity.DealEntity
 
 @Dao
 interface DealDao {
-
     @Upsert
     suspend fun upsertAll(deals: List<DealEntity>)
 

@@ -6,7 +6,6 @@ import com.dealhunter.app.core.network.dto.rawg.RawgGameDto
 import com.dealhunter.app.core.network.dto.rawg.RawgScreenshotDto
 
 object RawgMapper {
-
     fun RawgGameDto.toDomain(): Game = Game(
         id = "rawg-$id",
         title = name,

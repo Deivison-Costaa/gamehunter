@@ -12,14 +12,18 @@ import timber.log.Timber
  * Enfileira o [PriceAlertWorker] e agenda o próximo alarme.
  */
 class PriceAlertAlarmReceiver : BroadcastReceiver() {
-
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         Timber.d("PriceAlertAlarmReceiver: alarme disparado")
         try {
-            val scheduler = EntryPointAccessors.fromApplication(
-                context.applicationContext,
-                BootEntryPoint::class.java,
-            ).priceAlertScheduler()
+            val scheduler =
+                EntryPointAccessors
+                    .fromApplication(
+                        context.applicationContext,
+                        BootEntryPoint::class.java,
+                    ).priceAlertScheduler()
 
             scheduler.enqueueWorker()
             runBlocking { scheduler.schedule() }

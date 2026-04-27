@@ -33,7 +33,8 @@ fun shimmerBrush(): Brush {
     val shimmerColors = listOf(SurfaceVariant, Outline.copy(alpha = 0.8f), SurfaceVariant)
     val transition = rememberInfiniteTransition(label = "shimmer")
     val translateAnim by transition.animateFloat(
-        initialValue = 0f, targetValue = 1400f,
+        initialValue = 0f,
+        targetValue = 1400f,
         animationSpec = infiniteRepeatable(tween(durationMillis = 1000, easing = LinearEasing), RepeatMode.Restart),
         label = "shimmer_translate",
     )
@@ -41,18 +42,33 @@ fun shimmerBrush(): Brush {
 }
 
 @Composable
-fun ShimmerBox(modifier: Modifier = Modifier, height: Dp = 16.dp, width: Dp? = null) {
+fun ShimmerBox(
+    modifier: Modifier = Modifier,
+    height: Dp = 16.dp,
+    width: Dp? = null,
+) {
     val brush = shimmerBrush()
-    Box(modifier = modifier
-        .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
-        .height(height).clip(DealHunterShapes.small).background(brush))
+    Box(
+        modifier =
+            modifier
+                .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
+                .height(height)
+                .clip(DealHunterShapes.small)
+                .background(brush),
+    )
 }
 
 @Composable
 fun GameCardSkeleton(modifier: Modifier = Modifier) {
     val brush = shimmerBrush()
     Column(modifier = modifier) {
-        Box(modifier = Modifier.fillMaxWidth().height(160.dp).clip(DealHunterShapes.medium).background(brush))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(160.dp)
+                .clip(DealHunterShapes.medium)
+                .background(brush),
+        )
         Spacer(Modifier.height(8.dp))
         ShimmerBox(height = 16.dp, modifier = Modifier.fillMaxWidth(0.8f))
         Spacer(Modifier.height(4.dp))

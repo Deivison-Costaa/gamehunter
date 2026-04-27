@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,10 +58,11 @@ fun FreeGamesScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Gratuitos") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    ),
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -74,9 +73,10 @@ fun FreeGamesScreen(
             modifier = modifier.fillMaxSize().padding(paddingValues),
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Spacer(Modifier.height(4.dp))
@@ -194,7 +194,10 @@ private fun EmptySection(message: String) {
 }
 
 @Composable
-private fun ErrorSection(message: String, onRetry: () -> Unit) {
+private fun ErrorSection(
+    message: String,
+    onRetry: () -> Unit,
+) {
     ErrorState(
         message = message,
         onRetry = onRetry,
@@ -203,7 +206,10 @@ private fun ErrorSection(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun F2PGrid(games: List<Game>, onGameClick: (Game) -> Unit) {
+private fun F2PGrid(
+    games: List<Game>,
+    onGameClick: (Game) -> Unit,
+) {
     // Fixed-height grid to avoid nested scroll conflicts
     val rows = (games.size + 1) / 2
     val gridHeight = (rows * 220).dp
@@ -213,25 +219,27 @@ private fun F2PGrid(games: List<Game>, onGameClick: (Game) -> Unit) {
         contentPadding = PaddingValues(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(gridHeight),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(gridHeight),
         userScrollEnabled = false, // outer Column handles scrolling
     ) {
         items(games, key = { it.id }) { game ->
-            val fakeDeal = Deal(
-                id = game.id,
-                gameId = game.id,
-                title = game.title,
-                coverUrl = game.coverUrl,
-                salePrice = 0.0,
-                normalPrice = 0.0,
-                savings = 100,
-                storeName = "F2P",
-                storeId = "f2p",
-                dealUrl = "",
-                isFree = true,
-            )
+            val fakeDeal =
+                Deal(
+                    id = game.id,
+                    gameId = game.id,
+                    title = game.title,
+                    coverUrl = game.coverUrl,
+                    salePrice = 0.0,
+                    normalPrice = 0.0,
+                    savings = 100,
+                    storeName = "F2P",
+                    storeId = "f2p",
+                    dealUrl = "",
+                    isFree = true,
+                )
             GameCard(
                 deal = fakeDeal,
                 onClick = { onGameClick(game) },

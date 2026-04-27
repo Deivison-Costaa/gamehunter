@@ -6,9 +6,9 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "price_alerts")
 data class PriceAlertEntity(
     @PrimaryKey val gameId: String,
-    val alertType: String,           // "PERCENTAGE" ou "MAX_PRICE"
+    val alertType: String, // "PERCENTAGE" ou "MAX_PRICE"
     val threshold: Double,
-    val storeIds: String = "[]",     // JSON List<Int>
+    val storeIds: String = "[]", // JSON List<Int>
     val isEnabled: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
 )

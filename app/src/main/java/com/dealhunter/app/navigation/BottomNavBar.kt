@@ -12,14 +12,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.dealhunter.app.core.ui.theme.DealHunterTheme
-import com.dealhunter.app.core.ui.theme.GlassBorder
 import com.dealhunter.app.core.ui.theme.GlassSurface
 import com.dealhunter.app.core.ui.theme.OnSurfaceVariant
 import com.dealhunter.app.core.ui.theme.Primary
@@ -36,17 +34,19 @@ fun BottomNavBar(
     // Find which bottom tab owns the current back stack
     // by checking which tab route is closest to the top
     val currentBackStack = navController.currentBackStack.value
-    val activeTabRoute = bottomNavItems
-        .map { it.screen.route }
-        .lastOrNull { tabRoute -> currentBackStack.any { it.destination.route == tabRoute } }
+    val activeTabRoute =
+        bottomNavItems
+            .map { it.screen.route }
+            .lastOrNull { tabRoute -> currentBackStack.any { it.destination.route == tabRoute } }
 
     // Frosted glass background: use RenderEffect on API 31+,
     // solid fallback for older versions
-    val containerColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        GlassSurface  // 80% opacity — RenderEffect handles blur behind
-    } else {
-        Surface       // Solid fallback
-    }
+    val containerColor =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            GlassSurface // 80% opacity — RenderEffect handles blur behind
+        } else {
+            Surface // Solid fallback
+        }
 
     NavigationBar(
         modifier = modifier,
@@ -71,9 +71,10 @@ fun BottomNavBar(
                 selected = selected,
                 onClick = {
                     // Check if this tab is already in the current back stack
-                    val tabInBackStack = navController.currentBackStack.value.any {
-                        it.destination.route == item.screen.route
-                    }
+                    val tabInBackStack =
+                        navController.currentBackStack.value.any {
+                            it.destination.route == item.screen.route
+                        }
 
                     if (tabInBackStack) {
                         // Tab is in the stack — pop any child screens to reach the tab root
@@ -103,13 +104,14 @@ fun BottomNavBar(
                         style = MaterialTheme.typography.labelMedium,
                     )
                 },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Primary,
-                    selectedTextColor = Primary,
-                    unselectedIconColor = OnSurfaceVariant,
-                    unselectedTextColor = OnSurfaceVariant,
-                    indicatorColor = Primary.copy(alpha = 0.15f),
-                ),
+                colors =
+                    NavigationBarItemDefaults.colors(
+                        selectedIconColor = Primary,
+                        selectedTextColor = Primary,
+                        unselectedIconColor = OnSurfaceVariant,
+                        unselectedTextColor = OnSurfaceVariant,
+                        indicatorColor = Primary.copy(alpha = 0.15f),
+                    ),
             )
         }
     }

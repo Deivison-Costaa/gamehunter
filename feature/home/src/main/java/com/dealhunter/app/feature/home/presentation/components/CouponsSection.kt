@@ -2,7 +2,6 @@ package com.dealhunter.app.feature.home.presentation.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,10 +49,11 @@ fun CouponsSection(
         Spacer(Modifier.height(12.dp))
 
         when (state) {
-            is UiState.Loading -> Box(
-                modifier = Modifier.fillMaxWidth().height(80.dp),
-                contentAlignment = Alignment.Center,
-            ) { CircularProgressIndicator() }
+            is UiState.Loading ->
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(80.dp),
+                    contentAlignment = Alignment.Center,
+                ) { CircularProgressIndicator() }
 
             is UiState.Success -> {
                 if (state.data.isEmpty()) {
@@ -75,12 +75,13 @@ fun CouponsSection(
                 }
             }
 
-            is UiState.Error -> Text(
-                text = "Erro ao carregar cupons",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            is UiState.Error ->
+                Text(
+                    text = "Erro ao carregar cupons",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
 
             else -> Unit
         }
@@ -96,24 +97,27 @@ private fun StoreCouponsCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+            ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column {
             // Store header
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(storeColor.copy(alpha = 0.15f))
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(storeColor.copy(alpha = 0.15f))
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(storeColor, shape = RoundedCornerShape(4.dp)),
+                    modifier =
+                        Modifier
+                            .size(8.dp)
+                            .background(storeColor, shape = RoundedCornerShape(4.dp)),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -151,9 +155,10 @@ private fun CouponRow(
 ) {
     val clipboard = LocalClipboardManager.current
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -172,10 +177,11 @@ private fun CouponRow(
             ) {
                 Text(
                     text = coupon.code,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                    ),
+                    style =
+                        MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                        ),
                     color = Color(0xFF00E5C8),
                 )
             }

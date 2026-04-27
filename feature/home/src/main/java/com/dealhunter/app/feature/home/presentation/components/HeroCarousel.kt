@@ -55,10 +55,11 @@ fun HeroCarousel(
     // Large virtual page count for infinite circular scrolling
     val virtualPageCount = deals.size * 1000
     val startPage = (virtualPageCount / 2) - ((virtualPageCount / 2) % deals.size)
-    val pagerState = rememberPagerState(
-        initialPage = startPage,
-        pageCount = { virtualPageCount },
-    )
+    val pagerState =
+        rememberPagerState(
+            initialPage = startPage,
+            pageCount = { virtualPageCount },
+        )
 
     LaunchedEffect(pagerState) {
         while (true) {
@@ -70,9 +71,10 @@ fun HeroCarousel(
     Column(modifier = modifier) {
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(220.dp),
         ) { page ->
             val realIndex = page % deals.size
             HeroCard(
@@ -83,20 +85,25 @@ fun HeroCarousel(
         // Page indicators
         val currentRealIndex = pagerState.currentPage % deals.size
         Row(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(top = 8.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 8.dp),
         ) {
             repeat(deals.size) { index ->
                 Box(
-                    modifier = Modifier
-                        .padding(horizontal = 3.dp)
-                        .size(if (index == currentRealIndex) 8.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (index == currentRealIndex) Color(0xFF00E5C8)
-                            else Color.White.copy(alpha = 0.3f)
-                        ),
+                    modifier =
+                        Modifier
+                            .padding(horizontal = 3.dp)
+                            .size(if (index == currentRealIndex) 8.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (index == currentRealIndex) {
+                                    Color(0xFF00E5C8)
+                                } else {
+                                    Color.White.copy(alpha = 0.3f)
+                                },
+                            ),
                 )
             }
         }
@@ -104,21 +111,27 @@ fun HeroCarousel(
 }
 
 @Composable
-private fun HeroCard(deal: Deal, onClick: () -> Unit) {
+private fun HeroCard(
+    deal: Deal,
+    onClick: () -> Unit,
+) {
     Card(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
         shape = MaterialTheme.shapes.large,
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
     ) {
         Box(Modifier.fillMaxSize()) {
             SubcomposeAsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(deal.coverUrl)
-                    .crossfade(true)
-                    .build(),
+                model =
+                    ImageRequest
+                        .Builder(LocalContext.current)
+                        .data(deal.coverUrl)
+                        .crossfade(true)
+                        .build(),
                 contentDescription = deal.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -143,20 +156,22 @@ private fun HeroCard(deal: Deal, onClick: () -> Unit) {
             )
             // Gradient overlay
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
-                            startY = 60f,
-                        )
-                    ),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
+                                startY = 60f,
+                            ),
+                        ),
             )
             // Badges top-left
             Row(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(12.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (deal.isAllTimeLow) DealBadge(BadgeType.ATL)
@@ -165,9 +180,10 @@ private fun HeroCard(deal: Deal, onClick: () -> Unit) {
             }
             // Info bottom
             Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(16.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(16.dp),
             ) {
                 Text(
                     text = deal.title,

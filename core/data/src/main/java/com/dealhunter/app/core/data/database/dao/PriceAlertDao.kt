@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PriceAlertDao {
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(alert: PriceAlertEntity)
 

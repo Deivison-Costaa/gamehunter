@@ -1,9 +1,18 @@
 package com.dealhunter.app.core.network
 
 sealed class NetworkResult<out T> {
-    data class Success<T>(val data: T) : NetworkResult<T>()
-    data class Error(val code: Int, val message: String) : NetworkResult<Nothing>()
-    data class Exception(val e: Throwable) : NetworkResult<Nothing>()
+    data class Success<T>(
+        val data: T,
+    ) : NetworkResult<T>()
+
+    data class Error(
+        val code: Int,
+        val message: String,
+    ) : NetworkResult<Nothing>()
+
+    data class Exception(
+        val e: Throwable,
+    ) : NetworkResult<Nothing>()
 }
 
 inline fun <T> NetworkResult<T>.onSuccess(action: (T) -> Unit): NetworkResult<T> {
@@ -11,9 +20,7 @@ inline fun <T> NetworkResult<T>.onSuccess(action: (T) -> Unit): NetworkResult<T>
     return this
 }
 
-inline fun <T> NetworkResult<T>.onError(
-    action: (code: Int, message: String) -> Unit,
-): NetworkResult<T> {
+inline fun <T> NetworkResult<T>.onError(action: (code: Int, message: String) -> Unit): NetworkResult<T> {
     if (this is NetworkResult.Error) action(code, message)
     return this
 }

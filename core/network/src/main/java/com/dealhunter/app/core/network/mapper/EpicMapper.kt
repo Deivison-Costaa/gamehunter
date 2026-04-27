@@ -5,13 +5,13 @@ import com.dealhunter.app.core.network.dto.epic.EpicFreeGameDto
 import java.util.UUID
 
 object EpicMapper {
-
     private const val EPIC_STORE_URL = "https://store.epicgames.com/en-US/p/"
 
     fun EpicFreeGameDto.toDomain(): Deal {
-        val thumbnailUrl = keyImages
-            .firstOrNull { it.type == "Thumbnail" || it.type == "DieselStoreFrontWide" }
-            ?.url
+        val thumbnailUrl =
+            keyImages
+                .firstOrNull { it.type == "Thumbnail" || it.type == "DieselStoreFrontWide" }
+                ?.url
         val offers = promotions?.promotionalOffers?.flatMap { it.promotionalOffers } ?: emptyList()
         val endDate = offers.firstOrNull()?.endDate
 

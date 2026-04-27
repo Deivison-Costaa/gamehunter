@@ -24,60 +24,66 @@ data class FreeGamesUiState(
 )
 
 @HiltViewModel
-class FreeGamesViewModel @Inject constructor(
-    private val gameRepository: GameRepository,
-) : ViewModel() {
+class FreeGamesViewModel
+    @Inject
+    constructor(
+        private val gameRepository: GameRepository,
+    ) : ViewModel() {
+        private val _uiState = MutableStateFlow(FreeGamesUiState())
+        val uiState: StateFlow<FreeGamesUiState> = _uiState.asStateFlow()
 
-    private val _uiState = MutableStateFlow(FreeGamesUiState())
-    val uiState: StateFlow<FreeGamesUiState> = _uiState.asStateFlow()
+        init {
+            loadAll()
+        }
 
-    init { loadAll() }
+        fun onRefresh() = loadAll()
 
-    fun onRefresh() = loadAll()
+        private fun loadAll() {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isRefreshing = true) }
 
-    private fun loadAll() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isRefreshing = true) }
-
-            // getFreeGames() returns Epic + GamerPower mixed; split by source
-            val allFreeDeferred = async {
-                runCatching { gameRepository.getFreeGames() }
-            }
-            val f2pDeferred = async {
-                runCatching { gameRepository.getF2PGames() }
-            }
-
-            val allFreeResult = allFreeDeferred.await()
-            val f2pResult = f2pDeferred.await()
-
-            val freeGamesState: Pair<UiState<List<Deal>>, UiState<List<Deal>>> =
-                allFreeResult.fold(
-                    onSuccess = { allFree ->
-                        val epic = allFree.filter { it.storeId == "epic" }
-                        val giveaways = allFree.filter { it.storeId != "epic" }
-                        UiState.Success(epic) to UiState.Success(giveaways)
-                    },
-                    onFailure = { e ->
-                        Timber.e(e, "getFreeGames failed")
-                        val err = UiState.Error(e.message ?: "Erro ao carregar")
-                        err to err
+                // getFreeGames() returns Epic + GamerPower mixed; split by source
+                val allFreeDeferred =
+                    async {
+                        runCatching { gameRepository.getFreeGames() }
                     }
-                )
+                val f2pDeferred =
+                    async {
+                        runCatching { gameRepository.getF2PGames() }
+                    }
 
-            _uiState.update {
-                it.copy(
-                    epicGames = freeGamesState.first,
-                    giveaways = freeGamesState.second,
-                    f2pGames = f2pResult.fold(
-                        onSuccess = { UiState.Success(it) },
-                        onFailure = { e ->
-                            Timber.e(e, "getF2PGames failed")
-                            UiState.Error(e.message ?: "Erro ao carregar")
+                val allFreeResult = allFreeDeferred.await()
+                val f2pResult = f2pDeferred.await()
+
+                val freeGamesState: Pair<UiState<List<Deal>>, UiState<List<Deal>>> =
+                    allFreeResult.fold(
+                        onSuccess = { allFree ->
+                            val epic = allFree.filter { it.storeId == "epic" }
+                            val giveaways = allFree.filter { it.storeId != "epic" }
+                            UiState.Success(epic) to UiState.Success(giveaways)
                         },
-                    ),
-                    isRefreshing = false,
-                )
+                        onFailure = { e ->
+                            Timber.e(e, "getFreeGames failed")
+                            val err = UiState.Error(e.message ?: "Erro ao carregar")
+                            err to err
+                        },
+                    )
+
+                _uiState.update {
+                    it.copy(
+                        epicGames = freeGamesState.first,
+                        giveaways = freeGamesState.second,
+                        f2pGames =
+                            f2pResult.fold(
+                                onSuccess = { UiState.Success(it) },
+                                onFailure = { e ->
+                                    Timber.e(e, "getF2PGames failed")
+                                    UiState.Error(e.message ?: "Erro ao carregar")
+                                },
+                            ),
+                        isRefreshing = false,
+                    )
+                }
             }
         }
     }
-}

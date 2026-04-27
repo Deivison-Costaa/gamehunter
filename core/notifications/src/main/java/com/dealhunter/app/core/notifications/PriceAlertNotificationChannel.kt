@@ -16,22 +16,24 @@ object PriceAlertNotificationChannel {
     fun createChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
 
-        val alertChannel = NotificationChannel(
-            CHANNEL_ID,
-            CHANNEL_NAME,
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = CHANNEL_DESCRIPTION
-        }
+        val alertChannel =
+            NotificationChannel(
+                CHANNEL_ID,
+                CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = CHANNEL_DESCRIPTION
+            }
 
-        val workerChannel = NotificationChannel(
-            WORKER_CHANNEL_ID,
-            WORKER_CHANNEL_NAME,
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            description = WORKER_CHANNEL_DESCRIPTION
-            setShowBadge(false)
-        }
+        val workerChannel =
+            NotificationChannel(
+                WORKER_CHANNEL_ID,
+                WORKER_CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = WORKER_CHANNEL_DESCRIPTION
+                setShowBadge(false)
+            }
 
         manager.createNotificationChannel(alertChannel)
         manager.createNotificationChannel(workerChannel)

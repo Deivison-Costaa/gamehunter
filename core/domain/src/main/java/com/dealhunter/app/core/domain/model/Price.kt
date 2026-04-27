@@ -11,11 +11,11 @@ data class Price(
     val storeId: String,
     val url: String,
     val drm: String = "",
-    val voucher: String? = null,    // coupon code if available
-    val storeLow: Double? = null,   // this store's historical low
-    val storeLowCut: Int = 0,       // cut at store low
+    val voucher: String? = null, // coupon code if available
+    val storeLow: Double? = null, // this store's historical low
+    val storeLowCut: Int = 0, // cut at store low
     val currency: String = "BRL",
-    val flag: String? = null,       // ITAD flag: "H" = historical low, "N" = new historical low
+    val flag: String? = null, // ITAD flag: "H" = historical low, "N" = new historical low
 )
 
 @Immutable

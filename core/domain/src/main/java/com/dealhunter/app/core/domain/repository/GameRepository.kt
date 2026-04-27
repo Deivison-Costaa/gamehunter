@@ -9,37 +9,79 @@ import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
-import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.PriceHistory
+import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.model.StoreCoupons
 import kotlinx.coroutines.flow.Flow
 
 interface GameRepository {
     suspend fun getGame(gameId: String): Game?
+
     fun searchGames(query: String): Flow<PagingData<Game>>
+
     suspend fun getGamePrices(gameId: String): List<Price>
+
     suspend fun getGamePricesBatch(gameIds: List<String>): Map<String, List<Price>>
+
     suspend fun getAllTimeLow(gameId: String): AllTimeLow?
+
     suspend fun getPriceHistory(gameId: String): List<PriceHistory>
-    suspend fun getGameScreenshots(gameId: String, title: String): List<String>
+
+    suspend fun getGameScreenshots(
+        gameId: String,
+        title: String,
+    ): List<String>
+
     suspend fun getSubscriptions(gameId: String): List<GameSubscription>
+
     suspend fun getBundles(gameId: String): List<GameBundle>
+
     suspend fun getDlcs(gameId: String): List<GameDlc>
+
     suspend fun getSteamPackages(gameId: String): List<SteamPackage>
+
     suspend fun findGameIdBySteamAppId(steamAppId: Int): String?
+
     fun getDeals(filter: DealsFilter = DealsFilter()): Flow<PagingData<Deal>>
-    suspend fun getTopDeals(limit: Int = 5, offset: Int = 0): List<Deal>
-    suspend fun getNewestDeals(limit: Int = 10, offset: Int = 0): List<Deal>
-    suspend fun getLowestPriceDeals(limit: Int = 10, offset: Int = 0): List<Deal>
-    suspend fun getAllTimeLowDeals(limit: Int = 10, offset: Int = 0): List<Deal>
-    suspend fun getPopularDeals(limit: Int = 10, offset: Int = 0): List<Deal>
+
+    suspend fun getTopDeals(
+        limit: Int = 5,
+        offset: Int = 0,
+    ): List<Deal>
+
+    suspend fun getNewestDeals(
+        limit: Int = 10,
+        offset: Int = 0,
+    ): List<Deal>
+
+    suspend fun getLowestPriceDeals(
+        limit: Int = 10,
+        offset: Int = 0,
+    ): List<Deal>
+
+    suspend fun getAllTimeLowDeals(
+        limit: Int = 10,
+        offset: Int = 0,
+    ): List<Deal>
+
+    suspend fun getPopularDeals(
+        limit: Int = 10,
+        offset: Int = 0,
+    ): List<Deal>
+
     suspend fun getFreeGames(): List<Deal>
+
     suspend fun getF2PGames(): List<Game>
+
     suspend fun getStores(): List<Store>
+
     suspend fun getCoupons(): List<StoreCoupons>
+
     suspend fun getKeyshopPrice(steamAppId: Int): KeyshopPrice?
+
     suspend fun getKeyshopPricesBatch(gameIds: List<String>): Map<String, KeyshopPrice>
+
     suspend fun getSteamSaleBannerUrls(): List<String>
 }
 
@@ -53,7 +95,9 @@ data class DealsFilter(
     val flagFilter: DealFlagFilter = DealFlagFilter.NONE,
 )
 
-enum class DealFlagFilter(val apiFlag: String?) {
+enum class DealFlagFilter(
+    val apiFlag: String?,
+) {
     NONE(null),
     HISTORICAL_LOW("H"),
     NEW_HISTORICAL_LOW("N"),

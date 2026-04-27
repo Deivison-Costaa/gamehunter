@@ -31,9 +31,10 @@ fun F2PSection(
 
     Column(modifier = modifier) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -48,19 +49,20 @@ fun F2PSection(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(games) { game ->
-                val fakeDeal = Deal(
-                    id = game.id,
-                    gameId = game.id,
-                    title = game.title,
-                    coverUrl = game.coverUrl,
-                    salePrice = 0.0,
-                    normalPrice = 0.0,
-                    savings = 0,
-                    storeName = "F2P",
-                    storeId = "f2p",
-                    dealUrl = "",
-                    isFree = true,
-                )
+                val fakeDeal =
+                    Deal(
+                        id = game.id,
+                        gameId = game.id,
+                        title = game.title,
+                        coverUrl = game.coverUrl,
+                        salePrice = 0.0,
+                        normalPrice = 0.0,
+                        savings = 0,
+                        storeName = "F2P",
+                        storeId = "f2p",
+                        dealUrl = "",
+                        isFree = true,
+                    )
                 GameCard(
                     deal = fakeDeal,
                     onClick = { onGameClick(game.id) },

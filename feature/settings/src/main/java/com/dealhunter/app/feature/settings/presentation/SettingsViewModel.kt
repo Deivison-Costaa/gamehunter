@@ -6,8 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.data.database.DatabaseCleanup
 import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
-import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.datastore.NotificationMode
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
@@ -16,9 +16,9 @@ import com.dealhunter.app.core.domain.usecase.SaveApiKeyUseCase
 import com.dealhunter.app.core.notifications.PriceAlertNotifier
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
 import com.dealhunter.app.core.notifications.PriceMonitorService
-import dagger.hilt.android.qualifiers.ApplicationContext
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,181 +50,195 @@ data class SettingsUiState(
 )
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(
-    private val saveApiKeyUseCase: SaveApiKeyUseCase,
-    private val checkApiKeyUseCase: CheckApiKeyUseCase,
-    private val apiKeyRepository: ApiKeyRepository,
-    @ApplicationContext private val appContext: Context,
-    private val priceAlertScheduler: PriceAlertScheduler,
-    private val priceAlertNotifier: PriceAlertNotifier,
-    private val notificationConfigDataStore: NotificationConfigDataStore,
-    private val priceAlertRepository: PriceAlertRepository,
-    private val myListRepository: MyListRepository,
-    private val databaseCleanup: DatabaseCleanup,
-    private val userPreferences: UserPreferencesDataStore,
-) : ViewModel() {
+class SettingsViewModel
+    @Inject
+    constructor(
+        private val saveApiKeyUseCase: SaveApiKeyUseCase,
+        private val checkApiKeyUseCase: CheckApiKeyUseCase,
+        private val apiKeyRepository: ApiKeyRepository,
+        @ApplicationContext private val appContext: Context,
+        private val priceAlertScheduler: PriceAlertScheduler,
+        private val priceAlertNotifier: PriceAlertNotifier,
+        private val notificationConfigDataStore: NotificationConfigDataStore,
+        private val priceAlertRepository: PriceAlertRepository,
+        private val myListRepository: MyListRepository,
+        private val databaseCleanup: DatabaseCleanup,
+        private val userPreferences: UserPreferencesDataStore,
+    ) : ViewModel() {
+        private val _uiState = MutableStateFlow(SettingsUiState())
+        val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
-    private val _uiState = MutableStateFlow(SettingsUiState())
-    val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            apiKeyRepository.getItadKey().collect { key ->
-                _uiState.update { state ->
-                    state.copy(
-                        currentItadKey = key ?: "",
-                        itadKeyStatus = if (key.isNullOrBlank()) ApiKeyStatus.UNCONFIGURED
-                        else ApiKeyStatus.VALID,
-                    )
+        init {
+            viewModelScope.launch {
+                apiKeyRepository.getItadKey().collect { key ->
+                    _uiState.update { state ->
+                        state.copy(
+                            currentItadKey = key ?: "",
+                            itadKeyStatus =
+                                if (key.isNullOrBlank()) {
+                                    ApiKeyStatus.UNCONFIGURED
+                                } else {
+                                    ApiKeyStatus.VALID
+                                },
+                        )
+                    }
                 }
             }
-        }
-        viewModelScope.launch {
-            apiKeyRepository.getGgDealsKey().collect { key ->
-                _uiState.update { state ->
-                    state.copy(
-                        currentGgDealsKey = key ?: "",
-                        ggDealsKeyStatus = if (key.isNullOrBlank()) ApiKeyStatus.UNCONFIGURED
-                        else ApiKeyStatus.VALID,
-                    )
+            viewModelScope.launch {
+                apiKeyRepository.getGgDealsKey().collect { key ->
+                    _uiState.update { state ->
+                        state.copy(
+                            currentGgDealsKey = key ?: "",
+                            ggDealsKeyStatus =
+                                if (key.isNullOrBlank()) {
+                                    ApiKeyStatus.UNCONFIGURED
+                                } else {
+                                    ApiKeyStatus.VALID
+                                },
+                        )
+                    }
                 }
             }
-        }
-        viewModelScope.launch {
-            myListRepository.getSavedGames().collect { games ->
-                _uiState.update { it.copy(savedGamesCount = games.size) }
-            }
-        }
-        viewModelScope.launch {
-            priceAlertRepository.getAllGameAlerts().collect { alerts ->
-                _uiState.update { it.copy(priceAlertsCount = alerts.size) }
-            }
-        }
-        refreshStorageStats()
-        refreshBatteryOptimizationStatus()
-        viewModelScope.launch {
-            notificationConfigDataStore.isPushEnabled().collect { enabled ->
-                _uiState.update { it.copy(isBackgroundMonitoringEnabled = enabled) }
-            }
-        }
-        viewModelScope.launch {
-            notificationConfigDataStore.getSchedule().collect { schedule ->
-                _uiState.update {
-                    it.copy(
-                        notifHour = schedule.hour,
-                        notifMinute = schedule.minute,
-                        notifMode = schedule.mode,
-                        notifWeekday = schedule.weekday,
-                    )
+            viewModelScope.launch {
+                myListRepository.getSavedGames().collect { games ->
+                    _uiState.update { it.copy(savedGamesCount = games.size) }
                 }
             }
-        }
-        viewModelScope.launch {
-            userPreferences.getKeyshopEnabled().collect { enabled ->
-                _uiState.update { it.copy(keyshopEnabled = enabled) }
+            viewModelScope.launch {
+                priceAlertRepository.getAllGameAlerts().collect { alerts ->
+                    _uiState.update { it.copy(priceAlertsCount = alerts.size) }
+                }
             }
-        }
-    }
-
-    fun onSaveItadKey(key: String) {
-        viewModelScope.launch {
-            val wasConfigured = _uiState.value.itadKeyStatus == ApiKeyStatus.VALID
-            saveApiKeyUseCase(key)
-            if (wasConfigured) {
-                _uiState.update { it.copy(showRestartDialog = true) }
-            }
-        }
-    }
-
-    fun onTestItadKey(key: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(itadKeyStatus = ApiKeyStatus.VALIDATING) }
-            val isValid = checkApiKeyUseCase.validate(key)
-            _uiState.update { it.copy(itadKeyStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
-        }
-    }
-
-    fun onSaveGgDealsKey(key: String) {
-        viewModelScope.launch {
-            apiKeyRepository.saveGgDealsKey(key)
-        }
-    }
-
-    fun onTestGgDealsKey(key: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(ggDealsKeyStatus = ApiKeyStatus.VALIDATING) }
-            val isValid = apiKeyRepository.validateGgDealsKey(key)
-            _uiState.update { it.copy(ggDealsKeyStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
-        }
-    }
-
-    fun onDismissRestartDialog() {
-        _uiState.update { it.copy(showRestartDialog = false) }
-    }
-
-    fun onConfirmRestart(rebirth: () -> Unit) {
-        _uiState.update { it.copy(showRestartDialog = false) }
-        rebirth()
-    }
-
-    fun onTestPriceAlerts() {
-        priceAlertNotifier.notifyTest()
-        priceAlertScheduler.runNow()
-        _uiState.update { it.copy(notificationTestTriggered = true) }
-    }
-
-    fun onDismissNotificationTestFeedback() {
-        _uiState.update { it.copy(notificationTestTriggered = false) }
-    }
-
-    fun onClearCache() {
-        if (_uiState.value.isClearingCache) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isClearingCache = true) }
-            databaseCleanup.clearCache()
             refreshStorageStats()
-            _uiState.update { it.copy(isClearingCache = false, cacheClearedFeedback = true) }
+            refreshBatteryOptimizationStatus()
+            viewModelScope.launch {
+                notificationConfigDataStore.isPushEnabled().collect { enabled ->
+                    _uiState.update { it.copy(isBackgroundMonitoringEnabled = enabled) }
+                }
+            }
+            viewModelScope.launch {
+                notificationConfigDataStore.getSchedule().collect { schedule ->
+                    _uiState.update {
+                        it.copy(
+                            notifHour = schedule.hour,
+                            notifMinute = schedule.minute,
+                            notifMode = schedule.mode,
+                            notifWeekday = schedule.weekday,
+                        )
+                    }
+                }
+            }
+            viewModelScope.launch {
+                userPreferences.getKeyshopEnabled().collect { enabled ->
+                    _uiState.update { it.copy(keyshopEnabled = enabled) }
+                }
+            }
         }
-    }
 
-    fun onDismissCacheClearedFeedback() {
-        _uiState.update { it.copy(cacheClearedFeedback = false) }
-    }
-
-    private fun refreshStorageStats() {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val dbSize = databaseCleanup.getDatabaseSizeBytes()
-            val imgSize = databaseCleanup.getImageCacheSizeBytes()
-            _uiState.update { it.copy(databaseSizeBytes = dbSize, imageCacheSizeBytes = imgSize) }
+        fun onSaveItadKey(key: String) {
+            viewModelScope.launch {
+                val wasConfigured = _uiState.value.itadKeyStatus == ApiKeyStatus.VALID
+                saveApiKeyUseCase(key)
+                if (wasConfigured) {
+                    _uiState.update { it.copy(showRestartDialog = true) }
+                }
+            }
         }
-    }
 
-    fun onToggleBackgroundMonitoring(enabled: Boolean) {
-        viewModelScope.launch {
-            notificationConfigDataStore.setPushEnabled(enabled)
-            if (enabled) {
-                PriceMonitorService.start(appContext)
-            } else {
-                PriceMonitorService.stop(appContext)
+        fun onTestItadKey(key: String) {
+            viewModelScope.launch {
+                _uiState.update { it.copy(itadKeyStatus = ApiKeyStatus.VALIDATING) }
+                val isValid = checkApiKeyUseCase.validate(key)
+                _uiState.update { it.copy(itadKeyStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
+            }
+        }
+
+        fun onSaveGgDealsKey(key: String) {
+            viewModelScope.launch {
+                apiKeyRepository.saveGgDealsKey(key)
+            }
+        }
+
+        fun onTestGgDealsKey(key: String) {
+            viewModelScope.launch {
+                _uiState.update { it.copy(ggDealsKeyStatus = ApiKeyStatus.VALIDATING) }
+                val isValid = apiKeyRepository.validateGgDealsKey(key)
+                _uiState.update { it.copy(ggDealsKeyStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
+            }
+        }
+
+        fun onDismissRestartDialog() {
+            _uiState.update { it.copy(showRestartDialog = false) }
+        }
+
+        fun onConfirmRestart(rebirth: () -> Unit) {
+            _uiState.update { it.copy(showRestartDialog = false) }
+            rebirth()
+        }
+
+        fun onTestPriceAlerts() {
+            priceAlertNotifier.notifyTest()
+            priceAlertScheduler.runNow()
+            _uiState.update { it.copy(notificationTestTriggered = true) }
+        }
+
+        fun onDismissNotificationTestFeedback() {
+            _uiState.update { it.copy(notificationTestTriggered = false) }
+        }
+
+        fun onClearCache() {
+            if (_uiState.value.isClearingCache) return
+            viewModelScope.launch {
+                _uiState.update { it.copy(isClearingCache = true) }
+                databaseCleanup.clearCache()
+                refreshStorageStats()
+                _uiState.update { it.copy(isClearingCache = false, cacheClearedFeedback = true) }
+            }
+        }
+
+        fun onDismissCacheClearedFeedback() {
+            _uiState.update { it.copy(cacheClearedFeedback = false) }
+        }
+
+        private fun refreshStorageStats() {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val dbSize = databaseCleanup.getDatabaseSizeBytes()
+                val imgSize = databaseCleanup.getImageCacheSizeBytes()
+                _uiState.update { it.copy(databaseSizeBytes = dbSize, imageCacheSizeBytes = imgSize) }
+            }
+        }
+
+        fun onToggleBackgroundMonitoring(enabled: Boolean) {
+            viewModelScope.launch {
+                notificationConfigDataStore.setPushEnabled(enabled)
+                if (enabled) {
+                    PriceMonitorService.start(appContext)
+                } else {
+                    PriceMonitorService.stop(appContext)
+                }
+            }
+        }
+
+        fun refreshBatteryOptimizationStatus() {
+            val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val isIgnoring = powerManager.isIgnoringBatteryOptimizations(appContext.packageName)
+            _uiState.update { it.copy(isBatteryOptimizationDisabled = isIgnoring) }
+        }
+
+        fun onToggleKeyshop(enabled: Boolean) {
+            viewModelScope.launch { userPreferences.saveKeyshopEnabled(enabled) }
+        }
+
+        fun onScheduleChanged(
+            hour: Int,
+            minute: Int,
+            mode: NotificationMode,
+            weekday: DayOfWeek,
+        ) {
+            viewModelScope.launch {
+                notificationConfigDataStore.setSchedule(hour, minute, mode, weekday)
+                priceAlertRepository.clearAlertLog()
+                priceAlertScheduler.reschedule()
             }
         }
     }
-
-    fun refreshBatteryOptimizationStatus() {
-        val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
-        val isIgnoring = powerManager.isIgnoringBatteryOptimizations(appContext.packageName)
-        _uiState.update { it.copy(isBatteryOptimizationDisabled = isIgnoring) }
-    }
-
-    fun onToggleKeyshop(enabled: Boolean) {
-        viewModelScope.launch { userPreferences.saveKeyshopEnabled(enabled) }
-    }
-
-    fun onScheduleChanged(hour: Int, minute: Int, mode: NotificationMode, weekday: DayOfWeek) {
-        viewModelScope.launch {
-            notificationConfigDataStore.setSchedule(hour, minute, mode, weekday)
-            priceAlertRepository.clearAlertLog()
-            priceAlertScheduler.reschedule()
-        }
-    }
-}

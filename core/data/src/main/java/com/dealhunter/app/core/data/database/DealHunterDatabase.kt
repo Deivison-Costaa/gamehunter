@@ -42,11 +42,18 @@ abstract class DealHunterDatabase : RoomDatabase() {
     }
 
     abstract fun gameDao(): GameDao
+
     abstract fun dealDao(): DealDao
+
     abstract fun wishlistDao(): WishlistDao
+
     abstract fun savedGameDao(): SavedGameDao
+
     abstract fun searchHistoryDao(): SearchHistoryDao
+
     abstract fun alertLogDao(): AlertLogDao
+
     abstract fun priceHistoryDao(): PriceHistoryDao
+
     abstract fun priceAlertDao(): PriceAlertDao
 }

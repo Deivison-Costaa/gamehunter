@@ -20,26 +20,30 @@ import javax.inject.Inject
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class SearchViewModel @Inject constructor(
-    private val searchGamesUseCase: SearchGamesUseCase,
-) : ViewModel() {
+class SearchViewModel
+    @Inject
+    constructor(
+        private val searchGamesUseCase: SearchGamesUseCase,
+    ) : ViewModel() {
+        private val _query = MutableStateFlow("")
+        val query: StateFlow<String> = _query.asStateFlow()
 
-    private val _query = MutableStateFlow("")
-    val query: StateFlow<String> = _query.asStateFlow()
+        val results: Flow<PagingData<Game>> =
+            _query
+                .debounce(400)
+                .flatMapLatest { q ->
+                    if (q.isBlank()) {
+                        flowOf(PagingData.empty())
+                    } else {
+                        searchGamesUseCase(q)
+                    }
+                }.cachedIn(viewModelScope)
 
-    val results: Flow<PagingData<Game>> = _query
-        .debounce(400)
-        .flatMapLatest { q ->
-            if (q.isBlank()) flowOf(PagingData.empty())
-            else searchGamesUseCase(q)
+        fun onQueryChange(query: String) {
+            _query.value = query
         }
-        .cachedIn(viewModelScope)
 
-    fun onQueryChange(query: String) {
-        _query.value = query
+        fun onClearQuery() {
+            _query.value = ""
+        }
     }
-
-    fun onClearQuery() {
-        _query.value = ""
-    }
-}

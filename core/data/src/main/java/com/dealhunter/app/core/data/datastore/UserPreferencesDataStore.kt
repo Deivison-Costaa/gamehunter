@@ -18,84 +18,89 @@ private val Context.userPrefsDataStore: DataStore<Preferences>
     by preferencesDataStore(name = "user_preferences")
 
 @Singleton
-class UserPreferencesDataStore @Inject constructor(
-    @ApplicationContext private val context: Context,
-) {
-    private val dataStore = context.userPrefsDataStore
+class UserPreferencesDataStore
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+    ) {
+        private val dataStore = context.userPrefsDataStore
 
-    private object Keys {
-        val DARK_THEME = booleanPreferencesKey("dark_theme")
-        val CURRENCY = stringPreferencesKey("currency")
-        val COUNTRY = stringPreferencesKey("country")
-        val SHOW_ONLY_ON_SALE = booleanPreferencesKey("show_only_on_sale")
-        val MIN_DISCOUNT = stringPreferencesKey("min_discount")
-        val PRICE_RANGE_MAX = stringPreferencesKey("price_range_max")
-        val DEALS_VIEW_MODE = stringPreferencesKey("deals_view_mode")
-        val MY_LIST_VIEW_MODE = stringPreferencesKey("my_list_view_mode")
-        val MY_LIST_SORT_FIELD = stringPreferencesKey("my_list_sort_field")
-        val MY_LIST_SORT_DIRECTION = stringPreferencesKey("my_list_sort_direction")
-        val IGNORED_KEYSHOP_GAME_IDS = stringSetPreferencesKey("ignored_keyshop_game_ids")
-        val KEYSHOP_ENABLED = booleanPreferencesKey("keyshop_enabled")
-    }
-
-    fun getDarkTheme(): Flow<Boolean> = dataStore.data.map { it[Keys.DARK_THEME] ?: true }
-    fun getCurrency(): Flow<String> = dataStore.data.map { it[Keys.CURRENCY] ?: "USD" }
-    fun getCountry(): Flow<String> = dataStore.data.map { it[Keys.COUNTRY] ?: "US" }
-    fun getShowOnlyOnSale(): Flow<Boolean> = dataStore.data.map { it[Keys.SHOW_ONLY_ON_SALE] ?: false }
-    fun getMinDiscount(): Flow<Int> = dataStore.data.map { it[Keys.MIN_DISCOUNT]?.toIntOrNull() ?: 0 }
-    fun getMaxPrice(): Flow<Double?> = dataStore.data.map { it[Keys.PRICE_RANGE_MAX]?.toDoubleOrNull() }
-
-    suspend fun saveDarkTheme(enabled: Boolean) =
-        dataStore.edit { it[Keys.DARK_THEME] = enabled }
-
-    suspend fun saveCurrency(currency: String) =
-        dataStore.edit { it[Keys.CURRENCY] = currency }
-
-    suspend fun saveCountry(country: String) =
-        dataStore.edit { it[Keys.COUNTRY] = country }
-
-    suspend fun saveShowOnlyOnSale(value: Boolean) =
-        dataStore.edit { it[Keys.SHOW_ONLY_ON_SALE] = value }
-
-    suspend fun saveMinDiscount(value: Int) =
-        dataStore.edit { it[Keys.MIN_DISCOUNT] = value.toString() }
-
-    suspend fun saveMaxPrice(value: Double?) =
-        dataStore.edit { prefs ->
-            if (value == null) prefs.remove(Keys.PRICE_RANGE_MAX)
-            else prefs[Keys.PRICE_RANGE_MAX] = value.toString()
+        private object Keys {
+            val DARK_THEME = booleanPreferencesKey("dark_theme")
+            val CURRENCY = stringPreferencesKey("currency")
+            val COUNTRY = stringPreferencesKey("country")
+            val SHOW_ONLY_ON_SALE = booleanPreferencesKey("show_only_on_sale")
+            val MIN_DISCOUNT = stringPreferencesKey("min_discount")
+            val PRICE_RANGE_MAX = stringPreferencesKey("price_range_max")
+            val DEALS_VIEW_MODE = stringPreferencesKey("deals_view_mode")
+            val MY_LIST_VIEW_MODE = stringPreferencesKey("my_list_view_mode")
+            val MY_LIST_SORT_FIELD = stringPreferencesKey("my_list_sort_field")
+            val MY_LIST_SORT_DIRECTION = stringPreferencesKey("my_list_sort_direction")
+            val IGNORED_KEYSHOP_GAME_IDS = stringSetPreferencesKey("ignored_keyshop_game_ids")
+            val KEYSHOP_ENABLED = booleanPreferencesKey("keyshop_enabled")
         }
 
-    fun getDealsViewMode(): Flow<String> = dataStore.data.map { it[Keys.DEALS_VIEW_MODE] ?: "GRID" }
+        fun getDarkTheme(): Flow<Boolean> = dataStore.data.map { it[Keys.DARK_THEME] ?: true }
 
-    suspend fun saveDealsViewMode(mode: String) =
-        dataStore.edit { it[Keys.DEALS_VIEW_MODE] = mode }
+        fun getCurrency(): Flow<String> = dataStore.data.map { it[Keys.CURRENCY] ?: "USD" }
 
-    fun getMyListViewMode(): Flow<String> = dataStore.data.map { it[Keys.MY_LIST_VIEW_MODE] ?: "GRID" }
+        fun getCountry(): Flow<String> = dataStore.data.map { it[Keys.COUNTRY] ?: "US" }
 
-    suspend fun saveMyListViewMode(mode: String) =
-        dataStore.edit { it[Keys.MY_LIST_VIEW_MODE] = mode }
+        fun getShowOnlyOnSale(): Flow<Boolean> = dataStore.data.map { it[Keys.SHOW_ONLY_ON_SALE] ?: false }
 
-    fun getMyListSortField(): Flow<String> = dataStore.data.map { it[Keys.MY_LIST_SORT_FIELD] ?: "DISCOUNT" }
-    fun getMyListSortDirection(): Flow<String> = dataStore.data.map { it[Keys.MY_LIST_SORT_DIRECTION] ?: "DESCENDING" }
+        fun getMinDiscount(): Flow<Int> = dataStore.data.map { it[Keys.MIN_DISCOUNT]?.toIntOrNull() ?: 0 }
 
-    suspend fun saveMyListSort(field: String, direction: String) =
-        dataStore.edit {
+        fun getMaxPrice(): Flow<Double?> = dataStore.data.map { it[Keys.PRICE_RANGE_MAX]?.toDoubleOrNull() }
+
+        suspend fun saveDarkTheme(enabled: Boolean) = dataStore.edit { it[Keys.DARK_THEME] = enabled }
+
+        suspend fun saveCurrency(currency: String) = dataStore.edit { it[Keys.CURRENCY] = currency }
+
+        suspend fun saveCountry(country: String) = dataStore.edit { it[Keys.COUNTRY] = country }
+
+        suspend fun saveShowOnlyOnSale(value: Boolean) = dataStore.edit { it[Keys.SHOW_ONLY_ON_SALE] = value }
+
+        suspend fun saveMinDiscount(value: Int) = dataStore.edit { it[Keys.MIN_DISCOUNT] = value.toString() }
+
+        suspend fun saveMaxPrice(value: Double?) = dataStore.edit { prefs ->
+            if (value == null) {
+                prefs.remove(Keys.PRICE_RANGE_MAX)
+            } else {
+                prefs[Keys.PRICE_RANGE_MAX] = value.toString()
+            }
+        }
+
+        fun getDealsViewMode(): Flow<String> = dataStore.data.map { it[Keys.DEALS_VIEW_MODE] ?: "GRID" }
+
+        suspend fun saveDealsViewMode(mode: String) = dataStore.edit { it[Keys.DEALS_VIEW_MODE] = mode }
+
+        fun getMyListViewMode(): Flow<String> = dataStore.data.map { it[Keys.MY_LIST_VIEW_MODE] ?: "GRID" }
+
+        suspend fun saveMyListViewMode(mode: String) = dataStore.edit { it[Keys.MY_LIST_VIEW_MODE] = mode }
+
+        fun getMyListSortField(): Flow<String> = dataStore.data.map { it[Keys.MY_LIST_SORT_FIELD] ?: "DISCOUNT" }
+
+        fun getMyListSortDirection(): Flow<String> = dataStore.data.map { it[Keys.MY_LIST_SORT_DIRECTION] ?: "DESCENDING" }
+
+        suspend fun saveMyListSort(
+            field: String,
+            direction: String,
+        ) = dataStore.edit {
             it[Keys.MY_LIST_SORT_FIELD] = field
             it[Keys.MY_LIST_SORT_DIRECTION] = direction
         }
 
-    fun getIgnoredKeyshopGameIds(): Flow<Set<String>> =
-        dataStore.data.map { it[Keys.IGNORED_KEYSHOP_GAME_IDS] ?: emptySet() }
+        fun getIgnoredKeyshopGameIds(): Flow<Set<String>> = dataStore.data.map { it[Keys.IGNORED_KEYSHOP_GAME_IDS] ?: emptySet() }
 
-    suspend fun setIgnoredKeyshopGameId(gameId: String, ignore: Boolean) =
-        dataStore.edit { prefs ->
+        suspend fun setIgnoredKeyshopGameId(
+            gameId: String,
+            ignore: Boolean,
+        ) = dataStore.edit { prefs ->
             val current = prefs[Keys.IGNORED_KEYSHOP_GAME_IDS] ?: emptySet()
             prefs[Keys.IGNORED_KEYSHOP_GAME_IDS] = if (ignore) current + gameId else current - gameId
         }
 
-    fun getKeyshopEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.KEYSHOP_ENABLED] ?: true }
+        fun getKeyshopEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.KEYSHOP_ENABLED] ?: true }
 
-    suspend fun saveKeyshopEnabled(enabled: Boolean) =
-        dataStore.edit { it[Keys.KEYSHOP_ENABLED] = enabled }
-}
+        suspend fun saveKeyshopEnabled(enabled: Boolean) = dataStore.edit { it[Keys.KEYSHOP_ENABLED] = enabled }
+    }

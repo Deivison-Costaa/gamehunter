@@ -30,17 +30,20 @@ fun SteamSaleBanner(
     if (hasError) return
 
     AsyncImage(
-        model = ImageRequest.Builder(LocalContext.current)
-            .data(imageUrl)
-            .crossfade(true)
-            .build(),
+        model =
+            ImageRequest
+                .Builder(LocalContext.current)
+                .data(imageUrl)
+                .crossfade(true)
+                .build(),
         contentDescription = "Promoção ativa na Steam",
         contentScale = ContentScale.FillWidth,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
         onState = { state ->
             if (state is AsyncImagePainter.State.Error) {
                 Timber.w(state.result.throwable, "SteamSaleBanner falhou: %s", imageUrl)

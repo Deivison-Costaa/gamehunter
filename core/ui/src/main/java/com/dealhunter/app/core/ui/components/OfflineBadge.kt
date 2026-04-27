@@ -30,17 +30,24 @@ import com.dealhunter.app.core.ui.theme.InterFamily
 import com.dealhunter.app.core.ui.theme.PillShape
 
 @Composable
-fun OfflineBadge(modifier: Modifier = Modifier, compact: Boolean = false) {
+fun OfflineBadge(
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
     val infiniteTransition = rememberInfiniteTransition(label = "offline_pulse")
     val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.7f, targetValue = 1f,
+        initialValue = 0.7f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "offline_alpha",
     )
     Row(
-        modifier = modifier.alpha(alpha).clip(PillShape)
-            .background(BadgeOffline.copy(alpha = 0.2f))
-            .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 3.dp),
+        modifier =
+            modifier
+                .alpha(alpha)
+                .clip(PillShape)
+                .background(BadgeOffline.copy(alpha = 0.2f))
+                .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

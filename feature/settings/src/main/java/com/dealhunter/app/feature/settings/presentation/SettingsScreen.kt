@@ -1,13 +1,12 @@
 package com.dealhunter.app.feature.settings.presentation
 
-import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,11 +65,12 @@ fun SettingsScreen(
     // Atualiza status de bateria ao voltar do Settings do Android
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshBatteryOptimizationStatus()
+        val observer =
+            androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    viewModel.refreshBatteryOptimizationStatus()
+                }
             }
-        }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
@@ -110,20 +110,22 @@ fun SettingsScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    ),
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { paddingValues ->
         Column(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // ── API Keys section ───────────────────────────────────────────────
@@ -136,8 +138,9 @@ fun SettingsScreen(
 
             ApiKeyCard(
                 title = "IsThereAnyDeal (ITAD)",
-                description = "Necessária para preços, deals e alertas de wishlist. " +
-                    "Obtenha gratuitamente em isthereanydeal.com/dev.",
+                description =
+                    "Necessária para preços, deals e alertas de wishlist. " +
+                        "Obtenha gratuitamente em isthereanydeal.com/dev.",
                 currentKey = uiState.currentItadKey,
                 status = uiState.itadKeyStatus,
                 onSave = viewModel::onSaveItadKey,
@@ -148,8 +151,9 @@ fun SettingsScreen(
 
             ApiKeyCard(
                 title = "GG.Deals",
-                description = "Opcional. Exibe o melhor preço em Keyshops na tela de detalhes do jogo. " +
-                    "Obtenha gratuitamente em gg.deals/settings.",
+                description =
+                    "Opcional. Exibe o melhor preço em Keyshops na tela de detalhes do jogo. " +
+                        "Obtenha gratuitamente em gg.deals/settings.",
                 currentKey = uiState.currentGgDealsKey,
                 status = uiState.ggDealsKeyStatus,
                 onSave = viewModel::onSaveGgDealsKey,
@@ -168,14 +172,16 @@ fun SettingsScreen(
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -228,14 +234,16 @@ fun SettingsScreen(
             // Toggle de monitoramento em background
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -268,48 +276,55 @@ fun SettingsScreen(
             // Card de otimização de bateria
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (uiState.isBatteryOptimizationDisabled) {
-                        Color(0xFF1B3A2D)
-                    } else {
-                        MaterialTheme.colorScheme.errorContainer
-                    },
-                ),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor =
+                            if (uiState.isBatteryOptimizationDisabled) {
+                                Color(0xFF1B3A2D)
+                            } else {
+                                MaterialTheme.colorScheme.errorContainer
+                            },
+                    ),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(
-                        imageVector = if (uiState.isBatteryOptimizationDisabled) {
-                            Icons.Default.CheckCircle
-                        } else {
-                            Icons.Default.BatteryAlert
-                        },
-                        contentDescription = null,
-                        tint = if (uiState.isBatteryOptimizationDisabled) {
-                            Color(0xFF4CAF50)
-                        } else {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        },
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (uiState.isBatteryOptimizationDisabled) {
-                                "Otimização de bateria desativada"
+                        imageVector =
+                            if (uiState.isBatteryOptimizationDisabled) {
+                                Icons.Default.CheckCircle
                             } else {
-                                "Otimização de bateria ativa"
+                                Icons.Default.BatteryAlert
                             },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (uiState.isBatteryOptimizationDisabled) {
+                        contentDescription = null,
+                        tint =
+                            if (uiState.isBatteryOptimizationDisabled) {
                                 Color(0xFF4CAF50)
                             } else {
                                 MaterialTheme.colorScheme.onErrorContainer
                             },
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text =
+                                if (uiState.isBatteryOptimizationDisabled) {
+                                    "Otimização de bateria desativada"
+                                } else {
+                                    "Otimização de bateria ativa"
+                                },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color =
+                                if (uiState.isBatteryOptimizationDisabled) {
+                                    Color(0xFF4CAF50)
+                                } else {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                },
                         )
                         if (!uiState.isBatteryOptimizationDisabled) {
                             Text(
@@ -323,15 +338,17 @@ fun SettingsScreen(
                 if (!uiState.isBatteryOptimizationDisabled) {
                     Button(
                         onClick = {
-                            val intent = Intent(
-                                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                Uri.parse("package:${context.packageName}"),
-                            )
+                            val intent =
+                                Intent(
+                                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                    Uri.parse("package:${context.packageName}"),
+                                )
                             context.startActivity(intent)
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     ) {
                         Text("Desativar otimização de bateria")
                     }
@@ -362,13 +379,12 @@ fun SettingsScreen(
                 text = "GameHunter v1.8.0 — Rastreador de preços de jogos",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                
             )
             Text(
                 text = "Powered by IsThereAnyDeal & GG.Deals",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp)
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
     }

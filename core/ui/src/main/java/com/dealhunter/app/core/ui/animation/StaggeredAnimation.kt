@@ -23,9 +23,10 @@ fun StaggeredItem(
     easing: Easing = FastOutSlowInEasing,
     content: @Composable () -> Unit,
 ) {
-    val visibleState = remember {
-        MutableTransitionState(false).apply { targetState = true }
-    }
+    val visibleState =
+        remember {
+            MutableTransitionState(false).apply { targetState = true }
+        }
     val transition = updateTransition(visibleState, label = "staggered_item_$index")
     val alpha by transition.animateFloat(
         transitionSpec = { tween(durationMillis, delayMillis = index * delayPerItem, easing = easing) },

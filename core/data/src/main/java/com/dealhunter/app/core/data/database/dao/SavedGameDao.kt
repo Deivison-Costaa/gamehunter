@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SavedGameDao {
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(game: SavedGameEntity)
 
@@ -36,20 +35,40 @@ interface SavedGameDao {
     suspend fun isGameSaved(gameId: String): Int
 
     @Query("UPDATE saved_games SET personalNote = :note WHERE gameId = :gameId")
-    suspend fun updateNote(gameId: String, note: String)
+    suspend fun updateNote(
+        gameId: String,
+        note: String,
+    )
 
     @Query("UPDATE saved_games SET prices = :pricesJson, pricesUpdatedAt = :updatedAt, hasFreshPrices = 1 WHERE gameId = :gameId")
-    suspend fun updatePrices(gameId: String, pricesJson: String, updatedAt: Long)
+    suspend fun updatePrices(
+        gameId: String,
+        pricesJson: String,
+        updatedAt: Long,
+    )
 
     @Query("UPDATE saved_games SET allTimeLow = :atlJson WHERE gameId = :gameId")
-    suspend fun updateAllTimeLow(gameId: String, atlJson: String?)
+    suspend fun updateAllTimeLow(
+        gameId: String,
+        atlJson: String?,
+    )
 
     @Query("UPDATE saved_games SET localCoverPath = :path WHERE gameId = :gameId")
-    suspend fun updateCoverPath(gameId: String, path: String?)
+    suspend fun updateCoverPath(
+        gameId: String,
+        path: String?,
+    )
 
     @Query("UPDATE saved_games SET keyshopPrice = :price, keyshopCurrency = :currency WHERE gameId = :gameId")
-    suspend fun updateKeyshopPrice(gameId: String, price: Double?, currency: String?)
+    suspend fun updateKeyshopPrice(
+        gameId: String,
+        price: Double?,
+        currency: String?,
+    )
 
     @Query("UPDATE saved_games SET ignoreKeyshopFromBestPrice = :ignore WHERE gameId = :gameId")
-    suspend fun updateIgnoreKeyshop(gameId: String, ignore: Boolean)
+    suspend fun updateIgnoreKeyshop(
+        gameId: String,
+        ignore: Boolean,
+    )
 }

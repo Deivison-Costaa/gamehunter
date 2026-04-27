@@ -4,7 +4,6 @@ import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.network.dto.gamerpower.GamerPowerDto
 
 object GamerPowerMapper {
-
     fun GamerPowerDto.toDomain(): Deal = Deal(
         id = "gamerpower-$id",
         gameId = "gamerpower-$id",

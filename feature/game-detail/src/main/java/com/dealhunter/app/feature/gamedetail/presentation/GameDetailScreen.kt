@@ -30,9 +30,9 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,8 +61,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -87,16 +87,15 @@ import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.SteamPackage
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import androidx.compose.material3.ExperimentalMaterial3Api
-import com.dealhunter.app.core.ui.util.PriceFormatter
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.PriceTag
 import com.dealhunter.app.core.ui.components.PriceTagType
+import com.dealhunter.app.core.ui.util.PriceFormatter
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,25 +142,31 @@ fun GameDetailScreen(
                             Icon(
                                 if (uiState.isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                                 contentDescription = if (uiState.isSaved) "Remover da lista" else "Salvar na lista",
-                                tint = if (uiState.isSaved) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onBackground,
+                                tint =
+                                    if (uiState.isSaved) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onBackground
+                                    },
                             )
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    ),
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
         modifier = modifier,
     ) { paddingValues ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
         ) {
             when {
                 uiState.isLoading -> {
@@ -234,24 +239,24 @@ private fun GameDetailContent(
     onToggleIgnoreKeyshop: () -> Unit = {},
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
     ) {
-
         // ── 1. Media carousel ────────────────────────────────────────────────
         val mediaImages = screenshots.ifEmpty { listOfNotNull(game?.coverUrl) }
         if (mediaImages.isNotEmpty()) {
             MediaCarousel(
                 images = mediaImages,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f),
             )
         }
 
         Column(modifier = Modifier.padding(16.dp)) {
-
             // ── 2. Title + developer + genres ────────────────────────────────
 
             Text(
@@ -263,10 +268,11 @@ private fun GameDetailContent(
 
             if (!game?.developer.isNullOrEmpty() || !game?.publisher.isNullOrEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                val devInfo = listOfNotNull(
-                    game?.developer?.takeIf { it.isNotEmpty() },
-                    game?.publisher?.takeIf { it.isNotEmpty() && it != game.developer },
-                ).joinToString(" · ")
+                val devInfo =
+                    listOfNotNull(
+                        game?.developer?.takeIf { it.isNotEmpty() },
+                        game?.publisher?.takeIf { it.isNotEmpty() && it != game.developer },
+                    ).joinToString(" · ")
                 if (devInfo.isNotEmpty()) {
                     Text(
                         text = devInfo,
@@ -364,9 +370,10 @@ private fun GameDetailContent(
                 PriceHistoryChart(
                     history = priceHistory,
                     allTimeLowPrice = allTimeLow?.price,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
                 )
             }
 
@@ -386,11 +393,19 @@ private fun GameDetailContent(
                 }
             } else {
                 Text(
-                    text = if (pricesError) "Erro ao carregar preços. Tente novamente mais tarde."
-                    else "Nenhum preço disponível no momento",
+                    text =
+                        if (pricesError) {
+                            "Erro ao carregar preços. Tente novamente mais tarde."
+                        } else {
+                            "Nenhum preço disponível no momento"
+                        },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (pricesError) MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
-                    else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    color =
+                        if (pricesError) {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+                        } else {
+                            MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                        },
                 )
             }
 
@@ -497,7 +512,8 @@ private fun KeyshopPriceSection(
     Spacer(Modifier.height(6.dp))
     TextButton(
         onClick = { runCatching { uriHandler.openUri("https://gg.deals") } },
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+        contentPadding = androidx.compose.foundation.layout
+            .PaddingValues(0.dp),
     ) {
         Text(
             text = "Preços por GG.Deals",
@@ -522,16 +538,19 @@ private fun MediaCarousel(
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surface),
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(images[page])
-                        .crossfade(true)
-                        .build(),
+                    model =
+                        ImageRequest
+                            .Builder(LocalContext.current)
+                            .data(images[page])
+                            .crossfade(true)
+                            .build(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -541,39 +560,46 @@ private fun MediaCarousel(
 
         // Gradient overlay at bottom
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.8f),
-                        )
-                    )
-                ),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(60.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            colors =
+                                listOf(
+                                    Color.Transparent,
+                                    MaterialTheme.colorScheme.background.copy(alpha = 0.8f),
+                                ),
+                        ),
+                    ),
         )
 
         // Page indicators
         if (images.size > 1) {
             Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 10.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 repeat(images.size.coerceAtMost(8)) { index ->
                     val isSelected = pagerState.currentPage == index
                     Box(
-                        modifier = Modifier
-                            .size(if (isSelected) 8.dp else 5.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.primary
-                                else Color.White.copy(alpha = 0.5f)
-                            ),
+                        modifier =
+                            Modifier
+                                .size(if (isSelected) 8.dp else 5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        Color.White.copy(alpha = 0.5f)
+                                    },
+                                ),
                     )
                 }
             }
@@ -592,11 +618,12 @@ private fun ReviewsSection(
     criticTier: CriticTier?,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -652,10 +679,11 @@ private fun ReviewsSection(
                 }
                 LinearProgressIndicator(
                     progress = { score / 100f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
                     color = steamScoreColor(score),
                     trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
                 )
@@ -678,15 +706,16 @@ private fun ReviewsSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val tierLabel = criticTier?.let {
-                        when (it) {
-                            CriticTier.MIGHTY -> "Mighty"
-                            CriticTier.STRONG -> "Strong"
-                            CriticTier.FAIR -> "Fair"
-                            CriticTier.WEAK -> "Weak"
-                            CriticTier.UNKNOWN -> null
+                    val tierLabel =
+                        criticTier?.let {
+                            when (it) {
+                                CriticTier.MIGHTY -> "Mighty"
+                                CriticTier.STRONG -> "Strong"
+                                CriticTier.FAIR -> "Fair"
+                                CriticTier.WEAK -> "Weak"
+                                CriticTier.UNKNOWN -> null
+                            }
                         }
-                    }
                     tierLabel?.let { label ->
                         Text(
                             label,
@@ -695,10 +724,11 @@ private fun ReviewsSection(
                         )
                     }
                     Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(openCriticColor(score).copy(alpha = 0.2f))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        modifier =
+                            Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(openCriticColor(score).copy(alpha = 0.2f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
                             "$score / 100",
@@ -750,11 +780,12 @@ private fun DescriptionSection(description: String) {
 @Composable
 private fun AllTimeLowCard(atl: AllTimeLow) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-            .padding(12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -770,9 +801,11 @@ private fun AllTimeLowCard(atl: AllTimeLow) {
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
             )
             if (atl.date > 0) {
-                val dateStr = Instant.ofEpochMilli(atl.date)
-                    .atZone(ZoneId.systemDefault())
-                    .format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault()))
+                val dateStr =
+                    Instant
+                        .ofEpochMilli(atl.date)
+                        .atZone(ZoneId.systemDefault())
+                        .format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault()))
                 Text(
                     text = dateStr,
                     style = MaterialTheme.typography.labelSmall,
@@ -790,10 +823,11 @@ private fun AllTimeLowCard(atl: AllTimeLow) {
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
             Text(
@@ -815,12 +849,13 @@ private fun PriceHistoryChart(
     modifier: Modifier = Modifier,
 ) {
     // Group by store, pick up to 3 stores with most data points
-    val storeLines = history
-        .groupBy { it.storeId to it.storeName }
-        .entries
-        .sortedByDescending { it.value.size }
-        .take(3)
-        .map { (key, points) -> key.second to points.sortedBy { it.date } }
+    val storeLines =
+        history
+            .groupBy { it.storeId to it.storeName }
+            .entries
+            .sortedByDescending { it.value.size }
+            .take(3)
+            .map { (key, points) -> key.second to points.sortedBy { it.date } }
 
     val allPrices = history.map { it.price }
     if (allPrices.isEmpty()) return
@@ -838,11 +873,12 @@ private fun PriceHistoryChart(
     val maxD = allDates.max()
     val dateRange = (maxD - minD).coerceAtLeast(1L).toFloat()
 
-    val lineColors = listOf(
-        Color(0xFF00E5C8), // cyan
-        Color(0xFF7B61FF), // violet
-        Color(0xFFFF9800), // orange
-    )
+    val lineColors =
+        listOf(
+            Color(0xFF00E5C8), // cyan
+            Color(0xFF7B61FF), // violet
+            Color(0xFFFF9800), // orange
+        )
 
     val primary = MaterialTheme.colorScheme.primary
     val onBg = MaterialTheme.colorScheme.onBackground
@@ -857,6 +893,7 @@ private fun PriceHistoryChart(
             val cH = size.height - padT - padB
 
             fun xOf(date: Long) = padL + (date - minD) / dateRange * cW
+
             fun yOf(price: Double) = padT + ((1.0 - (price - minP) / priceRange) * cH).toFloat()
 
             // Background grid lines (4 horizontal)
@@ -888,39 +925,43 @@ private fun PriceHistoryChart(
                 val color = lineColors.getOrElse(idx) { lineColors[0] }
 
                 // Fill path (under the line)
-                val fillPath = Path().apply {
-                    val first = points.first()
-                    moveTo(xOf(first.date), yOf(first.price))
-                    points.drop(1).forEach { p -> lineTo(xOf(p.date), yOf(p.price)) }
-                    val last = points.last()
-                    lineTo(xOf(last.date), padT + cH)
-                    lineTo(xOf(first.date), padT + cH)
-                    close()
-                }
+                val fillPath =
+                    Path().apply {
+                        val first = points.first()
+                        moveTo(xOf(first.date), yOf(first.price))
+                        points.drop(1).forEach { p -> lineTo(xOf(p.date), yOf(p.price)) }
+                        val last = points.last()
+                        lineTo(xOf(last.date), padT + cH)
+                        lineTo(xOf(first.date), padT + cH)
+                        close()
+                    }
                 drawPath(
                     fillPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(color.copy(alpha = 0.3f), Color.Transparent),
-                        startY = padT,
-                        endY = padT + cH,
-                    ),
+                    brush =
+                        Brush.verticalGradient(
+                            colors = listOf(color.copy(alpha = 0.3f), Color.Transparent),
+                            startY = padT,
+                            endY = padT + cH,
+                        ),
                     style = Fill,
                 )
 
                 // Line path
-                val linePath = Path().apply {
-                    val first = points.first()
-                    moveTo(xOf(first.date), yOf(first.price))
-                    points.drop(1).forEach { p -> lineTo(xOf(p.date), yOf(p.price)) }
-                }
+                val linePath =
+                    Path().apply {
+                        val first = points.first()
+                        moveTo(xOf(first.date), yOf(first.price))
+                        points.drop(1).forEach { p -> lineTo(xOf(p.date), yOf(p.price)) }
+                    }
                 drawPath(
                     linePath,
                     color = color,
-                    style = Stroke(
-                        width = 2.5f,
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    ),
+                    style =
+                        Stroke(
+                            width = 2.5f,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
                 )
 
                 // Dots at each data point
@@ -944,10 +985,11 @@ private fun PriceHistoryChart(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(color),
+                            modifier =
+                                Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(color),
                         )
                         Text(
                             storeName,
@@ -969,9 +1011,10 @@ private fun PriceRow(price: Price) {
     val clipboard = LocalClipboardManager.current
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
     ) {
         // Main row: store info on the left, price + button on the right
         Row(
@@ -1015,10 +1058,11 @@ private fun PriceRow(price: Price) {
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
-                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                        modifier =
+                            Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                                .padding(horizontal = 5.dp, vertical = 2.dp),
                     )
                 }
 
@@ -1027,8 +1071,12 @@ private fun PriceRow(price: Price) {
                         text = formatPrice(price.current, price.currency),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
-                        color = if (price.current == 0.0) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onBackground,
+                        color =
+                            if (price.current == 0.0) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onBackground
+                            },
                     )
                     if (price.cut > 0) {
                         Text(
@@ -1061,10 +1109,11 @@ private fun PriceRow(price: Price) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFFFFAA00).copy(alpha = 0.12f))
-                    .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFFFFAA00).copy(alpha = 0.12f))
+                        .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             ) {
                 Text(
                     text = "🏷 ${price.voucher}",
@@ -1098,7 +1147,10 @@ private fun serviceColor(id: String): Color = when (id) {
     else -> Color(0xFF7B61FF)
 }
 
-private fun serviceLabel(id: String, fallback: String): String = when (id) {
+private fun serviceLabel(
+    id: String,
+    fallback: String,
+): String = when (id) {
     "gamepass" -> "Game Pass"
     "xgpu" -> "Game Pass Ultimate"
     "eaplay" -> "EA Play"
@@ -1120,10 +1172,11 @@ private fun SubscriptionsSection(subscriptions: List<GameSubscription>) {
             val color = serviceColor(sub.id)
             val label = serviceLabel(sub.id, sub.name)
             Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(color.copy(alpha = 0.15f))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(color.copy(alpha = 0.15f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -1135,9 +1188,11 @@ private fun SubscriptionsSection(subscriptions: List<GameSubscription>) {
                 )
                 val leavingMs = sub.leaving
                 if (leavingMs != null) {
-                    val dateStr = Instant.ofEpochMilli(leavingMs)
-                        .atZone(ZoneId.systemDefault())
-                        .format(DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault()))
+                    val dateStr =
+                        Instant
+                            .ofEpochMilli(leavingMs)
+                            .atZone(ZoneId.systemDefault())
+                            .format(DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault()))
                     Text(
                         text = "Saindo $dateStr",
                         style = MaterialTheme.typography.labelSmall,
@@ -1160,14 +1215,14 @@ private fun BundlesSection(bundles: List<GameBundle>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         bundles.forEach { bundle ->
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .clickable(enabled = bundle.url.isNotEmpty()) {
-                        runCatching { uriHandler.openUri(bundle.url) }
-                    }
-                    .padding(12.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable(enabled = bundle.url.isNotEmpty()) {
+                            runCatching { uriHandler.openUri(bundle.url) }
+                        }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -1198,9 +1253,11 @@ private fun BundlesSection(bundles: List<GameBundle>) {
                         }
                         val expiryMs = bundle.expiry
                         if (expiryMs != null) {
-                            val dateStr = Instant.ofEpochMilli(expiryMs)
-                                .atZone(ZoneId.systemDefault())
-                                .format(DateTimeFormatter.ofPattern("dd/MM", Locale.getDefault()))
+                            val dateStr =
+                                Instant
+                                    .ofEpochMilli(expiryMs)
+                                    .atZone(ZoneId.systemDefault())
+                                    .format(DateTimeFormatter.ofPattern("dd/MM", Locale.getDefault()))
                             Text(
                                 text = "até $dateStr",
                                 style = MaterialTheme.typography.labelSmall,
@@ -1242,11 +1299,12 @@ private fun SteamPackagesSection(
         ) {
             items(3) {
                 Box(
-                    modifier = Modifier
-                        .width(180.dp)
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surface),
+                    modifier =
+                        Modifier
+                            .width(180.dp)
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surface),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(
@@ -1298,11 +1356,12 @@ private fun DlcsSection(
         ) {
             items(5) {
                 Box(
-                    modifier = Modifier
-                        .width(180.dp)
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surface),
+                    modifier =
+                        Modifier
+                            .width(180.dp)
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surface),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(
@@ -1352,48 +1411,54 @@ private fun DlcCard(
     val isHot = !isFree && (flag == "N" || (currentPrice != null && lowestPrice != null && currentPrice < lowestPrice))
     val isAtl = !isFree && !isHot && (flag == "H" || (currentPrice != null && lowestPrice != null && currentPrice == lowestPrice))
     Box(
-        modifier = Modifier
-            .width(180.dp)
-            .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { onClick() },
+        modifier =
+            Modifier
+                .width(180.dp)
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { onClick() },
     ) {
         AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data(imageUrl)
-                .crossfade(true)
-                .build(),
+            model =
+                ImageRequest
+                    .Builder(context)
+                    .data(imageUrl)
+                    .crossfade(true)
+                    .build(),
             contentDescription = name,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
         // Gradiente escuro
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
-                        startY = 0.3f,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
+                            startY = 0.3f,
+                        ),
                     ),
-                ),
         )
         // Desconto no canto superior direito
         if (discount > 0) {
             PriceTag(
                 price = "-$discount%",
                 type = PriceTagType.DISCOUNT,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(4.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp),
             )
         }
         // Tags HOT/ATL no canto inferior esquerdo (acima do nome)
         if (isHot || isAtl) {
             Row(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 6.dp, bottom = 32.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 6.dp, bottom = 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (isAtl) DealBadge(BadgeType.ATL)
@@ -1408,9 +1473,10 @@ private fun DlcCard(
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 6.dp, end = 6.dp, bottom = if (isFree || currentPrice != null) 18.dp else 4.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 6.dp, end = 6.dp, bottom = if (isFree || currentPrice != null) 18.dp else 4.dp),
         )
         // Preço
         if (isFree) {
@@ -1419,9 +1485,10 @@ private fun DlcCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 6.dp, bottom = 4.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 6.dp, bottom = 4.dp),
             )
         } else {
             currentPrice?.takeIf { it > 0 }?.let { price ->
@@ -1430,9 +1497,10 @@ private fun DlcCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 6.dp, bottom = 4.dp),
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 6.dp, bottom = 4.dp),
                 )
             }
         }
@@ -1453,8 +1521,10 @@ private fun SectionTitle(text: String) {
 
 // ── Helper functions ──────────────────────────────────────────────────────────
 
-private fun formatPrice(amount: Double, currency: String = "BRL"): String =
-    PriceFormatter.format(amount, currency)
+private fun formatPrice(
+    amount: Double,
+    currency: String = "BRL",
+): String = PriceFormatter.format(amount, currency)
 
 private fun formatReviewCount(count: Int): String = when {
     count >= 1_000_000 -> "${count / 1_000_000}M"
@@ -1463,17 +1533,17 @@ private fun formatReviewCount(count: Int): String = when {
 }
 
 private fun steamScoreColor(score: Int): Color = when {
-    score >= 95 -> Color(0xFF00C853)  // Overwhelmingly Positive
-    score >= 85 -> Color(0xFF43A047)  // Very Positive
-    score >= 70 -> Color(0xFF8BC34A)  // Mostly Positive
-    score >= 40 -> Color(0xFFFFB300)  // Mixed
-    score >= 20 -> Color(0xFFFF7043)  // Mostly Negative
-    else -> Color(0xFFEF5350)         // Overwhelmingly Negative
+    score >= 95 -> Color(0xFF00C853) // Overwhelmingly Positive
+    score >= 85 -> Color(0xFF43A047) // Very Positive
+    score >= 70 -> Color(0xFF8BC34A) // Mostly Positive
+    score >= 40 -> Color(0xFFFFB300) // Mixed
+    score >= 20 -> Color(0xFFFF7043) // Mostly Negative
+    else -> Color(0xFFEF5350) // Overwhelmingly Negative
 }
 
 private fun openCriticColor(score: Int): Color = when {
-    score >= 85 -> Color(0xFF00C853)  // Mighty
-    score >= 70 -> Color(0xFF00B0FF)  // Strong
-    score >= 40 -> Color(0xFFFFCA28)  // Fair
-    else -> Color(0xFFEF5350)         // Weak
+    score >= 85 -> Color(0xFF00C853) // Mighty
+    score >= 70 -> Color(0xFF00B0FF) // Strong
+    score >= 40 -> Color(0xFFFFCA28) // Fair
+    else -> Color(0xFFEF5350) // Weak
 }

@@ -3,8 +3,6 @@ package com.dealhunter.app.feature.mylist.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
-import com.dealhunter.app.core.domain.model.AlertType
-import com.dealhunter.app.core.ui.components.ViewMode
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.SavedGame
@@ -14,6 +12,7 @@ import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
 import com.dealhunter.app.core.domain.usecase.GetStoresUseCase
+import com.dealhunter.app.core.ui.components.ViewMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,10 +26,11 @@ import timber.log.Timber
 import javax.inject.Inject
 
 enum class SortField { DISCOUNT, PRICE, ALPHABETICAL }
+
 enum class SortDirection { ASCENDING, DESCENDING }
 
 data class AlertDialogState(
-    val gameId: String?,      // null = alerta global
+    val gameId: String?, // null = alerta global
     val gameTitle: String?,
     val currentAlert: PriceAlert?,
 )
@@ -55,348 +55,369 @@ data class MyListUiState(
 private val PRICE_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000L // 24h
 
 @HiltViewModel
-class MyListViewModel @Inject constructor(
-    private val myListRepository: MyListRepository,
-    private val priceAlertRepository: PriceAlertRepository,
-    private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase,
-    private val getStoresUseCase: GetStoresUseCase,
-    private val gameRepository: GameRepository,
-    private val userPreferences: UserPreferencesDataStore,
-) : ViewModel() {
+class MyListViewModel
+    @Inject
+    constructor(
+        private val myListRepository: MyListRepository,
+        private val priceAlertRepository: PriceAlertRepository,
+        private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase,
+        private val getStoresUseCase: GetStoresUseCase,
+        private val gameRepository: GameRepository,
+        private val userPreferences: UserPreferencesDataStore,
+    ) : ViewModel() {
+        private val _uiState = MutableStateFlow(MyListUiState())
+        val uiState: StateFlow<MyListUiState> = _uiState.asStateFlow()
 
-    private val _uiState = MutableStateFlow(MyListUiState())
-    val uiState: StateFlow<MyListUiState> = _uiState.asStateFlow()
-
-    init {
-        observeData()
-        loadStores()
-        refreshStalePrices()
-        observeViewMode()
-        observeSort()
-        observeKeyshopEnabled()
-    }
-
-    private fun observeViewMode() {
-        viewModelScope.launch {
-            userPreferences.getMyListViewMode().collect { mode ->
-                _uiState.update { it.copy(viewMode = ViewMode.valueOf(mode)) }
-            }
+        init {
+            observeData()
+            loadStores()
+            refreshStalePrices()
+            observeViewMode()
+            observeSort()
+            observeKeyshopEnabled()
         }
-    }
 
-    private fun observeKeyshopEnabled() {
-        viewModelScope.launch {
-            userPreferences.getKeyshopEnabled().collect { enabled ->
-                _uiState.update { state ->
-                    state.copy(
-                        keyshopEnabled = enabled,
-                        games = sortGames(state.games, state.sortField, state.sortDirection, enabled),
-                    )
+        private fun observeViewMode() {
+            viewModelScope.launch {
+                userPreferences.getMyListViewMode().collect { mode ->
+                    _uiState.update { it.copy(viewMode = ViewMode.valueOf(mode)) }
                 }
             }
         }
-    }
 
-    private fun observeSort() {
-        viewModelScope.launch {
-            userPreferences.getMyListSortField().collect { field ->
-                val sortField = runCatching { SortField.valueOf(field) }.getOrDefault(SortField.DISCOUNT)
-                _uiState.update { state ->
-                    state.copy(
-                        sortField = sortField,
-                        games = sortGames(state.games, sortField, state.sortDirection, state.keyshopEnabled),
-                    )
-                }
-            }
-        }
-        viewModelScope.launch {
-            userPreferences.getMyListSortDirection().collect { direction ->
-                val sortDirection = runCatching { SortDirection.valueOf(direction) }.getOrDefault(SortDirection.DESCENDING)
-                _uiState.update { state ->
-                    state.copy(
-                        sortDirection = sortDirection,
-                        games = sortGames(state.games, state.sortField, sortDirection, state.keyshopEnabled),
-                    )
-                }
-            }
-        }
-    }
-
-    private fun observeData() {
-        // Fluxo principal: sempre define isLoading = false ao emitir
-        viewModelScope.launch {
-            myListRepository.getSavedGames()
-                .catch { e ->
-                    Timber.e(e, "Erro ao carregar jogos")
-                    _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar jogos") }
-                }
-                .collect { games ->
+        private fun observeKeyshopEnabled() {
+            viewModelScope.launch {
+                userPreferences.getKeyshopEnabled().collect { enabled ->
                     _uiState.update { state ->
-                        val sorted = sortGames(games, state.sortField, state.sortDirection, state.keyshopEnabled)
-                        val matchingIds = computeMatchingIds(
-                            games = sorted,
-                            globalAlert = state.globalAlert,
-                            gameAlertsMap = state.gameAlerts,
-                            keyshopEnabled = state.keyshopEnabled,
-                        )
                         state.copy(
-                            games = sorted,
-                            isLoading = false,
-                            matchingAlertGameIds = matchingIds,
+                            keyshopEnabled = enabled,
+                            games = sortGames(state.games, state.sortField, state.sortDirection, enabled),
                         )
                     }
                 }
+            }
         }
 
-        // Fluxo secundário: alertas — não bloqueia o carregamento principal
-        viewModelScope.launch {
-            combine(
-                priceAlertRepository.getGlobalAlert(),
-                priceAlertRepository.getAllGameAlerts(),
-            ) { globalAlert, gameAlertsList ->
-                globalAlert to gameAlertsList.associateBy { it.gameId }
-            }
-                .catch { e -> Timber.e(e, "Erro ao observar alertas") }
-                .collect { (globalAlert, gameAlertsMap) ->
+        private fun observeSort() {
+            viewModelScope.launch {
+                userPreferences.getMyListSortField().collect { field ->
+                    val sortField = runCatching { SortField.valueOf(field) }.getOrDefault(SortField.DISCOUNT)
                     _uiState.update { state ->
-                        val matchingIds = computeMatchingIds(
-                            games = state.games,
-                            globalAlert = globalAlert,
-                            gameAlertsMap = gameAlertsMap,
-                            keyshopEnabled = state.keyshopEnabled,
-                        )
                         state.copy(
-                            globalAlert = globalAlert,
-                            gameAlerts = gameAlertsMap,
-                            matchingAlertGameIds = matchingIds,
+                            sortField = sortField,
+                            games = sortGames(state.games, sortField, state.sortDirection, state.keyshopEnabled),
                         )
                     }
                 }
-        }
-    }
-
-    private fun computeMatchingIds(
-        games: List<SavedGame>,
-        globalAlert: PriceAlert?,
-        gameAlertsMap: Map<String, PriceAlert>,
-        keyshopEnabled: Boolean,
-    ): Set<String> = games
-        .filter { game ->
-            val alert = gameAlertsMap[game.gameId] ?: globalAlert ?: return@filter false
-            checkPriceAlertsUseCase(game.pricesWithKeyshop(keyshopEnabled), alert).isNotEmpty()
-        }
-        .map { it.gameId }
-        .toSet()
-
-    private fun SavedGame.pricesWithKeyshop(keyshopEnabled: Boolean): List<Price> {
-        if (!keyshopEnabled) return prices
-        val kp = keyshopPrice ?: return prices
-        if (ignoreKeyshopFromBestPrice) return prices
-        // Usa o mesmo `regular` que o card exibe: da loja mais barata (minByOrNull current)
-        // para que cut do alerta seja consistente com o % mostrado no card
-        val cheapestRegular = prices.minByOrNull { it.current }?.regular ?: 0.0
-        val regular = if (cheapestRegular > 0) cheapestRegular
-                      else prices.firstOrNull { it.regular > 0 }?.regular ?: kp
-        val cut = if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceIn(0, 100) else 0
-        return prices + Price(
-            current = kp,
-            regular = regular,
-            cut = cut,
-            storeName = "Keyshop",
-            storeId = "keyshop",
-            url = "",
-            currency = keyshopCurrency ?: "BRL",
-        )
-    }
-
-    fun onRefresh() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isRefreshing = true) }
-            refreshStalePricesInternal(forceAll = true)
-            _uiState.update { it.copy(isRefreshing = false) }
-        }
-    }
-
-    private fun refreshStalePrices() {
-        viewModelScope.launch { refreshStalePricesInternal(forceAll = false) }
-    }
-
-    private suspend fun refreshStalePricesInternal(forceAll: Boolean) {
-        val games = runCatching { myListRepository.getSavedGames().first() }.getOrNull()
-            ?: return
-
-        val now = System.currentTimeMillis()
-        val idsToRefresh = if (forceAll) {
-            games.map { it.gameId }
-        } else {
-            games
-                .filter { game ->
-                    val updatedAt = game.pricesUpdatedAt?.toEpochMilli() ?: 0L
-                    game.prices.isEmpty() || (now - updatedAt) > PRICE_STALE_THRESHOLD_MS
-                }
-                .map { it.gameId }
-        }
-
-        if (idsToRefresh.isEmpty()) return
-
-        runCatching {
-            val batchPrices = gameRepository.getGamePricesBatch(idsToRefresh)
-            batchPrices.forEach { (gameId, prices) ->
-                if (prices.isNotEmpty()) {
-                    myListRepository.savePriceSnapshot(gameId, prices)
+            }
+            viewModelScope.launch {
+                userPreferences.getMyListSortDirection().collect { direction ->
+                    val sortDirection = runCatching { SortDirection.valueOf(direction) }.getOrDefault(SortDirection.DESCENDING)
+                    _uiState.update { state ->
+                        state.copy(
+                            sortDirection = sortDirection,
+                            games = sortGames(state.games, state.sortField, sortDirection, state.keyshopEnabled),
+                        )
+                    }
                 }
             }
-            // Atualizar allTimeLow para jogos refreshed
-            idsToRefresh.forEach { gameId ->
+        }
+
+        private fun observeData() {
+            // Fluxo principal: sempre define isLoading = false ao emitir
+            viewModelScope.launch {
+                myListRepository
+                    .getSavedGames()
+                    .catch { e ->
+                        Timber.e(e, "Erro ao carregar jogos")
+                        _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar jogos") }
+                    }.collect { games ->
+                        _uiState.update { state ->
+                            val sorted = sortGames(games, state.sortField, state.sortDirection, state.keyshopEnabled)
+                            val matchingIds =
+                                computeMatchingIds(
+                                    games = sorted,
+                                    globalAlert = state.globalAlert,
+                                    gameAlertsMap = state.gameAlerts,
+                                    keyshopEnabled = state.keyshopEnabled,
+                                )
+                            state.copy(
+                                games = sorted,
+                                isLoading = false,
+                                matchingAlertGameIds = matchingIds,
+                            )
+                        }
+                    }
+            }
+
+            // Fluxo secundário: alertas — não bloqueia o carregamento principal
+            viewModelScope.launch {
+                combine(
+                    priceAlertRepository.getGlobalAlert(),
+                    priceAlertRepository.getAllGameAlerts(),
+                ) { globalAlert, gameAlertsList ->
+                    globalAlert to gameAlertsList.associateBy { it.gameId }
+                }.catch { e -> Timber.e(e, "Erro ao observar alertas") }
+                    .collect { (globalAlert, gameAlertsMap) ->
+                        _uiState.update { state ->
+                            val matchingIds =
+                                computeMatchingIds(
+                                    games = state.games,
+                                    globalAlert = globalAlert,
+                                    gameAlertsMap = gameAlertsMap,
+                                    keyshopEnabled = state.keyshopEnabled,
+                                )
+                            state.copy(
+                                globalAlert = globalAlert,
+                                gameAlerts = gameAlertsMap,
+                                matchingAlertGameIds = matchingIds,
+                            )
+                        }
+                    }
+            }
+        }
+
+        private fun computeMatchingIds(
+            games: List<SavedGame>,
+            globalAlert: PriceAlert?,
+            gameAlertsMap: Map<String, PriceAlert>,
+            keyshopEnabled: Boolean,
+        ): Set<String> = games
+            .filter { game ->
+                val alert = gameAlertsMap[game.gameId] ?: globalAlert ?: return@filter false
+                checkPriceAlertsUseCase(game.pricesWithKeyshop(keyshopEnabled), alert).isNotEmpty()
+            }.map { it.gameId }
+            .toSet()
+
+        private fun SavedGame.pricesWithKeyshop(keyshopEnabled: Boolean): List<Price> {
+            if (!keyshopEnabled) return prices
+            val kp = keyshopPrice ?: return prices
+            if (ignoreKeyshopFromBestPrice) return prices
+            // Usa o mesmo `regular` que o card exibe: da loja mais barata (minByOrNull current)
+            // para que cut do alerta seja consistente com o % mostrado no card
+            val cheapestRegular = prices.minByOrNull { it.current }?.regular ?: 0.0
+            val regular =
+                if (cheapestRegular > 0) {
+                    cheapestRegular
+                } else {
+                    prices.firstOrNull { it.regular > 0 }?.regular ?: kp
+                }
+            val cut = if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceIn(0, 100) else 0
+            return prices +
+                Price(
+                    current = kp,
+                    regular = regular,
+                    cut = cut,
+                    storeName = "Keyshop",
+                    storeId = "keyshop",
+                    url = "",
+                    currency = keyshopCurrency ?: "BRL",
+                )
+        }
+
+        fun onRefresh() {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isRefreshing = true) }
+                refreshStalePricesInternal(forceAll = true)
+                _uiState.update { it.copy(isRefreshing = false) }
+            }
+        }
+
+        private fun refreshStalePrices() {
+            viewModelScope.launch { refreshStalePricesInternal(forceAll = false) }
+        }
+
+        private suspend fun refreshStalePricesInternal(forceAll: Boolean) {
+            val games =
+                runCatching { myListRepository.getSavedGames().first() }.getOrNull()
+                    ?: return
+
+            val now = System.currentTimeMillis()
+            val idsToRefresh =
+                if (forceAll) {
+                    games.map { it.gameId }
+                } else {
+                    games
+                        .filter { game ->
+                            val updatedAt = game.pricesUpdatedAt?.toEpochMilli() ?: 0L
+                            game.prices.isEmpty() || (now - updatedAt) > PRICE_STALE_THRESHOLD_MS
+                        }.map { it.gameId }
+                }
+
+            if (idsToRefresh.isEmpty()) return
+
+            runCatching {
+                val batchPrices = gameRepository.getGamePricesBatch(idsToRefresh)
+                batchPrices.forEach { (gameId, prices) ->
+                    if (prices.isNotEmpty()) {
+                        myListRepository.savePriceSnapshot(gameId, prices)
+                    }
+                }
+                // Atualizar allTimeLow para jogos refreshed
+                idsToRefresh.forEach { gameId ->
+                    runCatching {
+                        val atl = gameRepository.getAllTimeLow(gameId)
+                        myListRepository.saveAllTimeLow(gameId, atl)
+                    }
+                }
+            }.onFailure { Timber.e(it, "Erro ao atualizar preços em batch") }
+
+            // Atualizar preços de keyshop (GG.deals) com o mesmo ciclo do ITAD
+            if (!_uiState.value.keyshopEnabled) return
+            runCatching {
+                val keyshopPrices = gameRepository.getKeyshopPricesBatch(idsToRefresh)
+                keyshopPrices.forEach { (gameId, keyshopPrice) ->
+                    myListRepository.updateKeyshopPrice(gameId, keyshopPrice.currentPrice, keyshopPrice.currency)
+                }
+                // Limpar keyshop de jogos que não retornaram preço (jogo saiu de keyshop)
+                val updatedIds = keyshopPrices.keys
+                idsToRefresh.filter { it !in updatedIds }.forEach { gameId ->
+                    val current = runCatching { myListRepository.getSavedGame(gameId) }.getOrNull()
+                    if (current?.keyshopPrice != null) {
+                        myListRepository.updateKeyshopPrice(gameId, null, null)
+                    }
+                }
+            }.onFailure { Timber.e(it, "Erro ao atualizar preços de keyshop em batch") }
+        }
+
+        private fun loadStores() {
+            viewModelScope.launch {
+                runCatching { getStoresUseCase() }
+                    .onSuccess { stores -> _uiState.update { it.copy(stores = stores) } }
+                    .onFailure { Timber.e(it, "Erro ao carregar lojas") }
+            }
+        }
+
+        fun onSortChanged(
+            field: SortField,
+            direction: SortDirection,
+        ) {
+            _uiState.update { state ->
+                state.copy(
+                    sortField = field,
+                    sortDirection = direction,
+                    showSortMenu = false,
+                    games = sortGames(state.games, field, direction, state.keyshopEnabled),
+                )
+            }
+            viewModelScope.launch { userPreferences.saveMyListSort(field.name, direction.name) }
+        }
+
+        fun onToggleSortMenu() {
+            _uiState.update { it.copy(showSortMenu = !it.showSortMenu) }
+        }
+
+        fun onDismissSortMenu() {
+            _uiState.update { it.copy(showSortMenu = false) }
+        }
+
+        fun onToggleViewMode() {
+            val newMode = if (_uiState.value.viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID
+            _uiState.update { it.copy(viewMode = newMode) }
+            viewModelScope.launch { userPreferences.saveMyListViewMode(newMode.name) }
+        }
+
+        private fun sortGames(
+            games: List<SavedGame>,
+            field: SortField,
+            direction: SortDirection,
+            keyshopEnabled: Boolean = _uiState.value.keyshopEnabled,
+        ): List<SavedGame> {
+            val comparator: Comparator<SavedGame> =
+                when (field) {
+                    SortField.DISCOUNT ->
+                        compareBy { game ->
+                            val cheapestStore = game.prices.minByOrNull { it.current }
+                            val kp = game.keyshopPrice?.takeIf { keyshopEnabled && !game.ignoreKeyshopFromBestPrice }
+                            if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) {
+                                val regular = cheapestStore?.regular ?: kp
+                                if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceAtLeast(0) else 0
+                            } else {
+                                cheapestStore?.cut ?: 0
+                            }
+                        }
+                    SortField.PRICE ->
+                        compareBy { game ->
+                            val cheapestStore = game.prices.minByOrNull { it.current }
+                            val kp = game.keyshopPrice?.takeIf { keyshopEnabled && !game.ignoreKeyshopFromBestPrice }
+                            if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) {
+                                kp
+                            } else {
+                                cheapestStore?.current ?: Double.MAX_VALUE
+                            }
+                        }
+                    SortField.ALPHABETICAL -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+                }
+            return if (direction == SortDirection.DESCENDING) {
+                games.sortedWith(comparator.reversed())
+            } else {
+                games.sortedWith(comparator)
+            }
+        }
+
+        fun deleteGame(gameId: String) {
+            viewModelScope.launch {
+                runCatching { myListRepository.deleteGame(gameId) }
+                    .onFailure { Timber.e(it, "delete failed for $gameId") }
+            }
+        }
+
+        fun openGlobalAlertDialog() {
+            _uiState.update { state ->
+                state.copy(
+                    alertDialogState =
+                        AlertDialogState(
+                            gameId = null,
+                            gameTitle = null,
+                            currentAlert = state.globalAlert,
+                        ),
+                )
+            }
+        }
+
+        fun openGameAlertDialog(
+            gameId: String,
+            gameTitle: String,
+        ) {
+            _uiState.update { state ->
+                state.copy(
+                    alertDialogState =
+                        AlertDialogState(
+                            gameId = gameId,
+                            gameTitle = gameTitle,
+                            currentAlert = state.gameAlerts[gameId],
+                        ),
+                )
+            }
+        }
+
+        fun dismissAlertDialog() {
+            _uiState.update { it.copy(alertDialogState = null) }
+        }
+
+        fun saveAlert(alert: PriceAlert) {
+            viewModelScope.launch {
                 runCatching {
-                    val atl = gameRepository.getAllTimeLow(gameId)
-                    myListRepository.saveAllTimeLow(gameId, atl)
-                }
+                    if (alert.gameId.isEmpty()) {
+                        priceAlertRepository.saveGlobalAlert(alert)
+                    } else {
+                        priceAlertRepository.saveGameAlert(alert)
+                    }
+                }.onFailure { Timber.e(it, "Erro ao salvar alerta") }
+                dismissAlertDialog()
             }
-        }.onFailure { Timber.e(it, "Erro ao atualizar preços em batch") }
+        }
 
-        // Atualizar preços de keyshop (GG.deals) com o mesmo ciclo do ITAD
-        if (!_uiState.value.keyshopEnabled) return
-        runCatching {
-            val keyshopPrices = gameRepository.getKeyshopPricesBatch(idsToRefresh)
-            keyshopPrices.forEach { (gameId, keyshopPrice) ->
-                myListRepository.updateKeyshopPrice(gameId, keyshopPrice.currentPrice, keyshopPrice.currency)
+        fun deleteAlert(gameId: String?) {
+            viewModelScope.launch {
+                runCatching {
+                    if (gameId == null || gameId.isEmpty()) {
+                        priceAlertRepository.clearGlobalAlert()
+                    } else {
+                        priceAlertRepository.deleteGameAlert(gameId)
+                    }
+                }.onFailure { Timber.e(it, "Erro ao remover alerta") }
+                dismissAlertDialog()
             }
-            // Limpar keyshop de jogos que não retornaram preço (jogo saiu de keyshop)
-            val updatedIds = keyshopPrices.keys
-            idsToRefresh.filter { it !in updatedIds }.forEach { gameId ->
-                val current = runCatching { myListRepository.getSavedGame(gameId) }.getOrNull()
-                if (current?.keyshopPrice != null) {
-                    myListRepository.updateKeyshopPrice(gameId, null, null)
-                }
-            }
-        }.onFailure { Timber.e(it, "Erro ao atualizar preços de keyshop em batch") }
-    }
-
-    private fun loadStores() {
-        viewModelScope.launch {
-            runCatching { getStoresUseCase() }
-                .onSuccess { stores -> _uiState.update { it.copy(stores = stores) } }
-                .onFailure { Timber.e(it, "Erro ao carregar lojas") }
         }
     }
-
-    fun onSortChanged(field: SortField, direction: SortDirection) {
-        _uiState.update { state ->
-            state.copy(
-                sortField = field,
-                sortDirection = direction,
-                showSortMenu = false,
-                games = sortGames(state.games, field, direction, state.keyshopEnabled),
-            )
-        }
-        viewModelScope.launch { userPreferences.saveMyListSort(field.name, direction.name) }
-    }
-
-    fun onToggleSortMenu() {
-        _uiState.update { it.copy(showSortMenu = !it.showSortMenu) }
-    }
-
-    fun onDismissSortMenu() {
-        _uiState.update { it.copy(showSortMenu = false) }
-    }
-
-    fun onToggleViewMode() {
-        val newMode = if (_uiState.value.viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID
-        _uiState.update { it.copy(viewMode = newMode) }
-        viewModelScope.launch { userPreferences.saveMyListViewMode(newMode.name) }
-    }
-
-    private fun sortGames(
-        games: List<SavedGame>,
-        field: SortField,
-        direction: SortDirection,
-        keyshopEnabled: Boolean = _uiState.value.keyshopEnabled,
-    ): List<SavedGame> {
-        val comparator: Comparator<SavedGame> = when (field) {
-            SortField.DISCOUNT -> compareBy { game ->
-                val cheapestStore = game.prices.minByOrNull { it.current }
-                val kp = game.keyshopPrice?.takeIf { keyshopEnabled && !game.ignoreKeyshopFromBestPrice }
-                if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) {
-                    val regular = cheapestStore?.regular ?: kp
-                    if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceAtLeast(0) else 0
-                } else {
-                    cheapestStore?.cut ?: 0
-                }
-            }
-            SortField.PRICE -> compareBy { game ->
-                val cheapestStore = game.prices.minByOrNull { it.current }
-                val kp = game.keyshopPrice?.takeIf { keyshopEnabled && !game.ignoreKeyshopFromBestPrice }
-                if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) kp
-                else cheapestStore?.current ?: Double.MAX_VALUE
-            }
-            SortField.ALPHABETICAL -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
-        }
-        return if (direction == SortDirection.DESCENDING) {
-            games.sortedWith(comparator.reversed())
-        } else {
-            games.sortedWith(comparator)
-        }
-    }
-
-    fun deleteGame(gameId: String) {
-        viewModelScope.launch {
-            runCatching { myListRepository.deleteGame(gameId) }
-                .onFailure { Timber.e(it, "delete failed for $gameId") }
-        }
-    }
-
-    fun openGlobalAlertDialog() {
-        _uiState.update { state ->
-            state.copy(
-                alertDialogState = AlertDialogState(
-                    gameId = null,
-                    gameTitle = null,
-                    currentAlert = state.globalAlert,
-                )
-            )
-        }
-    }
-
-    fun openGameAlertDialog(gameId: String, gameTitle: String) {
-        _uiState.update { state ->
-            state.copy(
-                alertDialogState = AlertDialogState(
-                    gameId = gameId,
-                    gameTitle = gameTitle,
-                    currentAlert = state.gameAlerts[gameId],
-                )
-            )
-        }
-    }
-
-    fun dismissAlertDialog() {
-        _uiState.update { it.copy(alertDialogState = null) }
-    }
-
-    fun saveAlert(alert: PriceAlert) {
-        viewModelScope.launch {
-            runCatching {
-                if (alert.gameId.isEmpty()) {
-                    priceAlertRepository.saveGlobalAlert(alert)
-                } else {
-                    priceAlertRepository.saveGameAlert(alert)
-                }
-            }.onFailure { Timber.e(it, "Erro ao salvar alerta") }
-            dismissAlertDialog()
-        }
-    }
-
-    fun deleteAlert(gameId: String?) {
-        viewModelScope.launch {
-            runCatching {
-                if (gameId == null || gameId.isEmpty()) {
-                    priceAlertRepository.clearGlobalAlert()
-                } else {
-                    priceAlertRepository.deleteGameAlert(gameId)
-                }
-            }.onFailure { Timber.e(it, "Erro ao remover alerta") }
-            dismissAlertDialog()
-        }
-    }
-}

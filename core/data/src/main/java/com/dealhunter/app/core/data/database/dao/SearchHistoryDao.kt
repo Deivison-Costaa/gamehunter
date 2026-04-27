@@ -8,7 +8,6 @@ import com.dealhunter.app.core.data.database.entity.SearchHistoryEntity
 
 @Dao
 interface SearchHistoryDao {
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: SearchHistoryEntity)
 

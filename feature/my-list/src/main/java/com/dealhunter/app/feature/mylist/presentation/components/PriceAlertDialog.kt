@@ -46,7 +46,7 @@ private val CyanAccent = Color(0xFF00E5C8)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PriceAlertDialog(
-    gameId: String?,       // null = alerta global
+    gameId: String?, // null = alerta global
     gameTitle: String?,
     currentAlert: PriceAlert?,
     stores: List<Store>,
@@ -56,25 +56,34 @@ fun PriceAlertDialog(
 ) {
     var isEnabled by remember { mutableStateOf(currentAlert?.isEnabled ?: true) }
     var alertType by remember { mutableStateOf(currentAlert?.alertType ?: AlertType.PERCENTAGE) }
-    val initialDiscount = currentAlert?.threshold
-        ?.takeIf { currentAlert.alertType == AlertType.PERCENTAGE }
-        ?.toFloat()?.coerceIn(0f, 100f) ?: 0f
+    val initialDiscount =
+        currentAlert
+            ?.threshold
+            ?.takeIf { currentAlert.alertType == AlertType.PERCENTAGE }
+            ?.toFloat()
+            ?.coerceIn(0f, 100f) ?: 0f
     var discountSlider by remember { mutableFloatStateOf(initialDiscount) }
     var priceText by remember {
         mutableStateOf(
-            currentAlert?.threshold
+            currentAlert
+                ?.threshold
                 ?.takeIf { currentAlert.alertType == AlertType.MAX_PRICE }
                 ?.let { if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString() }
-                ?: ""
+                ?: "",
         )
     }
     var selectedStoreIds by remember {
         mutableStateOf(currentAlert?.storeIds?.toSet() ?: emptySet<Int>())
     }
 
-    val title = if (gameId == null) "Alerta Global"
-    else if (gameTitle != null) "Alerta: $gameTitle"
-    else "Configurar Alerta"
+    val title =
+        if (gameId == null) {
+            "Alerta Global"
+        } else if (gameTitle != null) {
+            "Alerta: $gameTitle"
+        } else {
+            "Configurar Alerta"
+        }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -84,9 +93,10 @@ fun PriceAlertDialog(
         },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Toggle habilitado
@@ -144,10 +154,11 @@ fun PriceAlertDialog(
                         onValueChange = { discountSlider = (it / 5f).toInt() * 5f },
                         valueRange = 0f..100f,
                         steps = 19,
-                        colors = SliderDefaults.colors(
-                            thumbColor = CyanAccent,
-                            activeTrackColor = CyanAccent,
-                        ),
+                        colors =
+                            SliderDefaults.colors(
+                                thumbColor = CyanAccent,
+                                activeTrackColor = CyanAccent,
+                            ),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
@@ -177,17 +188,19 @@ fun PriceAlertDialog(
                     FilterChip(
                         selected = keyshopSelected,
                         onClick = {
-                            selectedStoreIds = if (keyshopSelected) {
-                                selectedStoreIds - KEYSHOP_STORE_ID
-                            } else {
-                                selectedStoreIds + KEYSHOP_STORE_ID
-                            }
+                            selectedStoreIds =
+                                if (keyshopSelected) {
+                                    selectedStoreIds - KEYSHOP_STORE_ID
+                                } else {
+                                    selectedStoreIds + KEYSHOP_STORE_ID
+                                }
                         },
                         label = { Text("Keyshop", style = MaterialTheme.typography.labelSmall) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = CyanAccent.copy(alpha = 0.2f),
-                            selectedLabelColor = CyanAccent,
-                        ),
+                        colors =
+                            FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = CyanAccent.copy(alpha = 0.2f),
+                                selectedLabelColor = CyanAccent,
+                            ),
                     )
                     stores.forEach { store ->
                         val storeIntId = store.id.toIntOrNull() ?: return@forEach
@@ -195,17 +208,19 @@ fun PriceAlertDialog(
                         FilterChip(
                             selected = selected,
                             onClick = {
-                                selectedStoreIds = if (selected) {
-                                    selectedStoreIds - storeIntId
-                                } else {
-                                    selectedStoreIds + storeIntId
-                                }
+                                selectedStoreIds =
+                                    if (selected) {
+                                        selectedStoreIds - storeIntId
+                                    } else {
+                                        selectedStoreIds + storeIntId
+                                    }
                             },
                             label = { Text(store.name, style = MaterialTheme.typography.labelSmall) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = CyanAccent.copy(alpha = 0.2f),
-                                selectedLabelColor = CyanAccent,
-                            ),
+                            colors =
+                                FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = CyanAccent.copy(alpha = 0.2f),
+                                    selectedLabelColor = CyanAccent,
+                                ),
                         )
                     }
                 }
@@ -224,11 +239,12 @@ fun PriceAlertDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val threshold = if (alertType == AlertType.PERCENTAGE) {
-                        discountSlider.toDouble()
-                    } else {
-                        priceText.toDoubleOrNull() ?: return@TextButton
-                    }
+                    val threshold =
+                        if (alertType == AlertType.PERCENTAGE) {
+                            discountSlider.toDouble()
+                        } else {
+                            priceText.toDoubleOrNull() ?: return@TextButton
+                        }
                     val effectiveGameId = gameId ?: ""
                     onSave(
                         PriceAlert(
@@ -238,7 +254,7 @@ fun PriceAlertDialog(
                             storeIds = selectedStoreIds.toList(),
                             isEnabled = isEnabled,
                             createdAt = currentAlert?.createdAt ?: Instant.now(),
-                        )
+                        ),
                     )
                 },
             ) {

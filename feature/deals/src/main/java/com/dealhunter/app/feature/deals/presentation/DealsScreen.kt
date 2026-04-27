@@ -40,9 +40,9 @@ import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.ui.components.ApiKeyLockedState
 import com.dealhunter.app.core.ui.components.ErrorState
 import com.dealhunter.app.core.ui.components.GameCard
-import com.dealhunter.app.feature.deals.presentation.components.FilterBottomSheet
 import com.dealhunter.app.core.ui.components.ViewMode
 import com.dealhunter.app.core.ui.components.ViewToggleFab
+import com.dealhunter.app.feature.deals.presentation.components.FilterBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,10 +67,11 @@ fun DealsScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Deals") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    ),
                 actions = {
                     IconButton(onClick = viewModel::onShowFilterSheet) {
                         Icon(Icons.Default.FilterList, contentDescription = "Filtros")
