@@ -79,6 +79,7 @@
 | Edições/pacotes Steam | ✅ | Steam Store `packagedetails` + ITAD lookup |
 | Score OpenCritic + tier visual | ✅ | OpenCritic `game/search` + `game/{id}` |
 | Reviews Steam (% positivo + total) | ✅ | ITAD `games/info/v2` |
+| **Tempo de jogo (HowLongToBeat) — Main / Main+Sides / 100%** | ✅ opt-in beta (v1.9.0) | HLTB `api/find/init` + `api/find` (cache Room 30d) |
 | Vouchers/cupons | ✅ | ITAD `games/prices/v3` (com `vouchers=true`) |
 | Preço keyshop (GG.deals) com toggle global e por jogo | ✅ | GG.deals `v1/prices/by-steam-app-id/` |
 | Botão Salvar/Bookmark → My List | ✅ | `saved_games` |
@@ -122,6 +123,7 @@
 | API Keys: GG.deals, RAWG, IGDB, Steam (opcionais) | ✅ | — |
 | Validação de chave (test request antes de salvar) | ✅ | `validateItadKey()` |
 | Toggle global de preços keyshop | ✅ | DataStore `keyshop_enabled` |
+| Toggle "Tempo de jogo (HowLongToBeat) — beta" | ✅ opt-in default OFF (v1.9.0) | DataStore `hltb_enabled` |
 | Modo de notificação (ONCE / DAILY / CUSTOM_SCHEDULE) | ✅ | `NotificationConfigDataStore` |
 | Horário (hora + minuto) | ✅ | — |
 | Botão "Testar notificação" | ✅ | Dispara `PriceAlertNotifier.sendTest()` |

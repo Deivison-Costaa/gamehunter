@@ -13,6 +13,23 @@
 
 ---
 
+## [v1.9.0] — 2026-04-27
+
+### Adicionado
+- **Tempo de jogo via HowLongToBeat** (item B.3 do ROADMAP — PR3 de 3, fecha a feature):
+    - Toggle em **Configurações** → "Tempo de jogo (HowLongToBeat) — beta", **default desligado**. Quando ligado, a tela de detalhe do jogo passa a buscar tempos médios de gameplay (Main / Main+Sides / 100%) via API não-oficial do HLTB.
+    - **Card novo na tela de detalhe** (`HowLongToBeatSection`), renderizado apenas quando há dados — sem skeleton, sem mensagens de erro: se a busca falhar ou o jogo não tiver dados, o card simplesmente não aparece.
+    - **Atribuição visível**: linha pequena "via HLTB: {nome do jogo retornado} · {ano}" para o usuário verificar visualmente que a busca acertou o jogo certo (Hades vs Hades II).
+    - **Cache local** de 30 dias (Room) reduz drasticamente as chamadas e mantém o card instantâneo após primeira visita; em falhas de rede, dados de cache stale ainda são exibidos em vez de esconder o card.
+- **Flag `hltb_enabled`** persistida em `UserPreferencesDataStore`.
+
+### Alterado
+- ROADMAP marca **B.3 como ✅** com link pra PR
+
+> Por que beta: HLTB não tem API oficial. O endpoint usado (`/api/find` + token de sessão via `/api/find/init`) foi descoberto inspecionando o site e validado em POC (9/9 títulos resolveram corretamente, incluindo Hades vs Hades II). Pode ficar indisponível sem aviso — quando isso acontecer, basta desativar o toggle.
+
+---
+
 ## [v1.8.4] — 2026-04-27
 
 ### Adicionado

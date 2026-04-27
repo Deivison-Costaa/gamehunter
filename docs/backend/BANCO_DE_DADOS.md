@@ -278,6 +278,23 @@ erDiagram
 
 ---
 
+### `hltb_cache` (v1.9.0+)
+
+**Descrição:** Cache local de respostas do HowLongToBeat (feature opt-in B.3). TTL 30 dias.
+
+| Coluna | Tipo | Nulo | Descrição |
+|---|---|---|---|
+| `queryNorm` | `TEXT` | Não | PK — query normalizada (`trim().lowercase()`) |
+| `matchedName` | `TEXT` | Não | Nome do jogo que a HLTB retornou (exibido como atribuição na UI) |
+| `releaseYear` | `INTEGER` | Sim | Ano de lançamento retornado pela HLTB (`null` se HLTB não tem) |
+| `mainHours` | `REAL` | Sim | Tempo Main Story em horas. `null` = sem dados (≠ 0h) |
+| `mainPlusHours` | `REAL` | Sim | Tempo Main + Sides em horas. `null` = sem dados |
+| `completionistHours` | `REAL` | Sim | Tempo 100% em horas. `null` = sem dados |
+| `confidence` | `REAL` | Não | Similaridade Levenshtein (0.0..1.0) entre query e `matchedName` |
+| `fetchedAt` | `INTEGER` | Não | Epoch ms — base para TTL de 30 dias |
+
+---
+
 ## Índices e Performance
 
 Room cria índices automaticamente para PKs. Índices adicionais relevantes:
@@ -317,6 +334,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
 |---|---|---|
 | v4 → v5 | 2026-04-18 | `saved_games`: adição das colunas `keyshopPrice REAL` e `keyshopCurrency TEXT` (preços de keyshops GG.deals) |
 | v5 → v6 | 2026-04-18 | `saved_games`: adição da coluna `ignoreKeyshopFromBestPrice INTEGER NOT NULL DEFAULT 0` (opt-out de keyshop por jogo) |
+| v6 → v7 | 2026-04-27 | `hltb_cache`: criação da tabela (cache de tempos do HowLongToBeat — feature opt-in B.3, v1.9.0). PK = `queryNorm`. Tabelas existentes intactas |
 
 ---
 

@@ -38,6 +38,7 @@ class UserPreferencesDataStore
             val MY_LIST_SORT_DIRECTION = stringPreferencesKey("my_list_sort_direction")
             val IGNORED_KEYSHOP_GAME_IDS = stringSetPreferencesKey("ignored_keyshop_game_ids")
             val KEYSHOP_ENABLED = booleanPreferencesKey("keyshop_enabled")
+            val HLTB_ENABLED = booleanPreferencesKey("hltb_enabled")
         }
 
         fun getDarkTheme(): Flow<Boolean> = dataStore.data.map { it[Keys.DARK_THEME] ?: true }
@@ -103,4 +104,10 @@ class UserPreferencesDataStore
         fun getKeyshopEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.KEYSHOP_ENABLED] ?: true }
 
         suspend fun saveKeyshopEnabled(enabled: Boolean) = dataStore.edit { it[Keys.KEYSHOP_ENABLED] = enabled }
+
+        // HLTB integration is opt-in (default OFF) — labeled "beta" in UI because it
+        // depends on a non-official endpoint that may break unannounced.
+        fun getHltbEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.HLTB_ENABLED] ?: false }
+
+        suspend fun saveHltbEnabled(enabled: Boolean) = dataStore.edit { it[Keys.HLTB_ENABLED] = enabled }
     }

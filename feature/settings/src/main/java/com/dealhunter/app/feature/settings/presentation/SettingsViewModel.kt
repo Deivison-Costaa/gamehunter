@@ -47,6 +47,7 @@ data class SettingsUiState(
     val isBatteryOptimizationDisabled: Boolean = false,
     val isBackgroundMonitoringEnabled: Boolean = true,
     val keyshopEnabled: Boolean = true,
+    val hltbEnabled: Boolean = false,
 )
 
 @HiltViewModel
@@ -131,6 +132,11 @@ class SettingsViewModel
             viewModelScope.launch {
                 userPreferences.getKeyshopEnabled().collect { enabled ->
                     _uiState.update { it.copy(keyshopEnabled = enabled) }
+                }
+            }
+            viewModelScope.launch {
+                userPreferences.getHltbEnabled().collect { enabled ->
+                    _uiState.update { it.copy(hltbEnabled = enabled) }
                 }
             }
         }
@@ -227,6 +233,10 @@ class SettingsViewModel
 
         fun onToggleKeyshop(enabled: Boolean) {
             viewModelScope.launch { userPreferences.saveKeyshopEnabled(enabled) }
+        }
+
+        fun onToggleHltb(enabled: Boolean) {
+            viewModelScope.launch { userPreferences.saveHltbEnabled(enabled) }
         }
 
         fun onScheduleChanged(

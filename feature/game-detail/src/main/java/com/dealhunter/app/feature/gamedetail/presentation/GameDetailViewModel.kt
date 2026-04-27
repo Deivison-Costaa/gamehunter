@@ -9,12 +9,14 @@ import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.HltbTimes
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.repository.GameRepository
+import com.dealhunter.app.core.domain.repository.HltbRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
@@ -61,6 +63,7 @@ data class GameDetailUiState(
     val keyshopPrice: KeyshopPrice? = null,
     val isKeyshopLoading: Boolean = false,
     val ignoreKeyshopFromBestPrice: Boolean = false,
+    val hltbTimes: HltbTimes? = null,
 )
 
 @HiltViewModel
@@ -71,6 +74,7 @@ class GameDetailViewModel
         private val gameRepository: GameRepository,
         private val myListRepository: MyListRepository,
         private val userPreferences: UserPreferencesDataStore,
+        private val hltbRepository: HltbRepository,
     ) : ViewModel() {
         private val gameId: String = checkNotNull(savedStateHandle["gameId"])
 
@@ -203,11 +207,23 @@ class GameDetailViewModel
                         loadScreenshots(game)
                         loadPackages()
                         loadDlcs()
+                        loadHltbTimes(game)
                         game.steamAppId?.let { loadKeyshopPrice(it) }
                     }
                 } catch (e: Exception) {
                     Timber.e(e, "GameDetail load failed for id=$gameId")
                     _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar") }
+                }
+            }
+        }
+
+        private fun loadHltbTimes(game: Game) {
+            viewModelScope.launch {
+                val enabled = runCatching { userPreferences.getHltbEnabled().first() }.getOrDefault(false)
+                if (!enabled || game.title.isBlank()) return@launch
+                val times = hltbRepository.getTimes(game.title)
+                if (times != null) {
+                    _uiState.update { it.copy(hltbTimes = times) }
                 }
             }
         }
