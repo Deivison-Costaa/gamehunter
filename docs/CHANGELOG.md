@@ -13,6 +13,21 @@
 
 ---
 
+## [v1.8.1] — 2026-04-27
+
+### Adicionado
+- **Workflow oficial em `docs/WORKFLOW.md`:** ciclo end-to-end de 10 estágios — Discovery (ROADMAP) → Alinhamento → Plano técnico → Branch+Issue → Implementação → Validação local → Documentação → Versionamento (SemVer) → PR+CI → Merge+Tag+Release. Inclui tabelas de bump SemVer, mapeamento branch/commit/escopo e exemplo concreto aplicado ao item A.1
+- **CI GitHub Actions** (`.github/workflows/ci.yml`): roda `testDebugUnitTest` + `assembleDebug` em cada PR e push para `master`. Faz cache do Gradle, sobe reports em caso de falha, e arquiva APK debug do master por 30 dias. Concretiza o item D.1 do ROADMAP
+- **Templates de PR e issue** em `.github/`: pull request template com checklist alinhado ao WORKFLOW; issue templates de feature request (com campo de ID do ROADMAP) e bug report
+- **Item D.16 no ROADMAP:** ativar plugins ktlint e detekt (que estão declarados em `libs.versions.toml` mas nunca aplicados em módulo)
+
+### Alterado
+- `CONTRIBUTING.md` referencia `WORKFLOW.md` como fonte de verdade do ciclo de execução
+- `ROADMAP.md` agora tem nota de processo no topo, lista de Quick Wins atualizada e marca D.1 como ✅
+- `docs/README.md` ganhou link para `WORKFLOW.md` na seção "Para Contribuidores"
+
+---
+
 ## [v1.8.0] — 2026-04-24
 
 ### Adicionado

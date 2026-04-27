@@ -1,7 +1,7 @@
 # Build e Deploy — GameHunter
 
-**Última atualização:** 17/04/2026  
-**Responsável:** GianBala
+**Última atualização:** 27/04/2026  
+**Responsável:** Deivison Costa
 
 ---
 

@@ -25,10 +25,12 @@ Aplicativo Android para rastreamento de preços de jogos, ofertas históricas, j
 - **Bundles ativos** — lista bundles que contêm o jogo com data de expiração
 - **Jogos grátis** — Epic Games Store (semanal), GamerPower giveaways e Free-to-Play
 - **Avaliações** — Steam (barra de progresso colorida) + OpenCritic (tier badge)
-- **Lista** — salva jogos localmente com snapshot de preços
-- **Busca** — pesquisa paginada no catálogo ITAD
+- **Lista** — salva jogos localmente com snapshot de preços, ordenação configurável e alertas de preço (global ou por jogo) com notificação push, e-mail (SMTP) ou WhatsApp
+- **Busca** — pesquisa paginada no catálogo ITAD com histórico persistido
 - **Vouchers** — exibe cupons disponíveis em cada loja
 - **Pull-to-refresh** em todas as telas principais
+
+> **Telas em construção:** Wishlist, Collection e Stores existem como entradas de menu, porém estão como placeholders nesta versão (`v1.8.0`). Veja o roadmap em [`docs/ROADMAP.md`](./docs/ROADMAP.md).
 
 ---
 
@@ -85,10 +87,10 @@ GameHunter/
     ├── search/                 # Busca de jogos
     ├── game-detail/            # Detalhes do jogo (preços, gráficos, reviews)
     ├── free-games/             # Jogos grátis (Epic, GamerPower, F2P)
-    ├── my-list/                # Jogos salvos localmente
-    ├── wishlist/               # Wishlist com alertas de preço
-    ├── collection/             # Coleção pessoal
-    ├── stores/                 # Lista de lojas suportadas
+    ├── my-list/                # Jogos salvos localmente (com alertas de preço)
+    ├── wishlist/               # Wishlist [PLACEHOLDER — ver ROADMAP]
+    ├── collection/             # Coleção pessoal [PLACEHOLDER — ver ROADMAP]
+    ├── stores/                 # Lista de lojas suportadas [PLACEHOLDER — ver ROADMAP]
     ├── settings/               # Configurações e chaves de API
     └── media-viewer/           # Visualizador fullscreen de imagens/vídeos
 ```
@@ -140,6 +142,21 @@ Sem essas chaves o app funciona normalmente — screenshots e trailers simplesme
 - **Secundária**: `#7B61FF` (violeta)
 - **Fontes**: Space Grotesk (títulos) · Inter (corpo) · JetBrains Mono (preços)
 - Dark mode por padrão
+
+---
+
+## Documentação
+
+A pasta [`docs/`](./docs/README.md) reúne toda a documentação técnica e de produto:
+
+- [Arquitetura](./docs/arquitetura/ARQUITETURA.md) e [Diagramas](./docs/arquitetura/DIAGRAMAS.md)
+- [Catálogo de Features](./docs/FEATURES.md) e [Telas e Fluxos](./docs/TELAS_E_FLUXOS.md)
+- [Contrato das APIs](./docs/api/CONTRATO_API.md), [Autenticação](./docs/api/AUTENTICACAO.md) e [Integrações](./docs/api/INTEGRACOES.md)
+- [Banco de Dados](./docs/backend/BANCO_DE_DADOS.md) e [Endpoints externos](./docs/backend/ENDPOINTS.md)
+- [Build & Deploy](./docs/operacao/DEPLOY.md), [Build Variants](./docs/operacao/BUILD_VARIANTS.md) e [Testes](./docs/operacao/TESTES.md)
+- [Design System](./docs/design/DESIGN_SYSTEM.md), [Acessibilidade](./docs/design/ACESSIBILIDADE.md), [Internacionalização](./docs/design/INTERNACIONALIZACAO.md)
+- [Segurança](./docs/seguranca/SEGURANCA.md) e [Privacidade](./docs/seguranca/PRIVACIDADE.md)
+- [Como Contribuir](./docs/CONTRIBUTING.md), [Changelog](./docs/CHANGELOG.md) e [Roadmap](./docs/ROADMAP.md)
 
 ---
 

@@ -2,8 +2,8 @@
 
 > App Android para monitoramento de preços de jogos PC. Agrega ofertas de múltiplas lojas (Steam, GOG, Humble, Nuuvem, etc.) via API do IsThereAnyDeal, com alertas de preço, lista pessoal, wishlist e descoberta de jogos gratuitos.
 
-**Desenvolvido por:** GianBala  
-**Versão atual:** `v1.8.0`  
+**Desenvolvido por:** Deivison Costa  
+**Versão atual:** `v1.8.1`  
 **Status:** `Em desenvolvimento`
 
 ---
@@ -146,12 +146,58 @@ gamehunter/
 
 ## Documentação Relacionada
 
+### Produto e UX
+
+| Documento | Descrição |
+|---|---|
+| [Catálogo de Features](./FEATURES.md) | Tudo que o usuário consegue fazer, organizado por tela |
+| [Telas e Fluxos](./TELAS_E_FLUXOS.md) | Mapa de navegação, deep links e fluxos de uso |
+| [Roadmap](./ROADMAP.md) | Melhorias futuras em 4 trilhas (placeholders, novas APIs, mobile-first, qualidade) |
+| [Changelog](./CHANGELOG.md) | Histórico de versões |
+
+### Arquitetura
+
 | Documento | Descrição |
 |---|---|
 | [Arquitetura](./arquitetura/ARQUITETURA.md) | Clean Architecture, módulos, fluxo de dados, decisões técnicas |
+| [Diagramas](./arquitetura/DIAGRAMAS.md) | Diagramas C4, sequência, dependências, máquina de estados |
+
+### Dados e APIs
+
+| Documento | Descrição |
+|---|---|
 | [Banco de Dados](./backend/BANCO_DE_DADOS.md) | Esquema Room, entidades, DAOs, migrations |
 | [Endpoints das APIs](./backend/ENDPOINTS.md) | Tabela completa de rotas de todas as APIs consumidas |
 | [Contrato das APIs](./api/CONTRATO_API.md) | Contratos detalhados com exemplos request/response |
 | [Autenticação](./api/AUTENTICACAO.md) | Gestão de API keys, criptografia, interceptors |
+| [Integrações Operacionais](./api/INTEGRACOES.md) | Onde criar chave, rate limits, fallback, comandos `curl` de teste |
+
+### Operações
+
+| Documento | Descrição |
+|---|---|
 | [Deploy e Build](./operacao/DEPLOY.md) | Build, signing, release, troubleshooting |
-| [Changelog](./CHANGELOG.md) | Histórico de versões |
+| [Build Variants](./operacao/BUILD_VARIANTS.md) | Build types, ProGuard, multi-módulo, AAB vs APK |
+| [Testes](./operacao/TESTES.md) | Estado atual, padrões e plano de cobertura |
+
+### Design
+
+| Documento | Descrição |
+|---|---|
+| [Design System](./design/DESIGN_SYSTEM.md) | Cores, tipografia, badges, componentes reutilizáveis |
+| [Acessibilidade](./design/ACESSIBILIDADE.md) | TalkBack, contentDescription, contraste, checklist de PR |
+| [Internacionalização](./design/INTERNACIONALIZACAO.md) | Estado pt-BR e plano de extração para en/es |
+
+### Segurança e Privacidade
+
+| Documento | Descrição |
+|---|---|
+| [Segurança](./seguranca/SEGURANCA.md) | Modelo de ameaças, criptografia, ProGuard, gaps conhecidos |
+| [Privacidade](./seguranca/PRIVACIDADE.md) | Política de dados (resposta curta: tudo local) e Data Safety form |
+
+### Para Contribuidores
+
+| Documento | Descrição |
+|---|---|
+| [Workflow Oficial](./WORKFLOW.md) | **Ciclo end-to-end** — do ROADMAP ao GitHub Release em 10 estágios |
+| [Como Contribuir](./CONTRIBUTING.md) | Setup, padrões de código, checklist de PR |
