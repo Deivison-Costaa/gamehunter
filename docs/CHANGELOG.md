@@ -13,6 +13,14 @@
 
 ---
 
+## [v1.9.1] — 2026-04-28
+
+### Alterado
+- **Card HowLongToBeat na tela de detalhe**: título do card mudou de "Tempo de jogo" para **"Tempo de jogo para finalizar"** — fica explícito que a métrica é tempo até completar (não tempo já jogado pela comunidade nem tempo médio de sessão)
+- **Toggle em Configurações** seguiu o mesmo padrão: agora "Tempo de jogo para finalizar (HowLongToBeat) — beta"
+
+---
+
 ## [v1.9.0] — 2026-04-27
 
 ### Adicionado
