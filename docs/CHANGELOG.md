@@ -13,6 +13,21 @@
 
 ---
 
+## [v1.10.0] — 2026-04-28
+
+### Adicionado
+- **Calendário de Eventos de Promoção** (item C.12 do ROADMAP — PR1 de 3): novo ícone de calendário na `TopAppBar` da Home (à esquerda de Configurações) que abre `EventsScreen` com lista cronológica dos eventos sazonais da Steam — Major Sales (Spring/Summer/Autumn/Winter), Steam Next Fest (3 edições/ano), themed fests (Strategy, VR, Visual Novel, RPG, Cyberpunk, Deckbuilders, etc.) e eventos culturais (Lunar New Year)
+- **3 seções calculadas em `now()`**: 🟢 Em andamento · ⏳ Próximos · ✅ Recentes (últimos 30 dias)
+- **30 eventos pré-populados para 2026** baseados na guide-fonte Steamworks [#3551619192](https://steamcommunity.com/sharedfiles/filedetails/?id=3551619192), embarcados em `feature/events/src/main/assets/sale_calendar.json`
+- **Novo módulo `:feature:events`** — domain models (`SaleEvent`, `SaleEventType`, `SaleEventStatus`) em `core:domain`; data layer com `EventCalendarLoader` + DTOs kotlinx-serialization + mapper; UI com `EventsScreen` + `EventsViewModel` + componente `EventCard` (sales principais destacadas com borda em cor primária)
+
+> ⚠️ Sem rede ainda. PR2 adiciona cache Room + fetch do JSON remoto com TTL 24h e fallback offline. PR3 adiciona countdown badges, pull-to-refresh, deep link do banner do frontpage e mais polimento visual.
+
+### Alterado
+- ROADMAP marca **C.12 (PR1)** como concluído com link pra PR
+
+---
+
 ## [v1.9.1] — 2026-04-28
 
 ### Alterado

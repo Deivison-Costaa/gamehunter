@@ -14,8 +14,8 @@ android {
         applicationId = "com.dealhunter.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.9.1"
+        versionCode = 8
+        versionName = "1.10.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -112,6 +112,7 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:free-games"))
     implementation(project(":feature:media-viewer"))
+    implementation(project(":feature:events"))
 
     // Logging
     implementation(libs.timber)
