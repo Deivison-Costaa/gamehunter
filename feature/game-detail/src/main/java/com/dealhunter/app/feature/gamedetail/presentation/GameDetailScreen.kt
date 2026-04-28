@@ -88,6 +88,7 @@ import com.dealhunter.app.core.domain.model.HltbTimes
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
+import com.dealhunter.app.core.domain.model.ProtonDbReport
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
@@ -96,6 +97,7 @@ import com.dealhunter.app.core.ui.components.PriceTagType
 import com.dealhunter.app.core.ui.util.PriceFormatter
 import com.dealhunter.app.core.ui.util.ShareUtil
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSection
+import com.dealhunter.app.feature.gamedetail.presentation.components.ProtonDbSection
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -235,6 +237,7 @@ fun GameDetailScreen(
                         ignoreKeyshopFromBestPrice = uiState.ignoreKeyshopFromBestPrice,
                         onToggleIgnoreKeyshop = viewModel::toggleIgnoreKeyshop,
                         hltbTimes = uiState.hltbTimes,
+                        protonDbReport = uiState.protonDbReport,
                     )
                 }
             }
@@ -264,6 +267,7 @@ private fun GameDetailContent(
     ignoreKeyshopFromBestPrice: Boolean = false,
     onToggleIgnoreKeyshop: () -> Unit = {},
     hltbTimes: HltbTimes? = null,
+    protonDbReport: ProtonDbReport? = null,
 ) {
     Column(
         modifier =
@@ -342,6 +346,12 @@ private fun GameDetailContent(
             if (hltbTimes != null) {
                 Spacer(Modifier.height(16.dp))
                 HowLongToBeatSection(hltbTimes)
+            }
+
+            // ── 3c. ProtonDB Steam Deck compatibility ───────────────────────
+            if (protonDbReport != null) {
+                Spacer(Modifier.height(16.dp))
+                ProtonDbSection(protonDbReport)
             }
 
             // ── 4. Description ────────────────────────────────────────────────

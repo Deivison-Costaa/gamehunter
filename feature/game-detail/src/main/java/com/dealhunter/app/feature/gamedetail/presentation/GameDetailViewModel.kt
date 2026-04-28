@@ -13,11 +13,13 @@ import com.dealhunter.app.core.domain.model.HltbTimes
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
+import com.dealhunter.app.core.domain.model.ProtonDbReport
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.HltbRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
+import com.dealhunter.app.core.domain.repository.ProtonDbRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -64,6 +66,7 @@ data class GameDetailUiState(
     val isKeyshopLoading: Boolean = false,
     val ignoreKeyshopFromBestPrice: Boolean = false,
     val hltbTimes: HltbTimes? = null,
+    val protonDbReport: ProtonDbReport? = null,
 )
 
 @HiltViewModel
@@ -75,6 +78,7 @@ class GameDetailViewModel
         private val myListRepository: MyListRepository,
         private val userPreferences: UserPreferencesDataStore,
         private val hltbRepository: HltbRepository,
+        private val protonDbRepository: ProtonDbRepository,
     ) : ViewModel() {
         private val gameId: String = checkNotNull(savedStateHandle["gameId"])
 
@@ -208,6 +212,7 @@ class GameDetailViewModel
                         loadPackages()
                         loadDlcs()
                         loadHltbTimes(game)
+                        loadProtonDbReport(game)
                         game.steamAppId?.let { loadKeyshopPrice(it) }
                     }
                 } catch (e: Exception) {
@@ -224,6 +229,18 @@ class GameDetailViewModel
                 val times = hltbRepository.getTimes(game.title)
                 if (times != null) {
                     _uiState.update { it.copy(hltbTimes = times) }
+                }
+            }
+        }
+
+        private fun loadProtonDbReport(game: Game) {
+            viewModelScope.launch {
+                val appId = game.steamAppId ?: return@launch
+                val enabled = runCatching { userPreferences.getProtonDbEnabled().first() }.getOrDefault(true)
+                if (!enabled) return@launch
+                val report = protonDbRepository.getReport(appId)
+                if (report != null) {
+                    _uiState.update { it.copy(protonDbReport = report) }
                 }
             }
         }

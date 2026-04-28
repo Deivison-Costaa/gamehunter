@@ -13,6 +13,21 @@
 
 ---
 
+## [v1.13.0] — 2026-04-28
+
+### Adicionado
+- **Compatibilidade Steam Deck via ProtonDB** (item B.2 do ROADMAP, 💎 diferenciador): novo card "Compatibilidade Steam Deck" na tela de detalhe pra jogos do Steam, com tier ProtonDB (Platinum / Gold / Silver / Bronze / Borked / Pending) traduzido para PT-BR ("Roda perfeitamente / bem / OK / com problemas / Não roda / Sem reports suficientes") e contagem de relatórios da comunidade. Cor do card varia por tier.
+- **Toggle "Compatibilidade Steam Deck (ProtonDB)" em Settings** (default ON): permite desativar a integração para usuários que não rodam jogos no Linux/Steam Deck.
+- **Camada de dados ProtonDB seguindo o padrão das integrações existentes**: `ProtonDbReport` + `ProtonTier` em `core:domain`; `ProtonDbRepositoryImpl` com cache in-memory (`ConcurrentHashMap`, TTL 24h) em `core:data`; DTO + `ProtonDbApiService` Retrofit + mapper em `core:network`. Sem auth, sem rate limit, sem migration de schema (cache volátil suficiente — refetch no cold start é trivial).
+- **Mapper resiliente** com fallback chain `tier → bestReportedTier → trendingTier`: se o campo principal mudar de formato, o app continua mostrando o tier mais autoritativo disponível em vez de cair em silêncio.
+- **Testes unitários** (`core:network` + `core:data`): 11 cases de parse de DTO cobrindo os 6 tiers + payload mínimo + fallback chain + total negativo, e 6 cases do repositório cobrindo cache hit/miss, 404 (sem cache negativo), exception sem cache, tier desconhecido e fallback do mapper.
+- **Falha graciosa**: 404 / timeout / exception → card simplesmente não aparece na tela. Usuário nunca vê erro de ProtonDB.
+
+### Alterado
+- ROADMAP marca **B.2** como concluído com link pra PR e atualiza versão atual pra v1.13.0.
+
+---
+
 ## [v1.12.0] — 2026-04-28
 
 ### Adicionado

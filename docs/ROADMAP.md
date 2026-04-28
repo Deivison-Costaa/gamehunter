@@ -2,7 +2,7 @@
 
 > Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
 
-**Versão atual:** `v1.12.0`
+**Versão atual:** `v1.13.0`
 **Última atualização:** 28/04/2026
 
 > 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
@@ -108,20 +108,15 @@ Os 4 itens com melhor relação esforço/impacto — comece por eles:
 
 ---
 
-### B.2 — ProtonDB (compatibilidade Steam Deck) 🟢💎
+### B.2 — ProtonDB (compatibilidade Steam Deck) ✅ (v1.13.0)
 
-**API:** https://www.protondb.com/api/v1/reports/summaries/{appid}.json
-**Auth:** Nenhuma
+**Status:** Concluído em 2026-04-28. Card "Compatibilidade Steam Deck" na tela de detalhe pra jogos com `steamAppId`, mostrando o tier ProtonDB (Platinum/Gold/Silver/Bronze/Borked/Pending) com tradução PT-BR e contagem de relatórios. Toggle em Settings (default ON, opt-out — API pública oficial sem stigma "beta").
 
-**Valor:** Mostrar tier (Platinum/Gold/Silver/Bronze/Borked) na tela de detalhe. **Atrai público Steam Deck**, segmento crescente.
+**Implementação final:** padrão das integrações existentes — `ProtonDbReport` + `ProtonTier` em `core:domain`; `ProtonDbRepositoryImpl` com cache in-memory (`ConcurrentHashMap`, TTL 24h, sem Room/migration) em `core:data`; DTO + `ProtonDbApiService` + mapper com fallback chain `tier → bestReportedTier → trendingTier` em `core:network`. Falha graciosa em 404/timeout/exception (card some). 11 testes de DTO + 6 do repo.
 
-**Esforço:** 1 dia (badge na seção Steam do GameDetail)
+**Decisão de cache:** in-memory ao invés de Room. Justificativa: API ProtonDB é leve (~1KB), rápida (~200ms), pública e estável. Refetch no cold start é trivial. Pode evoluir pra Room se virar dor.
 
-**Exemplo:**
-```kotlin
-@GET("api/v1/reports/summaries/{appid}.json")
-suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
-```
+**Valor entregue:** diferenciador competitivo pra audiência Steam Deck (segmento crescente). Tira a fricção de o usuário sair do app pra consultar manualmente.
 
 ---
 
