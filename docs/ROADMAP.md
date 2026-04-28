@@ -2,7 +2,7 @@
 
 > Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
 
-**Versão atual:** `v1.11.1`
+**Versão atual:** `v1.12.0`
 **Última atualização:** 28/04/2026
 
 > 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
@@ -42,7 +42,7 @@ Os 4 itens com melhor relação esforço/impacto — comece por eles:
 1. 🔥 **App Shortcuts dinâmicos** (Trilha C) — 1 dia de trabalho, melhora UX
 2. 🔥 **Material You / cores dinâmicas** (Trilha C) — diferencial visual em Android 12+
 3. ✅ ~~**Ativar ktlint + detekt** (Trilha D — D.16)~~ — concluído em v1.8.2
-4. 🔥 **Compartilhar deal** (Trilha C) — viralidade orgânica via Share Sheet
+4. ✅ ~~**Compartilhar deal** (Trilha C — C.3)~~ — concluído em v1.12.0
 
 > ✅ **Já concluído:** D.1 — CI/CD GitHub Actions (v1.8.1, 2026-04-27)
 
@@ -238,17 +238,22 @@ suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
 
 ---
 
-### C.3 — Compartilhar deal 🟢🔥
+### C.3 — Compartilhar deal ✅ (v1.12.0)
 
-**O que:** Botão "Compartilhar" na tela de detalhe abre Share Sheet com texto pré-formatado:
+**Status:** Concluído em 2026-04-28. Botão de Compartilhar na `TopAppBar` da tela de detalhe abre o Share Sheet do Android via `ShareCompat.IntentBuilder` com texto pré-formatado pela função pura `ShareUtil.buildGameDealShareText` (em `core:ui`, testada com 4 cases unitários).
 
-> 🎮 *Hades por R$ 19,99 (-80%) na Steam!*
-> Menor preço histórico. Vou comprar antes que suba!
-> https://store.steampowered.com/app/1145360
+**Mensagem (template descritivo):**
+```
+🎮 *Hades* por R$ 19,99 na Steam (-80%)
+De R$ 99,90 por R$ 19,99
+🔥 Menor preço histórico — vou comprar antes que suba!
 
-**API:** `Intent.ACTION_SEND` + `ShareCompat.IntentBuilder`
+https://store.steampowered.com/app/1145360
 
-**Esforço:** 4 horas
+via GameHunter
+```
+
+Variantes: sem ATL → some a linha do 🔥; sem desconto → mensagem neutra `🎮 *Title* — preço na loja`. Botão fica oculto se não houver jogo ou preços.
 
 ---
 

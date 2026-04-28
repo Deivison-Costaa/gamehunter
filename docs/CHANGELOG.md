@@ -13,6 +13,19 @@
 
 ---
 
+## [v1.12.0] — 2026-04-28
+
+### Adicionado
+- **Compartilhar deal** (item C.3 do ROADMAP, Quick Win 🔥): novo botão de Compartilhar na `TopAppBar` da tela de detalhe que abre o Share Sheet do Android com texto pré-formatado da oferta. Mensagem inclui título, preço atual, desconto, loja, linha "De X por Y", URL da melhor oferta e linha "🔥 Menor preço histórico — vou comprar antes que suba!" quando a oferta estiver no mínimo histórico (flag ITAD `H`/`N` ou `current ≤ allTimeLow.price`).
+- Variante neutra para jogos sem desconto: `🎮 *Title* — preço na loja` (sem De/Por, sem ATL).
+- Ícone só aparece quando há jogo carregado e ao menos uma oferta — em loading/erro/sem preços fica oculto.
+- 4 testes unitários em `core:ui` cobrindo ATL com flag, desconto sem ATL, sem desconto e moeda USD.
+
+### Alterado
+- ROADMAP marca **C.3** como concluído com link pra PR.
+
+---
+
 ## [v1.11.1] — 2026-04-28
 
 ### Corrigido
