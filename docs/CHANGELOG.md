@@ -13,6 +13,20 @@
 
 ---
 
+## [v1.11.1] — 2026-04-28
+
+### Corrigido
+- **Endpoint remoto do calendário de promoções** (correção da PR2 do C.12): `SaleCalendarApiService` agora aponta para um Gist público (`gist.githubusercontent.com/Deivison-Costaa/80395fda22c8785311057c9d62a8c1d8/raw/sale_calendar.json`) em vez de `raw.githubusercontent.com/.../master/docs/data/sale_calendar.json`. A URL anterior assumia repo público, mas o repo é privado — fetch retornava 404 silencioso e o app caía no fallback embarcado em todas as chamadas. Como Gists podem ser públicos independentemente da visibilidade do repo, a tese da PR2 ("editar JSON = update em 24h sem release") agora funciona como planejado.
+- **Calendário sincronizado com a guide-fonte real** (commit `23da1d4` em master, sem versão própria por ser pure-data): substituído conjunto de eventos fabricados (Survival Crafting Fest, Going Rogue Fest, etc.) por dados reais extraídos da guide Steamworks #3551619192, cobrindo Winter Sale 2025 → Winter Sale 2026/27. Notavelmente: Autumn Sale 2026 corrigido para 1-8/10 (estava 24/11-1/12), Cyberpunk Fest movido para ago (estava em dez), e adicionados eventos reais omitidos (Detective Fest, Board Game Fest, Tower Defense Fest, Medieval Fest, Ocean Fest, etc.).
+
+### Removido
+- `docs/data/sale_calendar.json` — substituído pelo gist como fonte canônica de hot-update. Repo deixa de ter mirror; humano edita o gist diretamente via GitHub UI quando precisa atualizar o calendário.
+
+### Alterado
+- ROADMAP atualiza o "Procedimento de atualização" do C.12 para refletir que o hot endpoint é o gist (não mais um arquivo no repo). O passo "commit em master" desaparece — agora é "editar gist".
+
+---
+
 ## [v1.11.0] — 2026-04-28
 
 ### Adicionado

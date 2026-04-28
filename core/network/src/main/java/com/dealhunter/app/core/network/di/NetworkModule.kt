@@ -290,7 +290,7 @@ object NetworkModule {
         @Named("default") client: OkHttpClient,
     ): SaleCalendarApiService = Retrofit
         .Builder()
-        .baseUrl("https://raw.githubusercontent.com/")
+        .baseUrl("https://gist.githubusercontent.com/")
         .client(client)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
