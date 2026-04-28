@@ -2,7 +2,7 @@
 
 > Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
 
-**Versão atual:** `v1.13.0`
+**Versão atual:** `v1.14.0`
 **Última atualização:** 28/04/2026
 
 > 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
@@ -39,7 +39,7 @@
 
 Os 4 itens com melhor relação esforço/impacto — comece por eles:
 
-1. 🔥 **App Shortcuts dinâmicos** (Trilha C) — 1 dia de trabalho, melhora UX
+1. ✅ ~~**App Shortcuts dinâmicos** (Trilha C — C.1)~~ — concluído em v1.14.0
 2. 🔥 **Material You / cores dinâmicas** (Trilha C) — diferencial visual em Android 12+
 3. ✅ ~~**Ativar ktlint + detekt** (Trilha D — D.16)~~ — concluído em v1.8.2
 4. ✅ ~~**Compartilhar deal** (Trilha C — C.3)~~ — concluído em v1.12.0
@@ -213,13 +213,13 @@ Os 4 itens com melhor relação esforço/impacto — comece por eles:
 
 > Aproveitar APIs do Android para virar um app de verdade, não apenas um catálogo web.
 
-### C.1 — App Shortcuts dinâmicos 🟢🔥
+### C.1 — App Shortcuts ✅ (v1.14.0)
 
-**O que:** Long-press no ícone do app abre menu com atalhos: "Buscar", "Free Games", "Minha Lista".
+**Status:** Concluído em 2026-04-28. Long-press no ícone do GameHunter abre menu com 3 atalhos estáticos (**Buscar**, **Grátis**, **Lista**) declarados em `app/src/main/res/xml/shortcuts.xml` + 1 atalho dinâmico que mostra o último jogo salvo na Minha Lista (label = título, intent = deep link pro detalhe).
 
-**API:** `ShortcutManager` + `ShortcutInfoCompat`
+**Implementação:** `RecentGameShortcutUpdater` (`@Singleton` Hilt) publica/remove dynamic shortcut via `ShortcutManagerCompat.pushDynamicShortcut`. Conectado em `DealHunterApp.onCreate()` ouvindo `MyListRepository.getSavedGames()` no `appScope`, com `distinctUntilChanged` em `(gameId, title)` pra ignorar refresh de preço. MyList vazia → remove dynamic shortcut. Ícones todos reaproveitam `@mipmap/ic_launcher` (label diferencia). Bonus: deep link `dealHunter://search` (faltava no Manifest e no NavGraph) ganhou intent-filter + `navDeepLink` no `composable(Screen.Search)`.
 
-**Esforço:** 4-6 horas
+**Decisões:** intent dos estáticos sem `targetPackage`/`targetClass` pra funcionar tanto em release (`com.dealhunter.app`) quanto debug (`com.dealhunter.app.debug`). `pushDynamicShortcut` em vez de `setDynamicShortcuts` pra preservar reordenação implícita do Android (atalhos mais usados ficam acessíveis primeiro).
 
 ---
 
