@@ -221,7 +221,7 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Tempo de jogo (HowLongToBeat) — beta",
+                            text = "Tempo de jogo para finalizar (HowLongToBeat) — beta",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

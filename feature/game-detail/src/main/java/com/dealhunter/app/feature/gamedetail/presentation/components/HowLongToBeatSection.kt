@@ -36,7 +36,7 @@ fun HowLongToBeatSection(times: HltbTimes) {
                 .padding(12.dp),
     ) {
         Text(
-            text = "Tempo de jogo",
+            text = "Tempo de jogo para finalizar",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.secondary,
             fontWeight = FontWeight.Bold,
