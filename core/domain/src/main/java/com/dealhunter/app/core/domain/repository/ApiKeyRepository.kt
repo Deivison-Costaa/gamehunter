@@ -18,6 +18,15 @@ interface ApiKeyRepository {
         token: String,
     )
 
+    fun getIgdbClientId(): Flow<String?>
+
+    fun getIgdbToken(): Flow<String?>
+
+    suspend fun validateIgdbCredentials(
+        clientId: String,
+        token: String,
+    ): Boolean
+
     suspend fun saveSteamKey(key: String)
 
     fun getItadKey(): Flow<String?>

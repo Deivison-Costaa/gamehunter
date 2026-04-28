@@ -2,8 +2,10 @@ package com.dealhunter.app.core.data.repository
 
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
+import com.dealhunter.app.core.network.interceptor.IgdbAuthInterceptor
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
+import com.dealhunter.app.core.network.service.TwitchHelixApiService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -18,6 +20,8 @@ class ApiKeyRepositoryImpl
         private val apiKeyDataStore: ApiKeyDataStore,
         private val itadApiService: ItadApiService,
         private val ggDealsApiService: GgDealsApiService,
+        private val twitchHelixApiService: TwitchHelixApiService,
+        private val igdbAuthInterceptor: IgdbAuthInterceptor,
     ) : ApiKeyRepository {
         override fun isItadConfigured(): Flow<Boolean> = apiKeyDataStore.getItadKey().map { !it.isNullOrBlank() }
 
@@ -46,7 +50,42 @@ class ApiKeyRepositoryImpl
         override suspend fun saveIgdbCredentials(
             clientId: String,
             token: String,
-        ) = apiKeyDataStore.saveIgdbCredentials(clientId, token)
+        ) {
+            apiKeyDataStore.saveIgdbCredentials(clientId, token)
+            // Mantém o cache em memória do interceptor consistente — sem isso,
+            // requests subsequentes ainda usariam o token antigo até o app reiniciar.
+            igdbAuthInterceptor.updateToken(token)
+        }
+
+        override fun getIgdbClientId(): Flow<String?> = apiKeyDataStore.getIgdbClientId()
+
+        override fun getIgdbToken(): Flow<String?> = apiKeyDataStore.getIgdbToken()
+
+        override suspend fun validateIgdbCredentials(
+            clientId: String,
+            token: String,
+        ): Boolean {
+            if (clientId.isBlank() || token.isBlank()) return false
+            // Mesmo padrão de ITAD/GG.deals: salva temporariamente, testa, restaura
+            // se inválido. O interceptor lê via DataStore quando o cache é null,
+            // então salvar antes de testar é o suficiente — não precisa swap manual
+            // de header. Validamos contra Helix (mesma auth da IGDB).
+            val previousClientId = apiKeyDataStore.getIgdbClientId().first()
+            val previousToken = apiKeyDataStore.getIgdbToken().first()
+            apiKeyDataStore.saveIgdbCredentials(clientId, token)
+            igdbAuthInterceptor.updateToken(token)
+            return try {
+                twitchHelixApiService.getGames("Hades")
+                true
+            } catch (e: Exception) {
+                Timber.w(e, "IGDB credentials validation failed")
+                if (previousClientId != null && previousToken != null) {
+                    apiKeyDataStore.saveIgdbCredentials(previousClientId, previousToken)
+                    igdbAuthInterceptor.updateToken(previousToken)
+                }
+                false
+            }
+        }
 
         override suspend fun saveSteamKey(key: String) = apiKeyDataStore.saveSteamKey(key)
 

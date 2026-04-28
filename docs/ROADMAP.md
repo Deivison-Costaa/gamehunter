@@ -2,7 +2,7 @@
 
 > Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
 
-**Versão atual:** `v1.15.0`
+**Versão atual:** `v1.16.0`
 **Última atualização:** 28/04/2026
 
 > 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
@@ -176,15 +176,17 @@ Os 4 itens com melhor relação esforço/impacto — comece por eles:
 
 ---
 
-### B.8 — Twitch Helix (streamers ao vivo) 🟢💎
+### B.8 — Twitch Helix (streamers ao vivo) ✅ (v1.16.0)
 
-**API:** https://dev.twitch.tv/docs/api/reference#get-streams
-**Endpoint:** `GET https://api.twitch.tv/helix/streams?game_id={igdb_id}`
-**Auth:** OAuth Twitch (já configurado para IGDB!)
+**Status:** Concluído em 2026-04-28. Card "Ao vivo no Twitch" na tela de detalhe entre Subscriptions e All-time low, com contagem de canais + viewers totais agregados + botão "Ver no Twitch" que abre `twitch.tv/directory/category/{nome}`. Toggle em Settings (default ON, opt-out — API oficial pública).
 
-**Valor:** Mostrar "X canais ao vivo" na tela de detalhe → cria urgência e curiosidade.
+**Implementação final:** lookup em duas etapas — `/helix/games?name={título}` resolve Twitch game id (cache in-memory 24h, raramente muda), depois `/helix/streams?game_id={id}` agrega top-100 streams (cache 10 min, volátil). Padrão idêntico ao `ProtonDbRepositoryImpl`: `ConcurrentHashMap` + `Mutex`, falha graciosa em 401/404/timeout/exceção (card some).
 
-**Esforço:** 1 dia (já tem token IGDB; só montar request Helix)
+**Decisão de auth:** reuso direto do `IgdbAuthInterceptor` via novo OkHttpClient `@Named("twitchHelix")` — Helix exige exatamente os mesmos headers (`Client-ID` + `Authorization: Bearer`) que IGDB já injeta. Zero código novo de auth, mesma evolução de D.12 quando entrar.
+
+**Decisão de resolução:** título → Twitch game id (não IGDB id). `Game.igdbId` foi exposto no domain pra forward-compat (já existia no `GameEntity`), mas a integração não depende disso — funciona pra qualquer jogo via match de nome em `/games?name=X`.
+
+**Valor entregue:** sinal social complementar a ProtonDB (compatibilidade Deck) e HLTB (tempo de jogo). Cria urgência ("12 canais ao vivo · 4,2 mil assistindo") sem tirar o usuário do app pra checar Twitch manualmente.
 
 ---
 

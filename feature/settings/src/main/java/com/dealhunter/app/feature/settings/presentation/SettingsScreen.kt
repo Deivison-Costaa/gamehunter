@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyCard
+import com.dealhunter.app.feature.settings.presentation.components.IgdbCredentialsCard
 import com.dealhunter.app.feature.settings.presentation.components.NotificationScheduleCard
 import com.dealhunter.app.feature.settings.presentation.components.OfflineStorageCard
 import com.dealhunter.app.feature.settings.presentation.components.RestartDialog
@@ -163,6 +164,21 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(8.dp))
 
+            IgdbCredentialsCard(
+                title = "IGDB / Twitch",
+                description =
+                    "Opcional. Habilita o card 'Ao vivo no Twitch' na tela de detalhe (e " +
+                        "qualquer integração IGDB futura). Mesma credencial Twitch — gratuita, " +
+                        "criada em dev.twitch.tv/console/apps. O token expira em ~60 dias.",
+                currentClientId = uiState.currentIgdbClientId,
+                currentToken = uiState.currentIgdbToken,
+                status = uiState.igdbStatus,
+                onSave = viewModel::onSaveIgdbCredentials,
+                onTest = viewModel::onTestIgdbCredentials,
+            )
+
+            Spacer(Modifier.height(8.dp))
+
             // ── Preços section ─────────────────────────────────────────────────
             Text(
                 text = "Preços",
@@ -274,6 +290,43 @@ fun SettingsScreen(
                     Switch(
                         checked = uiState.protonDbEnabled,
                         onCheckedChange = viewModel::onToggleProtonDb,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Streams ao vivo (Twitch)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text =
+                                "Mostra contagem de canais ao vivo e viewers no detalhe do jogo. " +
+                                    "Reusa as credenciais Twitch/IGDB já configuradas.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                    }
+                    Switch(
+                        checked = uiState.twitchStreamsEnabled,
+                        onCheckedChange = viewModel::onToggleTwitchStreams,
                     )
                 }
             }

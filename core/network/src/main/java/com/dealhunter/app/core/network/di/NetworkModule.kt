@@ -18,6 +18,7 @@ import com.dealhunter.app.core.network.service.RawgApiService
 import com.dealhunter.app.core.network.service.SaleCalendarApiService
 import com.dealhunter.app.core.network.service.SteamApiService
 import com.dealhunter.app.core.network.service.SteamStoreApiService
+import com.dealhunter.app.core.network.service.TwitchHelixApiService
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -122,6 +123,35 @@ object NetworkModule {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(IgdbApiService::class.java)
+
+    // ── Twitch Helix ──────────────────────────────────────────────────────────
+    // Reusa IgdbAuthInterceptor: Helix exige exatamente os mesmos headers
+    // (Client-ID + Authorization: Bearer) que a IGDB já injeta. Token OAuth
+    // Twitch é compartilhado entre IGDB e Helix.
+
+    @Provides
+    @Singleton
+    @Named("twitchHelix")
+    fun provideTwitchHelixOkHttpClient(
+        igdbAuthInterceptor: IgdbAuthInterceptor,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = OkHttpClient
+        .Builder()
+        .addInterceptor(igdbAuthInterceptor)
+        .addInterceptor(loggingInterceptor)
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideTwitchHelixApiService(
+        @Named("twitchHelix") client: OkHttpClient,
+    ): TwitchHelixApiService = Retrofit
+        .Builder()
+        .baseUrl("https://api.twitch.tv/helix/")
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(TwitchHelixApiService::class.java)
 
     // ── Steam ─────────────────────────────────────────────────────────────────
 

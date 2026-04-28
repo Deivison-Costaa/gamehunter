@@ -27,6 +27,7 @@ data class Game(
     val isHotDeal: Boolean = false,
     val gameUrl: String = "", // external URL (F2P profile, store page, etc.)
     val steamAppId: Int? = null,
+    val igdbId: Int? = null,
 )
 
 enum class CriticTier { MIGHTY, STRONG, FAIR, WEAK, UNKNOWN }

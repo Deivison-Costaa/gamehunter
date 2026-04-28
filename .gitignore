@@ -46,3 +46,4 @@ CLAUDE.md
 
 # Local scratch / spike directory (POCs, fixture capture scripts)
 .scratch/
+get_twitch_token.sh
