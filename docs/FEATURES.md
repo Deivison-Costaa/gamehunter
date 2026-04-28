@@ -51,7 +51,7 @@
 | Cards com emoji do tipo, nome, range de datas e badge de status | ✅ | UI local |
 | Sales principais (Major Sales) destacadas com borda primária | ✅ | Flag `isMajor` no JSON |
 | 30 eventos cobrindo 2026 (Spring/Summer/Autumn/Winter Sale, Steam Next Fest, themed fests, Lunar New Year) | ✅ | Guide-fonte Steamworks #3551619192 |
-| Cache Room + fetch remoto com TTL 24h e fallback offline | ⏳ Pendente em PR2 | `raw.githubusercontent.com/.../sale_calendar.json` |
+| Cache Room + fetch remoto com TTL 24h e fallback offline | ✅ Implementado em v1.11.0 (C.12 PR2) | `raw.githubusercontent.com/Deivison-Costaa/gamehunter/master/docs/data/sale_calendar.json` |
 | Countdown badges "Começa em Xd" / "Termina em Xd" + pull-to-refresh | ⏳ Pendente em PR3 | UI |
 
 ### 🔎 Busca (`SearchScreen.kt`)

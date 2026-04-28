@@ -2,7 +2,7 @@
 
 > Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
 
-**Versão atual:** `v1.10.0`
+**Versão atual:** `v1.11.0`
 **Última atualização:** 28/04/2026
 
 > 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
@@ -332,7 +332,7 @@ suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
 
 ### C.12 — Calendário de Eventos de Promoção 🟡🔥💎
 
-**Status:** PR1 de 3 concluída em 2026-04-28 (v1.10.0). Ícone, tela, JSON estático e 3 seções de status entregues. PR2 (cache Room + fetch remoto) e PR3 (polimento visual) ainda pendentes.
+**Status:** PR1 e PR2 concluídas em 2026-04-28 (v1.10.0 e v1.11.0). Tela com cache Room + fetch remoto via raw.githubusercontent já funciona ponta-a-ponta. PR3 (polimento visual: countdown badges, pull-to-refresh, deep link do banner do frontpage) ainda pendente.
 
 **O que:** Ícone de calendário na `TopAppBar` da Home (ao lado de `Settings`) → abre tela `EventsScreen` com lista cronológica dos eventos sazonais da Steam (Spring/Summer/Autumn/Winter Sale, Steam Next Fest, themed fests como Cyberpunk Fest, Deckbuilders Fest, etc).
 
@@ -380,7 +380,7 @@ suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
 
 **Esforço:** 2-3 dias divididos em 3 PRs:
 - ✅ **PR1** (concluída em v1.10.0) — JSON estático em `assets/` + parse + UI básica + ícone na TopAppBar
-- **PR2** (4-6h) — Cache Room + fetch do JSON remoto com TTL 24h e fallback
+- ✅ **PR2** (concluída em v1.11.0) — Cache Room + fetch do JSON remoto com TTL 24h e fallback
 - **PR3** (4-6h) — Polimento: countdown badges, pull-to-refresh, deep link do banner do frontpage para o calendário, contraste de sales principais
 
 **Definição de pronto:**
@@ -388,7 +388,7 @@ suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
 - [x] Lista exibe ≥30 eventos cobrindo o ano corrente (PR1 — 30 eventos de 2026 embarcados)
 - [x] Estados "em andamento" / "próximos" / "recentes" funcionam baseados em `now()` (PR1)
 - [x] App offline → carrega do JSON embarcado (smoke test: airplane mode + clean install) (PR1)
-- [ ] App online → atualiza do JSON remoto e salva em Room (smoke test: editar `docs/data/sale_calendar.json` e ver app atualizar dentro de 24h) — **PR2**
+- [x] App online → atualiza do JSON remoto e salva em Room (smoke test: editar `docs/data/sale_calendar.json` e ver app atualizar dentro de 24h) (PR2)
 
 #### 📋 Manutenção (CRÍTICO ler antes de mergear)
 

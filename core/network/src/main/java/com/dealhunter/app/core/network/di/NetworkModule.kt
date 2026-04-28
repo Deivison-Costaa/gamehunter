@@ -14,6 +14,7 @@ import com.dealhunter.app.core.network.service.IgdbApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.OpenCriticApiService
 import com.dealhunter.app.core.network.service.RawgApiService
+import com.dealhunter.app.core.network.service.SaleCalendarApiService
 import com.dealhunter.app.core.network.service.SteamApiService
 import com.dealhunter.app.core.network.service.SteamStoreApiService
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -280,4 +281,18 @@ object NetworkModule {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(GamerPowerApiService::class.java)
+
+    // ── Sale Calendar (raw.githubusercontent.com) ─────────────────────────────
+
+    @Provides
+    @Singleton
+    fun provideSaleCalendarApiService(
+        @Named("default") client: OkHttpClient,
+    ): SaleCalendarApiService = Retrofit
+        .Builder()
+        .baseUrl("https://raw.githubusercontent.com/")
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(SaleCalendarApiService::class.java)
 }

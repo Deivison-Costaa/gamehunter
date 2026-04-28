@@ -295,6 +295,18 @@ erDiagram
 
 ---
 
+### `event_calendar_cache` (v1.11.0+)
+
+**Descrição:** Cache local do JSON de calendário de promoções (feature C.12). TTL 24h. Single-row (chave fixa `"default"`); o payload inteiro é armazenado como string crua, então futuras adições de campos no JSON não exigem nova migration.
+
+| Coluna | Tipo | Nulo | Descrição |
+|---|---|---|---|
+| `cacheKey` | `TEXT` | Não | PK — sempre `"default"` (single-row) |
+| `payload` | `TEXT` | Não | JSON cru retornado pelo endpoint remoto |
+| `fetchedAt` | `INTEGER` | Não | Epoch ms — base para TTL de 24h |
+
+---
+
 ## Índices e Performance
 
 Room cria índices automaticamente para PKs. Índices adicionais relevantes:
@@ -335,6 +347,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
 | v4 → v5 | 2026-04-18 | `saved_games`: adição das colunas `keyshopPrice REAL` e `keyshopCurrency TEXT` (preços de keyshops GG.deals) |
 | v5 → v6 | 2026-04-18 | `saved_games`: adição da coluna `ignoreKeyshopFromBestPrice INTEGER NOT NULL DEFAULT 0` (opt-out de keyshop por jogo) |
 | v6 → v7 | 2026-04-27 | `hltb_cache`: criação da tabela (cache de tempos do HowLongToBeat — feature opt-in B.3, v1.9.0). PK = `queryNorm`. Tabelas existentes intactas |
+| v7 → v8 | 2026-04-28 | `event_calendar_cache`: criação da tabela (cache do JSON do calendário de promoções — feature C.12 PR2, v1.11.0). PK = `cacheKey`. TTL 24h. Tabelas existentes intactas |
 
 ---
 

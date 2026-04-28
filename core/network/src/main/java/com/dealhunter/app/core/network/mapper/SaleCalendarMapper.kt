@@ -1,12 +1,16 @@
-package com.dealhunter.app.feature.events.data
+package com.dealhunter.app.core.network.mapper
 
 import com.dealhunter.app.core.domain.model.SaleEvent
 import com.dealhunter.app.core.domain.model.SaleEventType
+import com.dealhunter.app.core.network.dto.salecalendar.SaleCalendarDto
+import com.dealhunter.app.core.network.dto.salecalendar.SaleEventDto
 import timber.log.Timber
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
-internal fun SaleEventDto.toDomainOrNull(): SaleEvent? {
+fun SaleCalendarDto.toDomainEvents(): List<SaleEvent> = events.mapNotNull { it.toDomainOrNull() }.sortedBy { it.startDate }
+
+fun SaleEventDto.toDomainOrNull(): SaleEvent? {
     val start = parseInstantOrNull(startDate) ?: return null
     val end = parseInstantOrNull(endDate) ?: return null
     if (end.isBefore(start)) return null

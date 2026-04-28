@@ -6,6 +6,7 @@ import androidx.room.TypeConverters
 import com.dealhunter.app.core.data.database.converter.Converters
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
 import com.dealhunter.app.core.data.database.dao.DealDao
+import com.dealhunter.app.core.data.database.dao.EventCalendarCacheDao
 import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.dao.HltbCacheDao
 import com.dealhunter.app.core.data.database.dao.PriceAlertDao
@@ -15,6 +16,7 @@ import com.dealhunter.app.core.data.database.dao.SearchHistoryDao
 import com.dealhunter.app.core.data.database.dao.WishlistDao
 import com.dealhunter.app.core.data.database.entity.AlertLogEntity
 import com.dealhunter.app.core.data.database.entity.DealEntity
+import com.dealhunter.app.core.data.database.entity.EventCalendarCacheEntity
 import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.database.entity.HltbCacheEntity
 import com.dealhunter.app.core.data.database.entity.PriceAlertEntity
@@ -34,8 +36,9 @@ import com.dealhunter.app.core.data.database.entity.WishlistEntity
         PriceHistoryEntity::class,
         PriceAlertEntity::class,
         HltbCacheEntity::class,
+        EventCalendarCacheEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -61,4 +64,6 @@ abstract class DealHunterDatabase : RoomDatabase() {
     abstract fun priceAlertDao(): PriceAlertDao
 
     abstract fun hltbCacheDao(): HltbCacheDao
+
+    abstract fun eventCalendarCacheDao(): EventCalendarCacheDao
 }

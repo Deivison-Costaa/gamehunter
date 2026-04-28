@@ -1,0 +1,307 @@
+{
+  "version": "2026.04",
+  "lastUpdated": "2026-04-28",
+  "source": "https://steamcommunity.com/sharedfiles/filedetails/?id=3551619192",
+  "events": [
+    {
+      "id": "capitalism-economy-fest-2026",
+      "name": "Capitalism & Economy Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-01-12T18:00:00Z",
+      "endDate": "2026-01-19T18:00:00Z",
+      "emoji": "💰",
+      "isMajor": false
+    },
+    {
+      "id": "lunar-new-year-sale-2026",
+      "name": "Lunar New Year Sale 2026",
+      "type": "CULTURAL",
+      "platform": "STEAM",
+      "startDate": "2026-02-12T18:00:00Z",
+      "endDate": "2026-02-19T18:00:00Z",
+      "emoji": "🧧",
+      "isMajor": false
+    },
+    {
+      "id": "strategy-fest-2026",
+      "name": "Strategy Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-02-23T18:00:00Z",
+      "endDate": "2026-03-02T18:00:00Z",
+      "emoji": "♟️",
+      "isMajor": false
+    },
+    {
+      "id": "steam-next-fest-feb-2026",
+      "name": "Steam Next Fest (Fevereiro)",
+      "type": "NEXT_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-02-23T18:00:00Z",
+      "endDate": "2026-03-02T18:00:00Z",
+      "emoji": "🎮",
+      "isMajor": false
+    },
+    {
+      "id": "vr-fest-2026",
+      "name": "VR Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-03-16T18:00:00Z",
+      "endDate": "2026-03-23T18:00:00Z",
+      "emoji": "🥽",
+      "isMajor": false
+    },
+    {
+      "id": "spring-sale-2026",
+      "name": "Spring Sale 2026",
+      "type": "MAJOR_SALE",
+      "platform": "STEAM",
+      "startDate": "2026-03-19T18:00:00Z",
+      "endDate": "2026-03-26T18:00:00Z",
+      "emoji": "🌸",
+      "isMajor": true
+    },
+    {
+      "id": "visual-novel-fest-spring-2026",
+      "name": "Visual Novel Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-04-06T18:00:00Z",
+      "endDate": "2026-04-13T18:00:00Z",
+      "emoji": "📖",
+      "isMajor": false
+    },
+    {
+      "id": "survival-crafting-fest-2026",
+      "name": "Survival Crafting Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-04-27T18:00:00Z",
+      "endDate": "2026-05-04T18:00:00Z",
+      "emoji": "🪓",
+      "isMajor": false
+    },
+    {
+      "id": "going-rogue-fest-2026",
+      "name": "Going Rogue Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-05-05T18:00:00Z",
+      "endDate": "2026-05-12T18:00:00Z",
+      "emoji": "🗡️",
+      "isMajor": false
+    },
+    {
+      "id": "sci-fi-fest-2026",
+      "name": "Sci-Fi Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-05-12T18:00:00Z",
+      "endDate": "2026-05-19T18:00:00Z",
+      "emoji": "👽",
+      "isMajor": false
+    },
+    {
+      "id": "fishing-fest-2026",
+      "name": "Fishing Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-05-18T18:00:00Z",
+      "endDate": "2026-05-25T18:00:00Z",
+      "emoji": "🎣",
+      "isMajor": false
+    },
+    {
+      "id": "card-battler-fest-2026",
+      "name": "Card Battler Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-05-26T18:00:00Z",
+      "endDate": "2026-06-02T18:00:00Z",
+      "emoji": "🃏",
+      "isMajor": false
+    },
+    {
+      "id": "steam-next-fest-jun-2026",
+      "name": "Steam Next Fest (Junho)",
+      "type": "NEXT_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-06-08T18:00:00Z",
+      "endDate": "2026-06-15T18:00:00Z",
+      "emoji": "🎮",
+      "isMajor": false
+    },
+    {
+      "id": "summer-sale-2026",
+      "name": "Summer Sale 2026",
+      "type": "MAJOR_SALE",
+      "platform": "STEAM",
+      "startDate": "2026-06-25T18:00:00Z",
+      "endDate": "2026-07-09T18:00:00Z",
+      "emoji": "☀️",
+      "isMajor": true
+    },
+    {
+      "id": "stealth-fest-2026",
+      "name": "Stealth Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-07-13T18:00:00Z",
+      "endDate": "2026-07-20T18:00:00Z",
+      "emoji": "🥷",
+      "isMajor": false
+    },
+    {
+      "id": "cozy-quest-fest-2026",
+      "name": "Cozy Quest Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-07-21T18:00:00Z",
+      "endDate": "2026-07-28T18:00:00Z",
+      "emoji": "🍵",
+      "isMajor": false
+    },
+    {
+      "id": "visual-novel-fest-summer-2026",
+      "name": "Visual Novel Fest (Verão) 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-08-04T18:00:00Z",
+      "endDate": "2026-08-11T18:00:00Z",
+      "emoji": "📖",
+      "isMajor": false
+    },
+    {
+      "id": "rpg-fest-2026",
+      "name": "RPG Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-08-11T18:00:00Z",
+      "endDate": "2026-08-18T18:00:00Z",
+      "emoji": "🐉",
+      "isMajor": false
+    },
+    {
+      "id": "citybuilder-colony-sim-fest-2026",
+      "name": "Citybuilder & Colony Sim Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-08-25T18:00:00Z",
+      "endDate": "2026-09-01T18:00:00Z",
+      "emoji": "🏰",
+      "isMajor": false
+    },
+    {
+      "id": "endless-replayability-fest-2026",
+      "name": "Endless Replayability Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-09-08T18:00:00Z",
+      "endDate": "2026-09-15T18:00:00Z",
+      "emoji": "🔁",
+      "isMajor": false
+    },
+    {
+      "id": "deckbuilders-fest-2026",
+      "name": "Deckbuilders Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-09-22T18:00:00Z",
+      "endDate": "2026-09-29T18:00:00Z",
+      "emoji": "🎴",
+      "isMajor": false
+    },
+    {
+      "id": "steam-next-fest-oct-2026",
+      "name": "Steam Next Fest (Outubro)",
+      "type": "NEXT_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-10-12T18:00:00Z",
+      "endDate": "2026-10-19T18:00:00Z",
+      "emoji": "🎮",
+      "isMajor": false
+    },
+    {
+      "id": "racing-fest-2026",
+      "name": "Racing Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-10-20T18:00:00Z",
+      "endDate": "2026-10-27T18:00:00Z",
+      "emoji": "🏎️",
+      "isMajor": false
+    },
+    {
+      "id": "scream-fest-halloween-2026",
+      "name": "Halloween Sale — Scream Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-10-27T18:00:00Z",
+      "endDate": "2026-11-03T18:00:00Z",
+      "emoji": "🎃",
+      "isMajor": false
+    },
+    {
+      "id": "open-world-survival-fest-2026",
+      "name": "Open World Survival Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-11-09T18:00:00Z",
+      "endDate": "2026-11-16T18:00:00Z",
+      "emoji": "🏞️",
+      "isMajor": false
+    },
+    {
+      "id": "autumn-sale-2026",
+      "name": "Autumn Sale 2026",
+      "type": "MAJOR_SALE",
+      "platform": "STEAM",
+      "startDate": "2026-11-24T18:00:00Z",
+      "endDate": "2026-12-01T18:00:00Z",
+      "emoji": "🍂",
+      "isMajor": true
+    },
+    {
+      "id": "cyberpunk-fest-2026",
+      "name": "Cyberpunk Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-12-07T18:00:00Z",
+      "endDate": "2026-12-14T18:00:00Z",
+      "emoji": "🤖",
+      "isMajor": false
+    },
+    {
+      "id": "tactical-combat-fest-2026",
+      "name": "Tactical Combat Fest 2026",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2026-12-14T18:00:00Z",
+      "endDate": "2026-12-21T18:00:00Z",
+      "emoji": "🎯",
+      "isMajor": false
+    },
+    {
+      "id": "winter-sale-2026",
+      "name": "Winter Sale 2026",
+      "type": "MAJOR_SALE",
+      "platform": "STEAM",
+      "startDate": "2026-12-18T18:00:00Z",
+      "endDate": "2027-01-05T18:00:00Z",
+      "emoji": "❄️",
+      "isMajor": true
+    },
+    {
+      "id": "capitalism-economy-fest-2027",
+      "name": "Capitalism & Economy Fest 2027",
+      "type": "THEMED_FEST",
+      "platform": "STEAM",
+      "startDate": "2027-01-11T18:00:00Z",
+      "endDate": "2027-01-18T18:00:00Z",
+      "emoji": "💰",
+      "isMajor": false
+    }
+  ]
+}
