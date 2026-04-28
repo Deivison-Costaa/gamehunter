@@ -37,13 +37,12 @@
 
 ## 🚀 Quick Wins (top picks)
 
-Os 5 itens com melhor relação esforço/impacto — comece por eles:
+Os 4 itens com melhor relação esforço/impacto — comece por eles:
 
-1. 🔥 **Stores funcional** (Trilha A) — só plugar em endpoints já integrados
-2. 🔥 **App Shortcuts dinâmicos** (Trilha C) — 1 dia de trabalho, melhora UX
-3. 🔥 **Material You / cores dinâmicas** (Trilha C) — diferencial visual em Android 12+
-4. ✅ ~~**Ativar ktlint + detekt** (Trilha D — D.16)~~ — concluído em v1.8.2
-5. 🔥 **Compartilhar deal** (Trilha C) — viralidade orgânica via Share Sheet
+1. 🔥 **App Shortcuts dinâmicos** (Trilha C) — 1 dia de trabalho, melhora UX
+2. 🔥 **Material You / cores dinâmicas** (Trilha C) — diferencial visual em Android 12+
+3. ✅ ~~**Ativar ktlint + detekt** (Trilha D — D.16)~~ — concluído em v1.8.2
+4. 🔥 **Compartilhar deal** (Trilha C) — viralidade orgânica via Share Sheet
 
 > ✅ **Já concluído:** D.1 — CI/CD GitHub Actions (v1.8.1, 2026-04-27)
 
@@ -51,25 +50,9 @@ Os 5 itens com melhor relação esforço/impacto — comece por eles:
 
 ## Trilha A — Completar Telas Placeholder
 
-> Hoje `Wishlist`, `Collection` e `Stores` são `Text("...")` centralizados. Concluir essa trilha encerra a maior fonte de "promessa não cumprida" do app.
-
-### A.1 — Stores funcional 🟢🔥
-
-**Estado:** Placeholder (`feature/stores/.../StoresScreen.kt` só renderiza `Text("Stores")`)
-
-**O que fazer:**
-- Reusar `getStores()` (interno) que mapeia `service/shops/v1` do ITAD
-- Reusar `stats/most-popular/v1` para ordenar por relevância
-- Cada loja → tela de filtragem de deals (já existe deep link `dealHunter://deals?store={storeId}`)
-
-**APIs/recursos:** ITAD (já integrada — sem chave nova)
-
-**Definição de pronto:**
-- Lista de lojas com logo, nome, contagem de deals ativos
-- Toque navega para `Deals` filtrado pela loja
-- Ordenação por nome ou popularidade
-
----
+> Hoje `Wishlist` e `Collection` são `Text("...")` centralizados. Concluir essa trilha encerra a maior fonte de "promessa não cumprida" do app.
+>
+> **Nota:** A.1 (Stores funcional) foi descartada após avaliação — ver [Anti-Roadmap](#anti-roadmap-descartados).
 
 ### A.2 — Wishlist com sync Steam 🟡
 
@@ -519,6 +502,7 @@ Ideias avaliadas e **não recomendadas** — para constar:
 | **TV / Chromecast** | Apple Pencil de problema |
 | **Ads / monetização** | Quebra a relação de confiança; comunidade open-source perderia interesse |
 | **Backend próprio para sync entre devices** | Custo de manutenção alto; preferir backup via Drive |
+| **A.1 — Stores funcional (tela dedicada de lojas)** | Filtro por loja já existe em Deals via `FilterBottomSheet` — uma tela dedicada seria atalho UX, não nova capacidade. Além disso, "melhores promoções da Steam" inclui keyshops (chaves Steam revendidas pela GG.deals) por design; o `enrichWithKeyshop` no feed de Deals filtrado é intencional, não bug. Avaliado e descartado em 2026-04-27 após implementação preliminar |
 
 ---
 
