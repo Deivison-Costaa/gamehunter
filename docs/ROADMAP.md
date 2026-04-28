@@ -2,7 +2,7 @@
 
 > Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
 
-**Versão atual:** `v1.11.0`
+**Versão atual:** `v1.11.1`
 **Última atualização:** 28/04/2026
 
 > 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
@@ -346,8 +346,8 @@ suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
 
 **Estratégia de dados (recomendada — Cenário 3 / "Remote JSON"):**
 
-1. **JSON embarcado** em `assets/sale_calendar.json` (fallback sempre disponível, offline-first)
-2. **JSON remoto** em `docs/data/sale_calendar.json` no próprio repo, servido via `https://raw.githubusercontent.com/Deivison-Costaa/gamehunter/master/docs/data/sale_calendar.json`
+1. **JSON embarcado** em `feature/events/src/main/assets/sale_calendar.json` (fallback sempre disponível, offline-first)
+2. **JSON remoto** num **Gist público** (`gist.githubusercontent.com/Deivison-Costaa/80395fda22c8785311057c9d62a8c1d8/raw/sale_calendar.json`) — desacoplado do repo (que é privado) pra ficar acessível sem auth
 3. App busca o remoto no startup com TTL de 24h em Room (`event_calendar_cache`); falha → usa o embarcado
 4. **Sem WorkManager nem scraping em runtime** — mantém superfície de risco baixa
 
@@ -401,11 +401,14 @@ suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
 
 **Procedimento de atualização:**
 1. Abrir [a guide-fonte](https://steamcommunity.com/sharedfiles/filedetails/?id=3551619192) (ver campo `source` no JSON pra ID atual)
-2. Comparar tabela `📅 Official Steam Sale Dates` com `docs/data/sale_calendar.json`
-3. Adicionar entradas novas, ajustar datas se mudou, manter ordem cronológica
-4. Bumpar `version` (ex: `2026.04` → `2026.05`) e `lastUpdated`
-5. Commit `chore(calendar): sync sale calendar — Mar/2026 fests` direto em `master` (não precisa PR — é só dado, sem código)
-6. Usuários recebem update automaticamente em ≤24h via fetch do raw.githubusercontent — **sem release de app**
+2. Abrir o [gist canônico](https://gist.github.com/Deivison-Costaa/80395fda22c8785311057c9d62a8c1d8) e clicar em **Edit**
+3. Comparar tabela `📅 Official Steam Sale Dates` com o JSON do gist
+4. Adicionar entradas novas, ajustar datas se mudou, manter ordem cronológica
+5. Bumpar `version` (ex: `2026.04` → `2026.05`) e `lastUpdated`
+6. Salvar a edição (não precisa PR, não precisa repo — é só editar o gist)
+7. Usuários recebem update automaticamente em ≤24h via fetch do `gist.githubusercontent.com` — **sem release de app**
+
+> ⚠️ **Não fazer:** sincronizar o asset embarcado (`feature/events/src/main/assets/sale_calendar.json`) a cada update do gist — isso exigiria release nova e desfaz o ganho. O embarcado é só o fallback inicial; deixa ele drift naturalmente e atualiza apenas em releases já planejados.
 
 **Sinais de quebra (monitorar):**
 - Guide-fonte sem atualização há > 60 dias → procurar nova guide
