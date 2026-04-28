@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -93,6 +94,7 @@ import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.PriceTag
 import com.dealhunter.app.core.ui.components.PriceTagType
 import com.dealhunter.app.core.ui.util.PriceFormatter
+import com.dealhunter.app.core.ui.util.ShareUtil
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSection
 import java.time.Instant
 import java.time.ZoneId
@@ -137,6 +139,27 @@ fun GameDetailScreen(
                     }
                 },
                 actions = {
+                    val shareContext = LocalContext.current
+                    val shareGame = uiState.game
+                    val shareBestPrice = uiState.prices.firstOrNull()
+                    if (shareGame != null && shareBestPrice != null) {
+                        IconButton(
+                            onClick = {
+                                ShareUtil.shareGameDeal(
+                                    context = shareContext,
+                                    game = shareGame,
+                                    bestPrice = shareBestPrice,
+                                    allTimeLow = uiState.allTimeLow,
+                                )
+                            },
+                        ) {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = "Compartilhar oferta",
+                                tint = MaterialTheme.colorScheme.onBackground,
+                            )
+                        }
+                    }
                     if (uiState.isSaving) {
                         CircularProgressIndicator(modifier = Modifier.padding(12.dp).size(24.dp))
                     } else {
