@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.ui.theme.DealHunterTheme
 import com.dealhunter.app.navigation.BottomNavBar
 import com.dealhunter.app.navigation.DealHunterNavGraph
@@ -23,22 +26,28 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var userPreferences: UserPreferencesDataStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            AppContent()
+            AppContent(dynamicColorsFlow = userPreferences.getDynamicColorsEnabled())
         }
     }
 }
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-private fun AppContent() {
-    DealHunterTheme(darkTheme = true) {
+private fun AppContent(dynamicColorsFlow: Flow<Boolean> = flowOf(false)) {
+    val dynamicColors by dynamicColorsFlow.collectAsStateWithLifecycle(initialValue = false)
+    DealHunterTheme(darkTheme = true, dynamicColors = dynamicColors) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val notificationPermission = rememberPermissionState(Manifest.permission.POST_NOTIFICATIONS)
             LaunchedEffect(notificationPermission.status.isGranted) {

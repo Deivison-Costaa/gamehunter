@@ -2,7 +2,7 @@
 
 > Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
 
-**Versão atual:** `v1.14.0`
+**Versão atual:** `v1.15.0`
 **Última atualização:** 28/04/2026
 
 > 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
@@ -40,7 +40,7 @@
 Os 4 itens com melhor relação esforço/impacto — comece por eles:
 
 1. ✅ ~~**App Shortcuts dinâmicos** (Trilha C — C.1)~~ — concluído em v1.14.0
-2. 🔥 **Material You / cores dinâmicas** (Trilha C) — diferencial visual em Android 12+
+2. ✅ ~~**Material You / cores dinâmicas** (Trilha C — C.2)~~ — concluído em v1.15.0
 3. ✅ ~~**Ativar ktlint + detekt** (Trilha D — D.16)~~ — concluído em v1.8.2
 4. ✅ ~~**Compartilhar deal** (Trilha C — C.3)~~ — concluído em v1.12.0
 
@@ -223,13 +223,17 @@ Os 4 itens com melhor relação esforço/impacto — comece por eles:
 
 ---
 
-### C.2 — Material You (cores dinâmicas) 🟢🔥
+### C.2 — Material You (cores dinâmicas) ✅ (v1.15.0)
 
-**O que:** Em Android 12+, derivar a paleta do wallpaper do usuário. Hoje a paleta é fixa.
+**Status:** Concluído em 2026-04-28. Toggle "Cores dinâmicas (Material You)" em Settings → seção "Aparência" (default OFF, opt-in). Quando ligado em Android 12+, paleta primary/secondary/surface/background do app deriva do wallpaper via `dynamicDarkColorScheme(LocalContext.current)`. Card ATL, botões, FAB e cards de seção passam a refletir o ambiente do usuário.
 
-**API:** `dynamicLightColorScheme(context)` / `dynamicDarkColorScheme(context)` em `Theme.kt`
+**Decisões de escopo:**
+- Default OFF preserva identidade visual cyan/violet como padrão; usuário escolhe explicitamente em Settings
+- Cores semânticas (tier ProtonDB, score Steam/OpenCritic, brand Game Pass/EA/Ubisoft+/Prime) **não mudam** — são códigos visuais, não decoração
+- Light mode (C.6) continua fora de escopo; toggle ON usa `dynamicDarkColorScheme` (app segue dark-only)
+- Seção "Aparência" oculta em Android <12 (toggle não teria efeito)
 
-**Esforço:** 4-6 horas (toggle em Settings: Tema fixo vs Dynamic)
+**Implementação:** parâmetro `dynamicColors` em `DealHunterTheme`; `MainActivity` injeta `UserPreferencesDataStore` via Hilt e propaga `getDynamicColorsEnabled()` Flow ao tema via `collectAsStateWithLifecycle`. Pattern de toggle idêntico ao do ProtonDB (v1.13.0).
 
 ---
 

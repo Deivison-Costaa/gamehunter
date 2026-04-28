@@ -13,6 +13,23 @@
 
 ---
 
+## [v1.15.0] — 2026-04-28
+
+### Adicionado
+- **Cores dinâmicas (Material You)** (item C.2 do ROADMAP, Top Pick 🔥): toggle "Cores dinâmicas (Material You)" em Settings → seção "Aparência". Quando ligado em Android 12+ (API 31+), a paleta primary/secondary/surface/background do app deriva do wallpaper do sistema via `dynamicDarkColorScheme(context)`. Botões, FAB, cards de seção e o card ATL "menor preço histórico" passam a refletir o ambiente do usuário.
+- **Default opt-in (OFF)**: identidade visual atual (cyan `#00E5C8` + violet `#7B61FF` em fundo navy) preservada como padrão. Usuário ativa explicitamente em Settings se quiser personalização.
+- Toggle oculto em Android <12 — a seção "Aparência" inteira só aparece a partir de API 31 (`Build.VERSION.SDK_INT >= S`), evitando confusão "ativei e nada mudou".
+
+### Alterado
+- `DealHunterTheme` ganha parâmetro `dynamicColors: Boolean = false`; `MainActivity` injeta `UserPreferencesDataStore` via Hilt e propaga `getDynamicColorsEnabled()` Flow para o tema via `collectAsStateWithLifecycle`.
+- ROADMAP marca **C.2** como concluído e atualiza Versão atual pra v1.15.0; Quick Wins remove o item.
+
+### Não alterado (decisão de escopo)
+- Cores semânticas continuam fixas em ambos os modos: tier ProtonDB (Platinum/Gold/Silver/Bronze/Borked), score Steam/OpenCritic, brand Game Pass / EA Play / Ubisoft+ / Prime Gaming. São códigos visuais, não decoração — não devem mudar com o wallpaper.
+- Light mode (C.6) continua fora de escopo; quando dynamic está ON, app usa a variante `dynamicDarkColorScheme` (segue dark-only por enquanto).
+
+---
+
 ## [v1.14.0] — 2026-04-28
 
 ### Adicionado

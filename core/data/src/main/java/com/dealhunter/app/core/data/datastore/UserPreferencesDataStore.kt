@@ -40,6 +40,7 @@ class UserPreferencesDataStore
             val KEYSHOP_ENABLED = booleanPreferencesKey("keyshop_enabled")
             val HLTB_ENABLED = booleanPreferencesKey("hltb_enabled")
             val PROTONDB_ENABLED = booleanPreferencesKey("protondb_enabled")
+            val DYNAMIC_COLORS_ENABLED = booleanPreferencesKey("dynamic_colors_enabled")
         }
 
         fun getDarkTheme(): Flow<Boolean> = dataStore.data.map { it[Keys.DARK_THEME] ?: true }
@@ -117,4 +118,10 @@ class UserPreferencesDataStore
         fun getProtonDbEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.PROTONDB_ENABLED] ?: true }
 
         suspend fun saveProtonDbEnabled(enabled: Boolean) = dataStore.edit { it[Keys.PROTONDB_ENABLED] = enabled }
+
+        // Material You / cores dinâmicas é opt-in (default OFF) — só tem efeito em Android 12+
+        // (API 31+); em versões anteriores o toggle nem aparece em Settings.
+        fun getDynamicColorsEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.DYNAMIC_COLORS_ENABLED] ?: false }
+
+        suspend fun saveDynamicColorsEnabled(enabled: Boolean) = dataStore.edit { it[Keys.DYNAMIC_COLORS_ENABLED] = enabled }
     }

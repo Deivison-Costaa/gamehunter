@@ -2,6 +2,7 @@ package com.dealhunter.app.feature.settings.presentation
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -278,6 +279,55 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(8.dp))
+
+            // ── Aparência section ──────────────────────────────────────────────
+            // Material You / cores dinâmicas só existem a partir do Android 12 (API 31);
+            // em versões anteriores a seção fica oculta pra evitar confusão.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Text(
+                    text = "Aparência",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                ) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Cores dinâmicas (Material You)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text =
+                                    "Adapta a paleta do app ao wallpaper do sistema. " +
+                                        "Tier badges (ProtonDB, Steam, etc) seguem fixos.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            )
+                        }
+                        Switch(
+                            checked = uiState.dynamicColorsEnabled,
+                            onCheckedChange = viewModel::onToggleDynamicColors,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+            }
 
             // ── Storage section ────────────────────────────────────────────────
             Text(

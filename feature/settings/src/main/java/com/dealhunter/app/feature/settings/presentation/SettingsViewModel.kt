@@ -49,6 +49,7 @@ data class SettingsUiState(
     val keyshopEnabled: Boolean = true,
     val hltbEnabled: Boolean = false,
     val protonDbEnabled: Boolean = true,
+    val dynamicColorsEnabled: Boolean = false,
 )
 
 @HiltViewModel
@@ -143,6 +144,11 @@ class SettingsViewModel
             viewModelScope.launch {
                 userPreferences.getProtonDbEnabled().collect { enabled ->
                     _uiState.update { it.copy(protonDbEnabled = enabled) }
+                }
+            }
+            viewModelScope.launch {
+                userPreferences.getDynamicColorsEnabled().collect { enabled ->
+                    _uiState.update { it.copy(dynamicColorsEnabled = enabled) }
                 }
             }
         }
@@ -247,6 +253,10 @@ class SettingsViewModel
 
         fun onToggleProtonDb(enabled: Boolean) {
             viewModelScope.launch { userPreferences.saveProtonDbEnabled(enabled) }
+        }
+
+        fun onToggleDynamicColors(enabled: Boolean) {
+            viewModelScope.launch { userPreferences.saveDynamicColorsEnabled(enabled) }
         }
 
         fun onScheduleChanged(
