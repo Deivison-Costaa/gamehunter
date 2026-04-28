@@ -40,6 +40,19 @@
 | Banner "Configure sua API Key" se ITAD não estiver configurada | ✅ | Estado local (`ApiKeyDataStore`) |
 | Pull-to-refresh | ✅ | Re-execução paralela das três seções |
 | Atalho de engrenagem para Settings | ✅ | Navegação local |
+| Atalho de calendário para Eventos de Promoção | ✅ Implementado em v1.10.0 | Navegação local (`dealHunter://events`) |
+
+### 📅 Calendário de Eventos (`EventsScreen.kt`)
+
+| Feature | Status | Origem dos dados |
+|---|---|---|
+| Lista cronológica de eventos sazonais da Steam | ✅ Implementado em v1.10.0 (C.12 PR1) | JSON estático em `feature/events/src/main/assets/sale_calendar.json` |
+| 3 seções: Em andamento / Próximos / Recentes (últimos 30d) | ✅ | Cálculo local baseado em `Instant.now()` |
+| Cards com emoji do tipo, nome, range de datas e badge de status | ✅ | UI local |
+| Sales principais (Major Sales) destacadas com borda primária | ✅ | Flag `isMajor` no JSON |
+| 30 eventos cobrindo 2026 (Spring/Summer/Autumn/Winter Sale, Steam Next Fest, themed fests, Lunar New Year) | ✅ | Guide-fonte Steamworks #3551619192 |
+| Cache Room + fetch remoto com TTL 24h e fallback offline | ⏳ Pendente em PR2 | `raw.githubusercontent.com/.../sale_calendar.json` |
+| Countdown badges "Começa em Xd" / "Termina em Xd" + pull-to-refresh | ⏳ Pendente em PR3 | UI |
 
 ### 🔎 Busca (`SearchScreen.kt`)
 

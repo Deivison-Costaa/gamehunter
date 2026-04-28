@@ -41,6 +41,8 @@ sealed class Screen(
 
     data object Stores : Screen("stores")
 
+    data object Events : Screen("events")
+
     data object Settings : Screen("settings")
 }
 

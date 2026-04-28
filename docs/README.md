@@ -3,7 +3,7 @@
 > App Android para monitoramento de preços de jogos PC. Agrega ofertas de múltiplas lojas (Steam, GOG, Humble, Nuuvem, etc.) via API do IsThereAnyDeal, com alertas de preço, lista pessoal, wishlist e descoberta de jogos gratuitos.
 
 **Desenvolvido por:** Deivison Costa  
-**Versão atual:** `v1.9.1`  
+**Versão atual:** `v1.10.0`  
 **Status:** `Em desenvolvimento`
 
 ---
@@ -141,6 +141,7 @@ gamehunter/
 | `:feature:stores` | Listagem e detalhes das lojas disponíveis |
 | `:feature:settings` | Gerenciamento de API keys, notificações, preferências |
 | `:feature:media-viewer` | Visualizador fullscreen de screenshots e trailers ExoPlayer |
+| `:feature:events` | Calendário de eventos sazonais da Steam (Major Sales, Next Fest, themed fests) |
 
 ---
 

@@ -2,8 +2,8 @@
 
 > Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
 
-**Versão atual:** `v1.8.1`
-**Última atualização:** 27/04/2026
+**Versão atual:** `v1.10.0`
+**Última atualização:** 28/04/2026
 
 > 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
 
@@ -344,6 +344,96 @@ suspend fun getProtonReport(@Path("appid") appId: Int): ProtonDbDto
 **O que:** Wizard de 3 telas: 1) explica o app, 2) pede ITAD key (com tutorial visual de onde pegar), 3) configura primeiro alerta. Reduz fricção do "API key obrigatória".
 
 **Esforço:** 3-5 dias (UI + lógica de "primeiro uso")
+
+---
+
+### C.12 — Calendário de Eventos de Promoção 🟡🔥💎
+
+**Status:** PR1 de 3 concluída em 2026-04-28 (v1.10.0). Ícone, tela, JSON estático e 3 seções de status entregues. PR2 (cache Room + fetch remoto) e PR3 (polimento visual) ainda pendentes.
+
+**O que:** Ícone de calendário na `TopAppBar` da Home (ao lado de `Settings`) → abre tela `EventsScreen` com lista cronológica dos eventos sazonais da Steam (Spring/Summer/Autumn/Winter Sale, Steam Next Fest, themed fests como Cyberpunk Fest, Deckbuilders Fest, etc).
+
+**Por que:** Hoje só sabemos o evento corrente via banner do frontpage (já scrapeado). O usuário não tem visibilidade dos próximos — o que mata a tese do "guarde pra comprar na Summer Sale". Calendário transforma o app em ferramenta de planejamento de compra, não só catálogo.
+
+**UX recomendada:**
+- Lista cronológica (não grade-de-mês — overkill pra ~30 eventos/ano)
+- 3 seções: **Em andamento** (status 🟢) · **Próximos** (status ⏳) · **Recentes** (status ✅, últimos 30d)
+- Card por evento: emoji do tipo, nome, range de datas, badge "Começa em Xd" / "Termina em Xd"
+- Sales principais (Summer/Winter) destacados com cor primária
+
+**Estratégia de dados (recomendada — Cenário 3 / "Remote JSON"):**
+
+1. **JSON embarcado** em `assets/sale_calendar.json` (fallback sempre disponível, offline-first)
+2. **JSON remoto** em `docs/data/sale_calendar.json` no próprio repo, servido via `https://raw.githubusercontent.com/Deivison-Costaa/gamehunter/master/docs/data/sale_calendar.json`
+3. App busca o remoto no startup com TTL de 24h em Room (`event_calendar_cache`); falha → usa o embarcado
+4. **Sem WorkManager nem scraping em runtime** — mantém superfície de risco baixa
+
+**Schema do JSON:**
+```json
+{
+  "version": "2026.04",
+  "lastUpdated": "2026-04-28",
+  "source": "https://steamcommunity.com/sharedfiles/filedetails/?id=3551619192",
+  "events": [
+    {
+      "id": "summer-sale-2026",
+      "name": "Summer Sale 2026",
+      "type": "MAJOR_SALE",
+      "platform": "STEAM",
+      "startDate": "2026-06-25T18:00:00Z",
+      "endDate": "2026-07-09T18:00:00Z",
+      "emoji": "☀️",
+      "isMajor": true
+    }
+  ]
+}
+```
+
+`type`: `MAJOR_SALE` | `THEMED_FEST` | `NEXT_FEST` | `SPECIAL_EVENT` | `CULTURAL` (Lunar New Year)
+
+**Fonte de dados oficial:** Steam Community Guide [#3551619192](https://steamcommunity.com/sharedfiles/filedetails/?id=3551619192) — mantida pela comunidade, baseada nos anúncios semestrais oficiais do Steamworks. Já validado em scraping (HTML estático, sem auth, markup `bb_table` parseável). **Não scrapear em runtime** — é fonte de referência humana, popularizada manualmente no JSON do repo.
+
+**APIs/recursos:** Nenhuma nova API externa. Reusa `OkHttpClient` para baixar o JSON de raw.githubusercontent.com.
+
+**Esforço:** 2-3 dias divididos em 3 PRs:
+- ✅ **PR1** (concluída em v1.10.0) — JSON estático em `assets/` + parse + UI básica + ícone na TopAppBar
+- **PR2** (4-6h) — Cache Room + fetch do JSON remoto com TTL 24h e fallback
+- **PR3** (4-6h) — Polimento: countdown badges, pull-to-refresh, deep link do banner do frontpage para o calendário, contraste de sales principais
+
+**Definição de pronto:**
+- [x] Ícone calendário visível na Home, abre `EventsScreen` (PR1)
+- [x] Lista exibe ≥30 eventos cobrindo o ano corrente (PR1 — 30 eventos de 2026 embarcados)
+- [x] Estados "em andamento" / "próximos" / "recentes" funcionam baseados em `now()` (PR1)
+- [x] App offline → carrega do JSON embarcado (smoke test: airplane mode + clean install) (PR1)
+- [ ] App online → atualiza do JSON remoto e salva em Room (smoke test: editar `docs/data/sale_calendar.json` e ver app atualizar dentro de 24h) — **PR2**
+
+#### 📋 Manutenção (CRÍTICO ler antes de mergear)
+
+**O calendário precisa ser atualizado manualmente.** Não há scraping em runtime — a robustez vem de aceitar update humano com cadência baixa.
+
+**Cadência:**
+- **Mensal (~5-10 min):** sincronizar com a guide-fonte. Valve anuncia eventos novos em lotes; a comunidade adiciona à guide ~uma vez por mês.
+- **Semestral (~15 min):** quando Valve publica anúncio Steamworks de novo semestre (geralmente jan e jul), revisar todas as datas — Valve às vezes ajusta ±1 dia até última hora.
+- **Anual (~30 min):** virada de ano. Verificar se a guide-fonte ainda está sendo mantida; senão, procurar guide ativa do novo ano (ex: ano que vem buscar `Steam 2027 sale dates` em [steamcommunity.com/sharedfiles](https://steamcommunity.com/workshop/browse/?appid=765)). Atualizar campo `source` no JSON.
+
+**Procedimento de atualização:**
+1. Abrir [a guide-fonte](https://steamcommunity.com/sharedfiles/filedetails/?id=3551619192) (ver campo `source` no JSON pra ID atual)
+2. Comparar tabela `📅 Official Steam Sale Dates` com `docs/data/sale_calendar.json`
+3. Adicionar entradas novas, ajustar datas se mudou, manter ordem cronológica
+4. Bumpar `version` (ex: `2026.04` → `2026.05`) e `lastUpdated`
+5. Commit `chore(calendar): sync sale calendar — Mar/2026 fests` direto em `master` (não precisa PR — é só dado, sem código)
+6. Usuários recebem update automaticamente em ≤24h via fetch do raw.githubusercontent — **sem release de app**
+
+**Sinais de quebra (monitorar):**
+- Guide-fonte sem atualização há > 60 dias → procurar nova guide
+- Issue/PR aberto reportando "calendário desatualizado" → priorizar update mensal
+- (Futuro, se virar dor) Workflow GitHub Actions que abre issue automaticamente se `lastUpdated` no `master` ficar > 35 dias velho
+
+**Fora de escopo:**
+- Calendários de PSN/Xbox/GOG/Epic/Itch (sem fonte estruturada equivalente — adicionar só sob demanda)
+- Notificações push de "começa em 3 dias" (depende de D.3 — push remoto via FCM)
+- Sync com Google Calendar / `.ics` export (escopo grande, poucos casos de uso)
+- Scraping em runtime da guide (frágil, ganho marginal sobre update manual mensal)
 
 ---
 

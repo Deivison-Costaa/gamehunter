@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,33 +57,16 @@ fun HomeScreen(
     onGameClick: (String) -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
     onNavigateToDeals: () -> Unit = {},
+    onNavigateToEvents: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "GameHunter",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                },
-                actions = {
-                    IconButton(onClick = onNavigateToSettings) {
-                        Icon(
-                            Icons.Default.Settings,
-                            contentDescription = "Configurações",
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                    ),
+            HomeTopBar(
+                onNavigateToEvents = onNavigateToEvents,
+                onNavigateToSettings = onNavigateToSettings,
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -155,6 +139,42 @@ fun HomeScreen(
             }
         }
     }
+}
+
+@Composable
+private fun HomeTopBar(
+    onNavigateToEvents: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+) {
+    TopAppBar(
+        title = {
+            Text(
+                "GameHunter",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        },
+        actions = {
+            IconButton(onClick = onNavigateToEvents) {
+                Icon(
+                    Icons.Default.CalendarMonth,
+                    contentDescription = "Calendário de promoções",
+                    tint = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            IconButton(onClick = onNavigateToSettings) {
+                Icon(
+                    Icons.Default.Settings,
+                    contentDescription = "Configurações",
+                    tint = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+        },
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+            ),
+    )
 }
 
 @Composable

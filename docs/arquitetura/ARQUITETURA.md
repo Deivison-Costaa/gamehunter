@@ -160,7 +160,7 @@ Componentes:
 
 ---
 
-### Feature Modules (11)
+### Feature Modules (12)
 Cada feature module segue a estrutura: `presentation/[FeatureName]Screen.kt` + `[FeatureName]ViewModel.kt` + `components/`. ViewModels anotados com `@HiltViewModel`, expõem `StateFlow<UiState>`.
 
 | Feature | Tela Principal | ViewModel |
@@ -176,6 +176,7 @@ Cada feature module segue a estrutura: `presentation/[FeatureName]Screen.kt` + `
 | `:feature:stores` | `StoresScreen` | — |
 | `:feature:collection` | `CollectionScreen` | — |
 | `:feature:media-viewer` | `MediaViewerScreen` | — |
+| `:feature:events` | `EventsScreen` | `EventsViewModel` |
 
 ---
 

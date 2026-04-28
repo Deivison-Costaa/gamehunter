@@ -10,6 +10,7 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.dealhunter.app.feature.collection.presentation.CollectionScreen
 import com.dealhunter.app.feature.deals.presentation.DealsScreen
+import com.dealhunter.app.feature.events.presentation.EventsScreen
 import com.dealhunter.app.feature.freegames.presentation.FreeGamesScreen
 import com.dealhunter.app.feature.gamedetail.presentation.GameDetailScreen
 import com.dealhunter.app.feature.home.presentation.HomeScreen
@@ -44,6 +45,7 @@ fun DealHunterNavGraph(
                 },
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                 onNavigateToDeals = { navController.navigate(Screen.Deals.route) },
+                onNavigateToEvents = { navController.navigate(Screen.Events.route) },
             )
         }
 
@@ -156,6 +158,15 @@ fun DealHunterNavGraph(
         composable(route = Screen.Stores.route) {
             StoresScreen(
                 onStoreClick = { navController.navigate(Screen.Deals.route) },
+            )
+        }
+
+        composable(
+            route = Screen.Events.route,
+            deepLinks = listOf(navDeepLink { uriPattern = "${DEEP_LINK_BASE}events" }),
+        ) {
+            EventsScreen(
+                onBackClick = { navController.popBackStack() },
             )
         }
 

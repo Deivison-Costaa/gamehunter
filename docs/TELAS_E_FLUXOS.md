@@ -49,6 +49,7 @@
 | Tela | Rota | Composable | Estado |
 |---|---|---|---|
 | Configurações | `settings` | `SettingsScreen` | ✅ Funcional |
+| Calendário de Promoções | `events` | `EventsScreen` | ✅ Funcional (v1.10.0 — C.12 PR1) |
 | Wishlist | `wishlist` | `WishlistScreen` | ⚠️ Placeholder |
 | Coleção | `collection` | `CollectionScreen` | ⚠️ Placeholder |
 | Lojas | `stores` | `StoresScreen` | ⚠️ Placeholder |
@@ -84,6 +85,7 @@ graph TD
     H --> WL[Wishlist]
     H --> COL[Collection]
     H --> ST[Stores]
+    H --> EV[Events Calendar]
     ST --> D
 
     style WL fill:#ffeecc
@@ -115,6 +117,7 @@ Todos os deep links usam o esquema `dealHunter://`. Declarados em `app/src/main/
 | `dealHunter://settings/api-keys` | Settings (foco em API keys) | Banner "configure ITAD" |
 | `dealHunter://settings/notifications` | Settings (foco em notificações) | Pedido de permissão |
 | `dealHunter://price-alert/{gameId}` | My List + dialog do alerta | Atalho de notificação |
+| `dealHunter://events` | Calendário de Promoções | Push "Summer Sale começa amanhã" (futuro) |
 
 **Testar deep link via ADB:**
 
