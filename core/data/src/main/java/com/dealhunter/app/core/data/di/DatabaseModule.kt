@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dealhunter.app.core.data.database.DealHunterDatabase
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
 import com.dealhunter.app.core.data.database.dao.DealDao
+import com.dealhunter.app.core.data.database.dao.EventCalendarCacheDao
 import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.dao.HltbCacheDao
 import com.dealhunter.app.core.data.database.dao.PriceAlertDao
@@ -59,6 +60,21 @@ object DatabaseModule {
             }
         }
 
+    private val MIGRATION_7_8 =
+        object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS event_calendar_cache (
+                        cacheKey TEXT NOT NULL PRIMARY KEY,
+                        payload TEXT NOT NULL,
+                        fetchedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
     @Provides
     @Singleton
     fun provideDatabase(
@@ -68,7 +84,7 @@ object DatabaseModule {
         // Preserve user data (saved games, price alerts, wishlist) across app updates.
         // Only destroy on downgrade — schema bumps must come with a Migration.
         .fallbackToDestructiveMigrationOnDowngrade()
-        .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
         .build()
 
     @Provides fun provideGameDao(db: DealHunterDatabase): GameDao = db.gameDao()
@@ -88,4 +104,7 @@ object DatabaseModule {
     @Provides fun providePriceAlertDao(db: DealHunterDatabase): PriceAlertDao = db.priceAlertDao()
 
     @Provides fun provideHltbCacheDao(db: DealHunterDatabase): HltbCacheDao = db.hltbCacheDao()
+
+    @Provides
+    fun provideEventCalendarCacheDao(db: DealHunterDatabase): EventCalendarCacheDao = db.eventCalendarCacheDao()
 }

@@ -1,9 +1,9 @@
-package com.dealhunter.app.feature.events.data
+package com.dealhunter.app.core.network.dto.salecalendar
 
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class SaleCalendarDto(
+data class SaleCalendarDto(
     val version: String,
     val lastUpdated: String,
     val source: String? = null,
@@ -11,7 +11,7 @@ internal data class SaleCalendarDto(
 )
 
 @Serializable
-internal data class SaleEventDto(
+data class SaleEventDto(
     val id: String,
     val name: String,
     val type: String,

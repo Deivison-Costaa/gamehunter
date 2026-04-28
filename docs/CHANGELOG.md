@@ -13,6 +13,24 @@
 
 ---
 
+## [v1.11.0] — 2026-04-28
+
+### Adicionado
+- **Calendário de Promoções com cache + fetch remoto** (item C.12 do ROADMAP — PR2 de 3): a tela `EventsScreen` agora se atualiza automaticamente sem precisar de release de app. Fluxo: cache local fresco (TTL 24h) → fetch do JSON em [`docs/data/sale_calendar.json`](https://raw.githubusercontent.com/Deivison-Costaa/gamehunter/master/docs/data/sale_calendar.json) e escrita no cache → cache stale em caso de falha de rede → JSON embarcado como último recurso
+- **Migration Room 7→8** cria tabela `event_calendar_cache` (cacheKey + payload JSON + fetchedAt). Schema mantido propositalmente plano: o payload é o JSON cru, então futuras adições de campos no JSON não exigem nova migration
+- **Endpoint público em `docs/data/sale_calendar.json`** servido via `raw.githubusercontent.com` — atualizar o calendário agora é um commit em `master`, sem novo APK
+- **Camada de dados refatorada pra seguir o padrão HLTB do projeto**: interface `EventCalendarRepository` em `core:domain`; impl em `core:data` (cache + network + fallback); DTOs + `SaleCalendarApiService` Retrofit + mapper em `core:network`; `feature:events` agora só tem UI/ViewModel
+- **4 testes unitários do repositório** (`core:data/src/test/`): cache fresco bypassa rede, cache miss escreve cache novo, cache expirado refresca, falha de rede com cache stale serve o stale
+
+### Alterado
+- ROADMAP marca **C.12 (PR2)** como concluído com link pra PR
+- `BANCO_DE_DADOS.md`: adiciona `event_calendar_cache` (versão 8 do schema)
+- `feature:events` perde o plugin `kotlinx-serialization` (não parseia mais JSON diretamente)
+
+> ⚠️ PR3 (countdown badges, pull-to-refresh, deep link do banner do frontpage e mais polimento visual) ainda pendente.
+
+---
+
 ## [v1.10.0] — 2026-04-28
 
 ### Adicionado

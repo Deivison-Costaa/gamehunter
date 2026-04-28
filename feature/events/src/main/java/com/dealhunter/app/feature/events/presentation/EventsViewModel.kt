@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.domain.model.SaleEvent
 import com.dealhunter.app.core.domain.model.SaleEventStatus
-import com.dealhunter.app.feature.events.data.EventCalendarLoader
+import com.dealhunter.app.core.domain.repository.EventCalendarRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +21,7 @@ private val RECENT_WINDOW: Duration = Duration.ofDays(30)
 class EventsViewModel
     @Inject
     constructor(
-        private val loader: EventCalendarLoader,
+        private val repository: EventCalendarRepository,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(EventsUiState())
         val uiState: StateFlow<EventsUiState> = _uiState.asStateFlow()
@@ -32,7 +32,7 @@ class EventsViewModel
 
         private fun load() {
             viewModelScope.launch {
-                val events = loader.loadEmbedded()
+                val events = repository.loadEvents()
                 val now = Instant.now()
                 _uiState.update { current ->
                     current.copy(
