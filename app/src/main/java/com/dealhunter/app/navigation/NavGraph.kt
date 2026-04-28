@@ -49,7 +49,10 @@ fun DealHunterNavGraph(
             )
         }
 
-        composable(route = Screen.Search.route) {
+        composable(
+            route = Screen.Search.route,
+            deepLinks = listOf(navDeepLink { uriPattern = "${DEEP_LINK_BASE}search" }),
+        ) {
             SearchScreen(
                 onGameClick = { gameId ->
                     navController.navigate(Screen.GameDetail.createRoute(gameId))

@@ -13,6 +13,18 @@
 
 ---
 
+## [v1.14.0] — 2026-04-28
+
+### Adicionado
+- **App Shortcuts** (item C.1 do ROADMAP, Top Pick #1 🔥): long-press no ícone do GameHunter no launcher abre menu com 4 atalhos rápidos. Três fixos — **Buscar**, **Grátis**, **Lista** — declarados em `app/src/main/res/xml/shortcuts.xml` e cabeados via deep link (`dealHunter://search`, `dealHunter://free-games`, `dealHunter://my-list`). Mais um dinâmico que mostra o último jogo salvo na Minha Lista (label = título do jogo, intent = `dealHunter://game/{gameId}`).
+- **`RecentGameShortcutUpdater`** (`app/.../shortcuts/`): `@Singleton` Hilt que publica/remove o atalho dinâmico via `ShortcutManagerCompat.pushDynamicShortcut`. Conectado em `DealHunterApp.onCreate()` ouvindo `MyListRepository.getSavedGames()` no `appScope`. `distinctUntilChanged` em `(gameId, title)` filtra refresh de preço pra não republicar atalho à toa. MyList vazia → remove dynamic, só os 3 estáticos ficam visíveis.
+- **Deep link `dealHunter://search`** (faltava): novo `<intent-filter>` no `MainActivity` no Manifest + `navDeepLink` no `composable(Screen.Search)`. Agora a tela de busca é alcançável por URI igual as outras telas principais.
+
+### Alterado
+- ROADMAP marca **C.1** como concluído e atualiza Versão atual pra v1.14.0; Quick Wins remove o item.
+
+---
+
 ## [v1.13.0] — 2026-04-28
 
 ### Adicionado

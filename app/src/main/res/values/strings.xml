@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">GameHunter</string>
+
+    <!-- App Shortcuts (long-press launcher icon) -->
+    <string name="shortcut_search_short">Buscar</string>
+    <string name="shortcut_search_long">Buscar jogos</string>
+    <string name="shortcut_free_games_short">Grátis</string>
+    <string name="shortcut_free_games_long">Jogos gratuitos</string>
+    <string name="shortcut_my_list_short">Lista</string>
+    <string name="shortcut_my_list_long">Minha lista</string>
 </resources>

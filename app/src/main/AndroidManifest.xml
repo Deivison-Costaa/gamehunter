@@ -96,6 +96,19 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="price-alert" />
             </intent-filter>
+
+            <!-- Deep links: search (consumido pelos App Shortcuts) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dealHunter" android:host="search" />
+            </intent-filter>
+
+            <!-- App Shortcuts (long-press no ícone do launcher) -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- Re-agenda o alarme após reboot do dispositivo -->
