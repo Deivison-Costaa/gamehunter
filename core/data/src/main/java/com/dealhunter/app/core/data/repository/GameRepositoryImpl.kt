@@ -1202,6 +1202,7 @@ class GameRepositoryImpl
             screenshotUrls = runCatching { json.decodeFromString<List<String>>(screenshotUrls) }.getOrDefault(emptyList()),
             trailerUrls = runCatching { json.decodeFromString<List<String>>(trailerUrls) }.getOrDefault(emptyList()),
             steamAppId = steamAppId,
+            igdbId = igdbId,
         )
 
         private fun DealEntity.toDomain(): Deal = Deal(

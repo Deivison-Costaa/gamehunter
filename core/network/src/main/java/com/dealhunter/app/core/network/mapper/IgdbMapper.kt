@@ -31,6 +31,7 @@ object IgdbMapper {
             videos
                 .mapNotNull { it.videoId }
                 .map { "https://www.youtube.com/watch?v=$it" },
+        igdbId = id,
     )
 
     /** Enrich an existing Game with IGDB trailer/screenshot data */

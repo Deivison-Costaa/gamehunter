@@ -16,10 +16,12 @@ import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.ProtonDbReport
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.SteamPackage
+import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.HltbRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.ProtonDbRepository
+import com.dealhunter.app.core.domain.repository.TwitchRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -67,6 +69,7 @@ data class GameDetailUiState(
     val ignoreKeyshopFromBestPrice: Boolean = false,
     val hltbTimes: HltbTimes? = null,
     val protonDbReport: ProtonDbReport? = null,
+    val twitchStreams: TwitchStreamsSummary? = null,
 )
 
 @HiltViewModel
@@ -79,6 +82,7 @@ class GameDetailViewModel
         private val userPreferences: UserPreferencesDataStore,
         private val hltbRepository: HltbRepository,
         private val protonDbRepository: ProtonDbRepository,
+        private val twitchRepository: TwitchRepository,
     ) : ViewModel() {
         private val gameId: String = checkNotNull(savedStateHandle["gameId"])
 
@@ -213,6 +217,7 @@ class GameDetailViewModel
                         loadDlcs()
                         loadHltbTimes(game)
                         loadProtonDbReport(game)
+                        loadTwitchStreams(game)
                         game.steamAppId?.let { loadKeyshopPrice(it) }
                     }
                 } catch (e: Exception) {
@@ -241,6 +246,18 @@ class GameDetailViewModel
                 val report = protonDbRepository.getReport(appId)
                 if (report != null) {
                     _uiState.update { it.copy(protonDbReport = report) }
+                }
+            }
+        }
+
+        private fun loadTwitchStreams(game: Game) {
+            viewModelScope.launch {
+                if (game.title.isBlank()) return@launch
+                val enabled = runCatching { userPreferences.getTwitchStreamsEnabled().first() }.getOrDefault(true)
+                if (!enabled) return@launch
+                val summary = twitchRepository.getStreamsSummary(game.title)
+                if (summary != null) {
+                    _uiState.update { it.copy(twitchStreams = summary) }
                 }
             }
         }

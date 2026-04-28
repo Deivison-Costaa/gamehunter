@@ -90,6 +90,7 @@ import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.ProtonDbReport
 import com.dealhunter.app.core.domain.model.SteamPackage
+import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.PriceTag
@@ -98,6 +99,7 @@ import com.dealhunter.app.core.ui.util.PriceFormatter
 import com.dealhunter.app.core.ui.util.ShareUtil
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSection
 import com.dealhunter.app.feature.gamedetail.presentation.components.ProtonDbSection
+import com.dealhunter.app.feature.gamedetail.presentation.components.TwitchStreamsSection
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -238,6 +240,7 @@ fun GameDetailScreen(
                         onToggleIgnoreKeyshop = viewModel::toggleIgnoreKeyshop,
                         hltbTimes = uiState.hltbTimes,
                         protonDbReport = uiState.protonDbReport,
+                        twitchStreams = uiState.twitchStreams,
                     )
                 }
             }
@@ -268,6 +271,7 @@ private fun GameDetailContent(
     onToggleIgnoreKeyshop: () -> Unit = {},
     hltbTimes: HltbTimes? = null,
     protonDbReport: ProtonDbReport? = null,
+    twitchStreams: TwitchStreamsSummary? = null,
 ) {
     Column(
         modifier =
@@ -366,6 +370,12 @@ private fun GameDetailContent(
             if (subscriptions.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
                 SubscriptionsSection(subscriptions)
+            }
+
+            // ── 5b. Twitch streams ao vivo ────────────────────────────────────
+            if (twitchStreams != null) {
+                Spacer(Modifier.height(16.dp))
+                TwitchStreamsSection(twitchStreams)
             }
 
             // ── 6. All-time low ───────────────────────────────────────────────

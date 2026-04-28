@@ -50,6 +50,7 @@ data class SettingsUiState(
     val hltbEnabled: Boolean = false,
     val protonDbEnabled: Boolean = true,
     val dynamicColorsEnabled: Boolean = false,
+    val twitchStreamsEnabled: Boolean = true,
 )
 
 @HiltViewModel
@@ -149,6 +150,11 @@ class SettingsViewModel
             viewModelScope.launch {
                 userPreferences.getDynamicColorsEnabled().collect { enabled ->
                     _uiState.update { it.copy(dynamicColorsEnabled = enabled) }
+                }
+            }
+            viewModelScope.launch {
+                userPreferences.getTwitchStreamsEnabled().collect { enabled ->
+                    _uiState.update { it.copy(twitchStreamsEnabled = enabled) }
                 }
             }
         }
@@ -257,6 +263,10 @@ class SettingsViewModel
 
         fun onToggleDynamicColors(enabled: Boolean) {
             viewModelScope.launch { userPreferences.saveDynamicColorsEnabled(enabled) }
+        }
+
+        fun onToggleTwitchStreams(enabled: Boolean) {
+            viewModelScope.launch { userPreferences.saveTwitchStreamsEnabled(enabled) }
         }
 
         fun onScheduleChanged(

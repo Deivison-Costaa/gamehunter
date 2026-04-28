@@ -280,6 +280,43 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(8.dp))
 
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Streams ao vivo (Twitch)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text =
+                                "Mostra contagem de canais ao vivo e viewers no detalhe do jogo. " +
+                                    "Reusa as credenciais Twitch/IGDB já configuradas.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                    }
+                    Switch(
+                        checked = uiState.twitchStreamsEnabled,
+                        onCheckedChange = viewModel::onToggleTwitchStreams,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
             // ── Aparência section ──────────────────────────────────────────────
             // Material You / cores dinâmicas só existem a partir do Android 12 (API 31);
             // em versões anteriores a seção fica oculta pra evitar confusão.

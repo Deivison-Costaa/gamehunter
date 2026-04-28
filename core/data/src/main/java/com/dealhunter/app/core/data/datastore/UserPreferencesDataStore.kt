@@ -41,6 +41,7 @@ class UserPreferencesDataStore
             val HLTB_ENABLED = booleanPreferencesKey("hltb_enabled")
             val PROTONDB_ENABLED = booleanPreferencesKey("protondb_enabled")
             val DYNAMIC_COLORS_ENABLED = booleanPreferencesKey("dynamic_colors_enabled")
+            val TWITCH_STREAMS_ENABLED = booleanPreferencesKey("twitch_streams_enabled")
         }
 
         fun getDarkTheme(): Flow<Boolean> = dataStore.data.map { it[Keys.DARK_THEME] ?: true }
@@ -124,4 +125,11 @@ class UserPreferencesDataStore
         fun getDynamicColorsEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.DYNAMIC_COLORS_ENABLED] ?: false }
 
         suspend fun saveDynamicColorsEnabled(enabled: Boolean) = dataStore.edit { it[Keys.DYNAMIC_COLORS_ENABLED] = enabled }
+
+        // Twitch Helix (streamers ao vivo) é opt-out (default ON) — API oficial
+        // pública, reusa OAuth Twitch já configurado pra IGDB. Card faz graceful
+        // hide quando não há streams, então não polui visualmente.
+        fun getTwitchStreamsEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.TWITCH_STREAMS_ENABLED] ?: true }
+
+        suspend fun saveTwitchStreamsEnabled(enabled: Boolean) = dataStore.edit { it[Keys.TWITCH_STREAMS_ENABLED] = enabled }
     }

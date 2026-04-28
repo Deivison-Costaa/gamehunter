@@ -13,6 +13,24 @@
 
 ---
 
+## [v1.16.0] — 2026-04-28
+
+### Adicionado
+- **Twitch Helix — streamers ao vivo** (item B.8 do ROADMAP 🟢💎): card "Ao vivo no Twitch" na tela de detalhe do jogo, mostrando contagem de canais e viewers totais agregados, com botão "Ver no Twitch" que abre o diretório do jogo (`twitch.tv/directory/category/{nome}`). Slotado entre Subscriptions e All-time low.
+- **Toggle "Streams ao vivo (Twitch)" em Settings**: default **ON** (opt-out, padrão ProtonDB). API oficial pública e estável; card faz graceful hide quando não há streams, então não polui visualmente. Toggle desligado pula a chamada de rede.
+- **Reuso de OAuth**: `IgdbAuthInterceptor` é compartilhado com a Twitch Helix via novo OkHttpClient `@Named("twitchHelix")` — Helix exige exatamente os mesmos headers (`Client-ID` + `Authorization: Bearer`) que IGDB já injeta, então zero código novo de auth.
+
+### Alterado
+- `Game` ganha campo `igdbId: Int?` no domain (já existia em `GameEntity`, agora exposto em `toDomain()`). Forward-compat para integrações futuras com IGDB.
+- ROADMAP marca **B.8** como ✅ concluído e atualiza "Versão atual" pra v1.16.0.
+
+### Implementação
+- **Estratégia de resolução**: lookup em duas etapas — `/helix/games?name={título}` resolve o Twitch game id (cache 24h, raramente muda), depois `/helix/streams?game_id={id}` agrega top-100 streams (cache **10 min**, volátil). Repositório com `ConcurrentHashMap` + `Mutex` por chave (padrão `ProtonDbRepositoryImpl`).
+- **Falha graciosa**: 401 (auth ausente/expirada), 404, timeout ou exceção → repositório retorna `null` → card some. Usuário nunca vê erro relacionado a Twitch.
+- **Testes**: 8 do DTO/mapper (`TwitchHelixDtoParseTest`) cobrindo parse snake_case, agregação de viewers, fallback de `gameName`. 9 do repositório (`TwitchRepositoryImplTest`) cobrindo cache hit/miss, 401 no `/games`, 404 no `/streams` (não cacheia), exceções de rede e case-insensitivity da chave de cache.
+
+---
+
 ## [v1.15.0] — 2026-04-28
 
 ### Adicionado
