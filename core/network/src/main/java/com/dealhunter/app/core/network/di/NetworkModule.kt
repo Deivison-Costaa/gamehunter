@@ -13,6 +13,7 @@ import com.dealhunter.app.core.network.service.HltbApiService
 import com.dealhunter.app.core.network.service.IgdbApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.OpenCriticApiService
+import com.dealhunter.app.core.network.service.ProtonDbApiService
 import com.dealhunter.app.core.network.service.RawgApiService
 import com.dealhunter.app.core.network.service.SaleCalendarApiService
 import com.dealhunter.app.core.network.service.SteamApiService
@@ -295,4 +296,18 @@ object NetworkModule {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(SaleCalendarApiService::class.java)
+
+    // ── ProtonDB (Steam Deck compatibility) ───────────────────────────────────
+
+    @Provides
+    @Singleton
+    fun provideProtonDbApiService(
+        @Named("default") client: OkHttpClient,
+    ): ProtonDbApiService = Retrofit
+        .Builder()
+        .baseUrl("https://www.protondb.com/")
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(ProtonDbApiService::class.java)
 }

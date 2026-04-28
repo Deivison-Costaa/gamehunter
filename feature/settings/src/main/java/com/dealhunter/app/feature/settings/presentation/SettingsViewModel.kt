@@ -48,6 +48,7 @@ data class SettingsUiState(
     val isBackgroundMonitoringEnabled: Boolean = true,
     val keyshopEnabled: Boolean = true,
     val hltbEnabled: Boolean = false,
+    val protonDbEnabled: Boolean = true,
 )
 
 @HiltViewModel
@@ -137,6 +138,11 @@ class SettingsViewModel
             viewModelScope.launch {
                 userPreferences.getHltbEnabled().collect { enabled ->
                     _uiState.update { it.copy(hltbEnabled = enabled) }
+                }
+            }
+            viewModelScope.launch {
+                userPreferences.getProtonDbEnabled().collect { enabled ->
+                    _uiState.update { it.copy(protonDbEnabled = enabled) }
                 }
             }
         }
@@ -237,6 +243,10 @@ class SettingsViewModel
 
         fun onToggleHltb(enabled: Boolean) {
             viewModelScope.launch { userPreferences.saveHltbEnabled(enabled) }
+        }
+
+        fun onToggleProtonDb(enabled: Boolean) {
+            viewModelScope.launch { userPreferences.saveProtonDbEnabled(enabled) }
         }
 
         fun onScheduleChanged(

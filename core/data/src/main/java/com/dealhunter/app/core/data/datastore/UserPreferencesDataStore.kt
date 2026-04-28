@@ -39,6 +39,7 @@ class UserPreferencesDataStore
             val IGNORED_KEYSHOP_GAME_IDS = stringSetPreferencesKey("ignored_keyshop_game_ids")
             val KEYSHOP_ENABLED = booleanPreferencesKey("keyshop_enabled")
             val HLTB_ENABLED = booleanPreferencesKey("hltb_enabled")
+            val PROTONDB_ENABLED = booleanPreferencesKey("protondb_enabled")
         }
 
         fun getDarkTheme(): Flow<Boolean> = dataStore.data.map { it[Keys.DARK_THEME] ?: true }
@@ -110,4 +111,10 @@ class UserPreferencesDataStore
         fun getHltbEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.HLTB_ENABLED] ?: false }
 
         suspend fun saveHltbEnabled(enabled: Boolean) = dataStore.edit { it[Keys.HLTB_ENABLED] = enabled }
+
+        // ProtonDB integration is opt-out (default ON) — public/official API,
+        // no risk of unannounced breakage like HLTB.
+        fun getProtonDbEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.PROTONDB_ENABLED] ?: true }
+
+        suspend fun saveProtonDbEnabled(enabled: Boolean) = dataStore.edit { it[Keys.PROTONDB_ENABLED] = enabled }
     }

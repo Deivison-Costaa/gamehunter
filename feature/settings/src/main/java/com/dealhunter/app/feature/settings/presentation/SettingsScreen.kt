@@ -242,6 +242,43 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(8.dp))
 
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Compatibilidade Steam Deck (ProtonDB)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text =
+                                "Mostra o tier ProtonDB (Platinum / Gold / Silver / Bronze / Borked) " +
+                                    "na tela de detalhe pra jogos do Steam.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                    }
+                    Switch(
+                        checked = uiState.protonDbEnabled,
+                        onCheckedChange = viewModel::onToggleProtonDb,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
             // ── Storage section ────────────────────────────────────────────────
             Text(
                 text = "Armazenamento",
