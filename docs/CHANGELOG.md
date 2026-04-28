@@ -19,6 +19,7 @@
 - **Twitch Helix — streamers ao vivo** (item B.8 do ROADMAP 🟢💎): card "Ao vivo no Twitch" na tela de detalhe do jogo, mostrando contagem de canais e viewers totais agregados, com botão "Ver no Twitch" que abre o diretório do jogo (`twitch.tv/directory/category/{nome}`). Slotado entre Subscriptions e All-time low.
 - **Toggle "Streams ao vivo (Twitch)" em Settings**: default **ON** (opt-out, padrão ProtonDB). API oficial pública e estável; card faz graceful hide quando não há streams, então não polui visualmente. Toggle desligado pula a chamada de rede.
 - **Reuso de OAuth**: `IgdbAuthInterceptor` é compartilhado com a Twitch Helix via novo OkHttpClient `@Named("twitchHelix")` — Helix exige exatamente os mesmos headers (`Client-ID` + `Authorization: Bearer`) que IGDB já injeta, então zero código novo de auth.
+- **Card "IGDB / Twitch" em Settings → Chaves de API**: input de Client ID + Access Token (mascarado, com toggle de mostrar/ocultar), botões "Salvar" e "Testar" (testa via `/helix/games?name=Hades`), link "Como obter →" abrindo `dev.twitch.tv/console/apps`. A infra de auth IGDB existia em `core:data` mas faltava UI pra inserir as credenciais — sem isso, B.8 não funcionava no device.
 
 ### Alterado
 - `Game` ganha campo `igdbId: Int?` no domain (já existia em `GameEntity`, agora exposto em `toDomain()`). Forward-compat para integrações futuras com IGDB.

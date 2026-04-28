@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyCard
+import com.dealhunter.app.feature.settings.presentation.components.IgdbCredentialsCard
 import com.dealhunter.app.feature.settings.presentation.components.NotificationScheduleCard
 import com.dealhunter.app.feature.settings.presentation.components.OfflineStorageCard
 import com.dealhunter.app.feature.settings.presentation.components.RestartDialog
@@ -159,6 +160,21 @@ fun SettingsScreen(
                 status = uiState.ggDealsKeyStatus,
                 onSave = viewModel::onSaveGgDealsKey,
                 onTest = { key -> viewModel.onTestGgDealsKey(key) },
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            IgdbCredentialsCard(
+                title = "IGDB / Twitch",
+                description =
+                    "Opcional. Habilita o card 'Ao vivo no Twitch' na tela de detalhe (e " +
+                        "qualquer integração IGDB futura). Mesma credencial Twitch — gratuita, " +
+                        "criada em dev.twitch.tv/console/apps. O token expira em ~60 dias.",
+                currentClientId = uiState.currentIgdbClientId,
+                currentToken = uiState.currentIgdbToken,
+                status = uiState.igdbStatus,
+                onSave = viewModel::onSaveIgdbCredentials,
+                onTest = viewModel::onTestIgdbCredentials,
             )
 
             Spacer(Modifier.height(8.dp))

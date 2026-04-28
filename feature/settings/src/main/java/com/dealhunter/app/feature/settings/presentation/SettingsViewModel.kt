@@ -22,6 +22,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -32,6 +33,9 @@ data class SettingsUiState(
     val currentItadKey: String = "",
     val ggDealsKeyStatus: ApiKeyStatus = ApiKeyStatus.UNCONFIGURED,
     val currentGgDealsKey: String = "",
+    val igdbStatus: ApiKeyStatus = ApiKeyStatus.UNCONFIGURED,
+    val currentIgdbClientId: String = "",
+    val currentIgdbToken: String = "",
     val showRestartDialog: Boolean = false,
     val savedGamesCount: Int = 0,
     val priceAlertsCount: Int = 0,
@@ -102,6 +106,30 @@ class SettingsViewModel
                         )
                     }
                 }
+            }
+            viewModelScope.launch {
+                combine(
+                    apiKeyRepository.getIgdbClientId(),
+                    apiKeyRepository.getIgdbToken(),
+                ) { clientId, token -> clientId to token }
+                    .collect { (clientId, token) ->
+                        _uiState.update { state ->
+                            state.copy(
+                                currentIgdbClientId = clientId ?: "",
+                                currentIgdbToken = token ?: "",
+                                // Status fica VALID quando ambos estão preenchidos.
+                                // INVALID só aparece após "Testar" rodar e falhar
+                                // — preserva o resultado do teste em vez de
+                                // sobrescrever com base só na presença dos campos.
+                                igdbStatus =
+                                    when {
+                                        clientId.isNullOrBlank() || token.isNullOrBlank() -> ApiKeyStatus.UNCONFIGURED
+                                        state.igdbStatus == ApiKeyStatus.INVALID -> ApiKeyStatus.INVALID
+                                        else -> ApiKeyStatus.VALID
+                                    },
+                            )
+                        }
+                    }
             }
             viewModelScope.launch {
                 myListRepository.getSavedGames().collect { games ->
@@ -188,6 +216,30 @@ class SettingsViewModel
                 _uiState.update { it.copy(ggDealsKeyStatus = ApiKeyStatus.VALIDATING) }
                 val isValid = apiKeyRepository.validateGgDealsKey(key)
                 _uiState.update { it.copy(ggDealsKeyStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
+            }
+        }
+
+        fun onSaveIgdbCredentials(
+            clientId: String,
+            token: String,
+        ) {
+            viewModelScope.launch {
+                saveApiKeyUseCase.saveIgdbCredentials(clientId, token)
+                // Reseta status pra VALID — o flow de credenciais vai sincronizar.
+                // Se as credenciais forem inválidas, o usuário descobre via Testar
+                // ou via card "Ao vivo no Twitch" não aparecendo (graceful hide).
+                _uiState.update { it.copy(igdbStatus = ApiKeyStatus.VALID) }
+            }
+        }
+
+        fun onTestIgdbCredentials(
+            clientId: String,
+            token: String,
+        ) {
+            viewModelScope.launch {
+                _uiState.update { it.copy(igdbStatus = ApiKeyStatus.VALIDATING) }
+                val isValid = apiKeyRepository.validateIgdbCredentials(clientId, token)
+                _uiState.update { it.copy(igdbStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
             }
         }
 
