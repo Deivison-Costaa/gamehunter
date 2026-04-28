@@ -1,0 +1,117 @@
+package com.dealhunter.app.core.data.repository
+
+import com.dealhunter.app.core.domain.model.SteamPlayerStats
+import com.dealhunter.app.core.domain.repository.SteamPlayersRepository
+import com.dealhunter.app.core.network.mapper.SteamChartsMapper.toPeak24h
+import com.dealhunter.app.core.network.mapper.SteamChartsMapper.toPeak30d
+import com.dealhunter.app.core.network.service.SteamChartsApiService
+import com.dealhunter.app.core.network.service.SteamCurrentPlayersApiService
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import retrofit2.HttpException
+import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class SteamPlayersRepositoryImpl
+    @Inject
+    constructor(
+        private val officialApi: SteamCurrentPlayersApiService,
+        private val chartsApi: SteamChartsApiService,
+    ) : SteamPlayersRepository {
+        private companion object {
+            const val NOW_TTL_MS = 15L * 60 * 1_000
+            const val PEAKS_TTL_MS = 6L * 60 * 60 * 1_000
+            const val OK_RESULT = 1
+        }
+
+        private data class CachedNow(
+            val playersNow: Int,
+            val fetchedAt: Long,
+        )
+
+        private data class CachedPeaks(
+            val peak24h: Int?,
+            val peak30d: Int?,
+            val fetchedAt: Long,
+        )
+
+        private val nowCache = ConcurrentHashMap<Int, CachedNow>()
+        private val peaksCache = ConcurrentHashMap<Int, CachedPeaks>()
+        private val mutex = Mutex()
+
+        override suspend fun getStats(steamAppId: Int): SteamPlayerStats? {
+            val playersNow = fetchPlayersNow(steamAppId) ?: return null
+            if (playersNow <= 0) return null
+            val peaks = fetchPeaks(steamAppId)
+            return SteamPlayerStats(
+                playersNow = playersNow,
+                peak24h = peaks?.peak24h,
+                peak30d = peaks?.peak30d,
+            )
+        }
+
+        private suspend fun fetchPlayersNow(steamAppId: Int): Int? {
+            nowCache[steamAppId]?.let { cached ->
+                if (System.currentTimeMillis() - cached.fetchedAt < NOW_TTL_MS) {
+                    return cached.playersNow
+                }
+            }
+            return mutex.withLock {
+                nowCache[steamAppId]?.let { cached ->
+                    if (System.currentTimeMillis() - cached.fetchedAt < NOW_TTL_MS) {
+                        return@withLock cached.playersNow
+                    }
+                }
+                try {
+                    val dto = officialApi.getCurrentPlayers(steamAppId).response
+                    if (dto.result != OK_RESULT) {
+                        return@withLock null
+                    }
+                    val count = dto.playerCount
+                    nowCache[steamAppId] = CachedNow(count, System.currentTimeMillis())
+                    count
+                } catch (e: HttpException) {
+                    Timber.w(e, "Steam current players failed for appId=%d (HTTP)", steamAppId)
+                    null
+                } catch (e: Exception) {
+                    Timber.w(e, "Steam current players failed for appId=%d", steamAppId)
+                    null
+                }
+            }
+        }
+
+        private suspend fun fetchPeaks(steamAppId: Int): CachedPeaks? {
+            peaksCache[steamAppId]?.let { cached ->
+                if (System.currentTimeMillis() - cached.fetchedAt < PEAKS_TTL_MS) {
+                    return cached
+                }
+            }
+            return mutex.withLock {
+                peaksCache[steamAppId]?.let { cached ->
+                    if (System.currentTimeMillis() - cached.fetchedAt < PEAKS_TTL_MS) {
+                        return@withLock cached
+                    }
+                }
+                try {
+                    val series = chartsApi.getChartData(steamAppId)
+                    val peaks =
+                        CachedPeaks(
+                            peak24h = series.toPeak24h(),
+                            peak30d = series.toPeak30d(),
+                            fetchedAt = System.currentTimeMillis(),
+                        )
+                    peaksCache[steamAppId] = peaks
+                    peaks
+                } catch (e: HttpException) {
+                    Timber.w(e, "Steam charts peaks failed for appId=%d (HTTP)", steamAppId)
+                    null
+                } catch (e: Exception) {
+                    Timber.w(e, "Steam charts peaks failed for appId=%d", steamAppId)
+                    null
+                }
+            }
+        }
+    }

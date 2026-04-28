@@ -333,6 +333,43 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(8.dp))
 
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Jogadores online (Steam)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text =
+                                "Mostra a contagem ao vivo de jogadores e os picos recentes " +
+                                    "na tela de detalhe pra jogos do Steam.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                    }
+                    Switch(
+                        checked = uiState.steamPlayersEnabled,
+                        onCheckedChange = viewModel::onToggleSteamPlayers,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
             // ── Aparência section ──────────────────────────────────────────────
             // Material You / cores dinâmicas só existem a partir do Android 12 (API 31);
             // em versões anteriores a seção fica oculta pra evitar confusão.

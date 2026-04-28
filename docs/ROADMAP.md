@@ -2,7 +2,7 @@
 
 > Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
 
-**Versão atual:** `v1.16.0`
+**Versão atual:** `v1.17.0`
 **Última atualização:** 28/04/2026
 
 > 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
@@ -190,14 +190,19 @@ Os 4 itens com melhor relação esforço/impacto — comece por eles:
 
 ---
 
-### B.9 — Steam Charts (jogadores online) 🟢
+### B.9 — Steam Charts (jogadores online) ✅ (v1.17.0)
 
-**API:** Não-oficial: `https://steamcharts.com/app/{appid}/chart-data.json`
-**Auth:** Nenhuma
+**Status:** Concluído em 2026-04-28. Card "Jogadores online" na tela de detalhe pra jogos com `steamAppId`, posicionado como **3d** (logo após ProtonDB), mostrando "X mil jogando agora" + picos 24h/30d quando disponíveis. Toggle em Settings (default ON, opt-out — API oficial Steam é pública e estável).
 
-**Valor:** Sinal real de popularidade — "150k jogando agora". Útil para detectar revival de jogos antigos.
+**Implementação final:** estratégia dual-source — Steam oficial (`api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/`) garante "agora" (robusto, sem auth, JSON simples) + SteamCharts (`/app/{id}/chart-data.json`, não-oficial) como best-effort pros picos. `SteamPlayersRepositoryImpl` com 2 caches independentes (`ConcurrentHashMap` + `Mutex`, padrão `ProtonDbRepositoryImpl`): TTL 15min pra "agora", 6h pros picos. Falha graciosa em qualquer fonte → graceful hide.
 
-**Esforço:** 1 dia (badge na seção Steam do GameDetail)
+**Decisões:**
+- **Steam oficial falha** → card some (sem fallback). **Steam OK + SteamCharts falha** → card mostra só "agora", sem peaks. Atribuição "via Steam · SteamCharts" se peaks vieram, "via Steam" se só playersNow.
+- **`player_count == 0`** → card não aparece (sem players ativos = sem sinal útil).
+- **Posição 3d** mantém família Reviews → HLTB → ProtonDB → Steam Charts agrupada antes da Description; sequência espelha decisão visual de B.2.
+- **9 testes de DTO/mapper + 7 do repositório** cobrindo happy path, falha parcial, listas curtas/vazias, entries malformadas e cache.
+
+**Valor entregue:** sinal de popularidade ao vivo complementar a ProtonDB (compatibilidade Deck), HLTB (tempo de jogo) e Twitch (streamers ao vivo). Detecta revival de jogos antigos e dá contexto pra deals — tira a fricção de o usuário sair do app pra checar SteamCharts manualmente.
 
 ---
 

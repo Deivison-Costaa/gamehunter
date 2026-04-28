@@ -17,6 +17,8 @@ import com.dealhunter.app.core.network.service.ProtonDbApiService
 import com.dealhunter.app.core.network.service.RawgApiService
 import com.dealhunter.app.core.network.service.SaleCalendarApiService
 import com.dealhunter.app.core.network.service.SteamApiService
+import com.dealhunter.app.core.network.service.SteamChartsApiService
+import com.dealhunter.app.core.network.service.SteamCurrentPlayersApiService
 import com.dealhunter.app.core.network.service.SteamStoreApiService
 import com.dealhunter.app.core.network.service.TwitchHelixApiService
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -340,4 +342,30 @@ object NetworkModule {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(ProtonDbApiService::class.java)
+
+    // ── Steam Charts (jogadores online + picos) ───────────────────────────────
+
+    @Provides
+    @Singleton
+    fun provideSteamCurrentPlayersApiService(
+        @Named("default") client: OkHttpClient,
+    ): SteamCurrentPlayersApiService = Retrofit
+        .Builder()
+        .baseUrl("https://api.steampowered.com/")
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(SteamCurrentPlayersApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideSteamChartsApiService(
+        @Named("default") client: OkHttpClient,
+    ): SteamChartsApiService = Retrofit
+        .Builder()
+        .baseUrl("https://steamcharts.com/")
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(SteamChartsApiService::class.java)
 }

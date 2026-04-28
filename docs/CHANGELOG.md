@@ -13,6 +13,23 @@
 
 ---
 
+## [v1.17.0] — 2026-04-28
+
+### Adicionado
+- **Steam — jogadores online** (item B.9 do ROADMAP 🟢): card "Jogadores online" na tela de detalhe pra jogos com `steamAppId`, mostrando "X mil jogando agora" + picos 24h/30d (best-effort). Slotado como **3d**, logo após `ProtonDbSection` — mantém família Reviews → HLTB → ProtonDB → Steam Charts agrupada antes da Description.
+- **Toggle "Jogadores online (Steam)" em Settings**: default **ON** (opt-out, padrão ProtonDB/Twitch). API oficial Steam é estável e pública; toggle desligado pula ambas as chamadas de rede.
+- **Estratégia dual-source**: Steam oficial (`api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/`) garante "agora" — robusto, sem auth, JSON simples. SteamCharts.com (`/app/{id}/chart-data.json`, não-oficial) entra como best-effort pros picos. Se Steam oficial falhar → card some. Se Steam OK + SteamCharts falhar → card mostra só "agora".
+
+### Implementação
+- **Cache duplo**: `nowCache` TTL **15 min** (volátil, mas API oficial não vale bater forte) + `peaksCache` TTL **6 h** (data hourly muda devagar). `ConcurrentHashMap` + `Mutex` no padrão `ProtonDbRepositoryImpl`.
+- **Falha graciosa**: 4xx/5xx/timeout/exceção em qualquer fonte → graceful hide (card some). `result != 1` no payload oficial também retorna null. Jogo com `player_count == 0` não mostra card (decisão de design).
+- **Testes**: 9 do DTO/mapper (`SteamPlayersDtoParseTest`) cobrindo parse com defaults, peaks com janelas, fallback pra lista curta, listas vazias e entradas malformadas. 7 do repositório (`SteamPlayersRepositoryImplTest`) cobrindo happy path, falha parcial do steamcharts, `player_count = 0`, `result != 1`, cache hit, 404 sem cache negativo.
+
+### Alterado
+- ROADMAP marca **B.9** como ✅ concluído e atualiza "Versão atual" pra v1.17.0.
+
+---
+
 ## [v1.16.0] — 2026-04-28
 
 ### Adicionado

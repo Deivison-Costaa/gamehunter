@@ -7,6 +7,7 @@ import com.dealhunter.app.core.data.repository.HltbRepositoryImpl
 import com.dealhunter.app.core.data.repository.MyListRepositoryImpl
 import com.dealhunter.app.core.data.repository.PriceAlertRepositoryImpl
 import com.dealhunter.app.core.data.repository.ProtonDbRepositoryImpl
+import com.dealhunter.app.core.data.repository.SteamPlayersRepositoryImpl
 import com.dealhunter.app.core.data.repository.TwitchRepositoryImpl
 import com.dealhunter.app.core.data.repository.WishlistRepositoryImpl
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
@@ -16,6 +17,7 @@ import com.dealhunter.app.core.domain.repository.HltbRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.repository.ProtonDbRepository
+import com.dealhunter.app.core.domain.repository.SteamPlayersRepository
 import com.dealhunter.app.core.domain.repository.TwitchRepository
 import com.dealhunter.app.core.domain.repository.WishlistRepository
 import dagger.Binds
@@ -53,4 +55,7 @@ abstract class RepositoryModule {
 
     @Binds @Singleton
     abstract fun bindTwitchRepository(impl: TwitchRepositoryImpl): TwitchRepository
+
+    @Binds @Singleton
+    abstract fun bindSteamPlayersRepository(impl: SteamPlayersRepositoryImpl): SteamPlayersRepository
 }
