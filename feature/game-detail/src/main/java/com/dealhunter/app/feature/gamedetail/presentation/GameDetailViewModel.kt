@@ -185,8 +185,8 @@ class GameDetailViewModel
                 try {
                     val gameDeferred = async { gameRepository.getGame(gameId) }
                     val pricesDeferred = async { runCatching { gameRepository.getGamePrices(gameId) } }
-                    val atlDeferred = async { gameRepository.getAllTimeLow(gameId) }
-                    val historyDeferred = async { gameRepository.getPriceHistory(gameId) }
+                    val atlDeferred = async { runCatching { gameRepository.getAllTimeLow(gameId) }.getOrNull() }
+                    val historyDeferred = async { runCatching { gameRepository.getPriceHistory(gameId) }.getOrDefault(emptyList()) }
                     val subsDeferred = async { runCatching { gameRepository.getSubscriptions(gameId) }.getOrDefault(emptyList()) }
                     val bundlesDeferred = async { runCatching { gameRepository.getBundles(gameId) }.getOrDefault(emptyList()) }
 
@@ -231,7 +231,7 @@ class GameDetailViewModel
             viewModelScope.launch {
                 val enabled = runCatching { userPreferences.getHltbEnabled().first() }.getOrDefault(false)
                 if (!enabled || game.title.isBlank()) return@launch
-                val times = hltbRepository.getTimes(game.title)
+                val times = runCatching { hltbRepository.getTimes(game.title) }.getOrNull()
                 if (times != null) {
                     _uiState.update { it.copy(hltbTimes = times) }
                 }
@@ -243,7 +243,7 @@ class GameDetailViewModel
                 val appId = game.steamAppId ?: return@launch
                 val enabled = runCatching { userPreferences.getProtonDbEnabled().first() }.getOrDefault(true)
                 if (!enabled) return@launch
-                val report = protonDbRepository.getReport(appId)
+                val report = runCatching { protonDbRepository.getReport(appId) }.getOrNull()
                 if (report != null) {
                     _uiState.update { it.copy(protonDbReport = report) }
                 }
@@ -255,7 +255,7 @@ class GameDetailViewModel
                 if (game.title.isBlank()) return@launch
                 val enabled = runCatching { userPreferences.getTwitchStreamsEnabled().first() }.getOrDefault(true)
                 if (!enabled) return@launch
-                val summary = twitchRepository.getStreamsSummary(game.title)
+                val summary = runCatching { twitchRepository.getStreamsSummary(game.title) }.getOrNull()
                 if (summary != null) {
                     _uiState.update { it.copy(twitchStreams = summary) }
                 }

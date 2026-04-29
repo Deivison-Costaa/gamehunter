@@ -13,6 +13,22 @@
 
 ---
 
+## [v1.17.0] — 2026-04-29
+
+### Adicionado
+- **Card "Melhor Oferta"** na tela de detalhe, posicionado entre "Ao vivo no Twitch" e "Mínimo Histórico". Exibe a oferta mais barata entre todas as lojas oficiais e, quando habilitado, keyshops — com preço formatado, nome da loja e percentual de desconto sobre o preço regular. A guarda externa garante que o card só aparece quando há pelo menos uma fonte de preço utilizável, eliminando gap visual silencioso.
+
+### Corrigido
+- **Badge de desconto (–X%)** nos cards de jogos estava invisível em capas claras por usar fundo verde translúcido. Substituído por fundo preto sólido com texto verde, garantindo contraste em qualquer capa.
+- **Card de credenciais IGDB / Twitch** em Configurações agora inicia sempre recolhido, independente do status da chave. Antes abria expandido automaticamente quando a chave não estava configurada, poluindo o layout ao entrar em Settings.
+- **Resiliência da tela de detalhe**: chamadas a `getAllTimeLow`, `getPriceHistory`, `getTimes` (HLTB), `getReport` (ProtonDB) e `getStreamsSummary` (Twitch) agora são isoladas por `runCatching`. Falha em qualquer dessas APIs secundárias não exibe mais "Erro ao carregar" na tela inteira — o jogo continua abrindo normalmente, apenas a seção afetada fica ausente.
+
+### Alterado
+- Descrição do toggle HLTB em Configurações simplificada; removida tag "(beta)".
+- `versionCode` 15 → 16, `versionName` 1.14.0 → 1.17.0 (regressão anterior corrigida — build.gradle.kts estava em 1.14.0 enquanto o CHANGELOG já registrava 1.16.0).
+
+---
+
 ## [v1.16.0] — 2026-04-28
 
 ### Adicionado

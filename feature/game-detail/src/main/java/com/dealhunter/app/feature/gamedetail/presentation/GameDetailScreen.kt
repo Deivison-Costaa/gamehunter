@@ -378,6 +378,18 @@ private fun GameDetailContent(
                 TwitchStreamsSection(twitchStreams)
             }
 
+            // ── 5c. Melhor oferta ─────────────────────────────────────────────
+            val hasOfficialPrices = prices.isNotEmpty()
+            val hasUsableKeyshop = keyshopPrice != null && !ignoreKeyshopFromBestPrice
+            if (hasOfficialPrices || hasUsableKeyshop) {
+                Spacer(Modifier.height(16.dp))
+                BestOfferCard(
+                    prices = prices,
+                    keyshopPrice = keyshopPrice,
+                    ignoreKeyshopFromBestPrice = ignoreKeyshopFromBestPrice,
+                )
+            }
+
             // ── 6. All-time low ───────────────────────────────────────────────
 
             if (allTimeLow != null) {
@@ -888,6 +900,81 @@ private fun AllTimeLowCard(atl: AllTimeLow) {
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+// ── Best Offer Card ───────────────────────────────────────────────────────────
+
+@Composable
+private fun BestOfferCard(
+    prices: List<Price>,
+    keyshopPrice: KeyshopPrice?,
+    ignoreKeyshopFromBestPrice: Boolean,
+) {
+    val cheapest = prices.minByOrNull { it.current }
+    val useKeyshop =
+        keyshopPrice != null &&
+            !ignoreKeyshopFromBestPrice &&
+            (cheapest == null || keyshopPrice.currentPrice < cheapest.current)
+
+    // A guarda externa em GameDetailContent garante que se chegamos aqui,
+    // ou `cheapest != null` ou `useKeyshop == true` — sempre há um preço.
+    val displayPrice = if (useKeyshop) keyshopPrice!!.currentPrice else cheapest!!.current
+    val displayCurrency = if (useKeyshop) keyshopPrice!!.currency else cheapest!!.currency
+    val displayStore = if (useKeyshop) "Keyshop" else cheapest!!.storeName
+    val discount =
+        when {
+            useKeyshop && cheapest != null && cheapest.regular > 0 ->
+                ((1.0 - keyshopPrice!!.currentPrice / cheapest.regular) * 100).toInt().coerceAtLeast(0)
+            else -> cheapest?.cut ?: 0
+        }
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f))
+                .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column {
+            Text(
+                text = "Melhor oferta",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            Text(
+                text = displayStore,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (discount > 0) {
+                Text(
+                    text = "-$discount%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+            Text(
+                text = formatPrice(displayPrice, displayCurrency),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.secondary,
             )
         }
     }

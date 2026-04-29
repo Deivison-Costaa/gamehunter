@@ -2,8 +2,8 @@
 
 > Visão de produto: tudo que o usuário consegue fazer no app, organizado por contexto. Use este documento como referência rápida ao escrever release notes ou descrição da Play Store.
 
-**Versão coberta:** `v1.8.0`
-**Última atualização:** 27/04/2026
+**Versão coberta:** `v1.17.0`
+**Última atualização:** 29/04/2026
 
 ---
 
@@ -95,6 +95,10 @@
 | **Tempo de jogo (HowLongToBeat) — Main / Main+Sides / 100%** | ✅ opt-in beta (v1.9.0) | HLTB `api/find/init` + `api/find` (cache Room 30d) |
 | Vouchers/cupons | ✅ | ITAD `games/prices/v3` (com `vouchers=true`) |
 | Preço keyshop (GG.deals) com toggle global e por jogo | ✅ | GG.deals `v1/prices/by-steam-app-id/` |
+| **Melhor Oferta** (loja mais barata + keyshop, com % desconto) | ✅ v1.17.0 | Calculado localmente a partir de `prices` + `keyshopPrice` |
+| **Compatibilidade Steam Deck (ProtonDB)** — tier Platinum/Gold/Silver/Bronze/Borked + contagem de reports | ✅ v1.13.0 | ProtonDB `api/v1/reports/entry/{appId}` (cache in-memory 24h) |
+| **Streams ao vivo no Twitch** — contagem de canais e viewers + link ao diretório do jogo | ✅ v1.16.0 | Twitch Helix `/helix/streams` (cache 10 min) |
+| **Compartilhar deal** (Share Sheet nativa do Android) | ✅ v1.12.0 | `Intent.ACTION_SEND` via `ShareUtil` |
 | Botão Salvar/Bookmark → My List | ✅ | `saved_games` |
 | Abrir loja externa (deep link) | ✅ | `Intent.ACTION_VIEW` |
 | Snapshot offline (preços do momento do salvamento) | ✅ | `saved_games.prices` (JSON) |
@@ -136,7 +140,12 @@
 | API Keys: GG.deals, RAWG, IGDB, Steam (opcionais) | ✅ | — |
 | Validação de chave (test request antes de salvar) | ✅ | `validateItadKey()` |
 | Toggle global de preços keyshop | ✅ | DataStore `keyshop_enabled` |
-| Toggle "Tempo de jogo (HowLongToBeat) — beta" | ✅ opt-in default OFF (v1.9.0) | DataStore `hltb_enabled` |
+| Toggle "Tempo de jogo (HowLongToBeat)" | ✅ opt-in default OFF (v1.9.0) | DataStore `hltb_enabled` |
+| Toggle "Compatibilidade Steam Deck (ProtonDB)" | ✅ default ON (v1.13.0) | DataStore `protondb_enabled` |
+| Toggle "Streams ao vivo (Twitch)" | ✅ default ON (v1.16.0) | DataStore `twitch_streams_enabled` |
+| **Credenciais IGDB / Twitch** (Client ID + Access Token com show/hide) | ✅ v1.16.0 | `IgdbCredentialsCard` → `ApiKeyDataStore` (EncryptedSharedPreferences) |
+| **Cores dinâmicas (Material You)** — deriva paleta do wallpaper (Android 12+) | ✅ opt-in default OFF (v1.15.0) | DataStore `dynamic_colors_enabled`; seção oculta em API < 31 |
+| **App Shortcuts** — long-press no ícone: Buscar, Grátis, Lista + último jogo salvo dinâmico | ✅ v1.14.0 | `shortcuts.xml` + `RecentGameShortcutUpdater` |
 | Modo de notificação (ONCE / DAILY / CUSTOM_SCHEDULE) | ✅ | `NotificationConfigDataStore` |
 | Horário (hora + minuto) | ✅ | — |
 | Botão "Testar notificação" | ✅ | Dispara `PriceAlertNotifier.sendTest()` |
@@ -160,7 +169,7 @@
 
 | Feature | Estado | Onde está implementada |
 |---|---|---|
-| **Tema dark Material 3** | ✅ Sempre ativo (single theme) | `core/ui/theme/Theme.kt` |
+| **Tema dark Material 3** | ✅ Padrão; Material You opt-in (v1.15.0) | `core/ui/theme/Theme.kt` |
 | **Localização pt-BR** | ⚠️ Apenas pt-BR (strings hardcoded em Kotlin) | Ver [INTERNACIONALIZACAO.md](./design/INTERNACIONALIZACAO.md) |
 | **Cache offline (Room)** | ✅ TTL de 5 min para deals, 24h para metadados | `GameRepositoryImpl` |
 | **Background tasks** | ✅ AlarmManager + WorkManager + Foreground Service opcional | `:core:notifications` |
@@ -193,8 +202,9 @@
 | Ver preços, deals, histórico, ATL | **ITAD** (obrigatória) | App não funciona — banner pede chave |
 | Banner de evento Steam | Steam Store (sem auth) | Banner não aparece |
 | Screenshots de jogos | RAWG (opcional) | Sem screenshots — só capa |
-| Trailers em vídeo | IGDB (opcional) | Sem trailers — só screenshots |
+| Trailers em vídeo + Streams ao vivo Twitch + Melhor Oferta Keyshop | IGDB / Twitch (opcional — mesmo Client ID + Token) | Sem trailers; card Twitch e keyshop não aparecem |
 | Achievements / news Steam | Steam Web API (opcional) | Funcionalidade indisponível |
+| Compatibilidade Steam Deck | ProtonDB (sem auth) | Card ProtonDB não aparece |
 | Preço keyshop | GG.deals (opcional) | Apenas preços oficiais |
 | Free games Epic | Epic (sem auth) | Seção vazia |
 | F2P / Giveaways | FreeToGame + GamerPower (sem auth) | Seções vazias |
