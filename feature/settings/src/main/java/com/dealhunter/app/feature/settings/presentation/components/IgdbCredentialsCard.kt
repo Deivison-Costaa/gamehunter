@@ -61,7 +61,7 @@ fun IgdbCredentialsCard(
     onTest: (clientId: String, token: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by remember { mutableStateOf(status == ApiKeyStatus.UNCONFIGURED) }
+    var expanded by remember { mutableStateOf(false) }
     var clientIdInput by remember(currentClientId) { mutableStateOf(currentClientId) }
     var tokenInput by remember(currentToken) { mutableStateOf(currentToken) }
     var showToken by remember { mutableStateOf(false) }

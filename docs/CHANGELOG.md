@@ -13,7 +13,7 @@
 
 ---
 
-## [v1.17.0] — 2026-04-28
+## [v1.18.0] — 2026-04-29
 
 ### Adicionado
 - **Steam — jogadores online** (item B.9 do ROADMAP 🟢): card "Jogadores online" na tela de detalhe pra jogos com `steamAppId`, mostrando "X mil jogando agora" + picos 24h/30d (best-effort). Slotado como **3d**, logo após `ProtonDbSection` — mantém família Reviews → HLTB → ProtonDB → Steam Charts agrupada antes da Description.
@@ -26,7 +26,25 @@
 - **Testes**: 9 do DTO/mapper (`SteamPlayersDtoParseTest`) cobrindo parse com defaults, peaks com janelas, fallback pra lista curta, listas vazias e entradas malformadas. 7 do repositório (`SteamPlayersRepositoryImplTest`) cobrindo happy path, falha parcial do steamcharts, `player_count = 0`, `result != 1`, cache hit, 404 sem cache negativo.
 
 ### Alterado
-- ROADMAP marca **B.9** como ✅ concluído e atualiza "Versão atual" pra v1.17.0.
+- ROADMAP marca **B.9** como ✅ concluído e atualiza "Versão atual" pra v1.18.0.
+- Adicionada entrada **B.11 — Gráfico interativo de jogadores Steam** no ROADMAP (próxima evolução natural da B.9, reaproveita série temporal já baixada do `chart-data.json`).
+- `versionCode` 16 → 17, `versionName` 1.17.0 → 1.18.0 (resolução de colisão com a v1.17.0 já publicada em master pelo card "Melhor Oferta").
+
+---
+
+## [v1.17.0] — 2026-04-29
+
+### Adicionado
+- **Card "Melhor Oferta"** na tela de detalhe, posicionado entre "Ao vivo no Twitch" e "Mínimo Histórico". Exibe a oferta mais barata entre todas as lojas oficiais e, quando habilitado, keyshops — com preço formatado, nome da loja e percentual de desconto sobre o preço regular. A guarda externa garante que o card só aparece quando há pelo menos uma fonte de preço utilizável, eliminando gap visual silencioso.
+
+### Corrigido
+- **Badge de desconto (–X%)** nos cards de jogos estava invisível em capas claras por usar fundo verde translúcido. Substituído por fundo preto sólido com texto verde, garantindo contraste em qualquer capa.
+- **Card de credenciais IGDB / Twitch** em Configurações agora inicia sempre recolhido, independente do status da chave. Antes abria expandido automaticamente quando a chave não estava configurada, poluindo o layout ao entrar em Settings.
+- **Resiliência da tela de detalhe**: chamadas a `getAllTimeLow`, `getPriceHistory`, `getTimes` (HLTB), `getReport` (ProtonDB) e `getStreamsSummary` (Twitch) agora são isoladas por `runCatching`. Falha em qualquer dessas APIs secundárias não exibe mais "Erro ao carregar" na tela inteira — o jogo continua abrindo normalmente, apenas a seção afetada fica ausente.
+
+### Alterado
+- Descrição do toggle HLTB em Configurações simplificada; removida tag "(beta)".
+- `versionCode` 15 → 16, `versionName` 1.14.0 → 1.17.0 (regressão anterior corrigida — build.gradle.kts estava em 1.14.0 enquanto o CHANGELOG já registrava 1.16.0).
 
 ---
 

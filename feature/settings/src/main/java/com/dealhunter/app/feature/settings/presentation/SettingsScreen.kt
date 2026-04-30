@@ -238,14 +238,14 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Tempo de jogo para finalizar (HowLongToBeat) — beta",
+                            text = "Tempo de jogo para finalizar",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             text =
-                                "Mostra tempo médio em horas (Main / Main+Sides / 100%) na tela de detalhe. " +
-                                    "Dados via HowLongToBeat — endpoint não-oficial; pode ficar indisponível sem aviso.",
+                                "Mostra tempo médio em horas para finalizar o jogo na tela de detalhe. " +
+                                    "(Main / Main+Sides / 100%) (HowLongToBeat)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         )
@@ -590,7 +590,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(
-                text = "GameHunter v1.8.0 — Rastreador de preços de jogos",
+                text = "GameHunter v1.17.0 — Rastreador de preços de jogos",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

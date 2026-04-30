@@ -36,7 +36,7 @@ fun PriceTag(
         when (type) {
             PriceTagType.CURRENT -> Primary to Color(0x1A00E5C8)
             PriceTagType.ORIGINAL -> OnSurface to Color.Transparent
-            PriceTagType.DISCOUNT -> Success to Color(0x1A00C896)
+            PriceTagType.DISCOUNT -> Success to Color.Black
             PriceTagType.FREE -> Success to Color(0x2600C896)
         }
     val textDecoration = if (type == PriceTagType.ORIGINAL) TextDecoration.LineThrough else TextDecoration.None
