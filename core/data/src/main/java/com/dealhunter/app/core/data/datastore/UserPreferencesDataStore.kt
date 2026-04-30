@@ -42,6 +42,7 @@ class UserPreferencesDataStore
             val PROTONDB_ENABLED = booleanPreferencesKey("protondb_enabled")
             val DYNAMIC_COLORS_ENABLED = booleanPreferencesKey("dynamic_colors_enabled")
             val TWITCH_STREAMS_ENABLED = booleanPreferencesKey("twitch_streams_enabled")
+            val STEAM_PLAYERS_ENABLED = booleanPreferencesKey("steam_players_enabled")
         }
 
         fun getDarkTheme(): Flow<Boolean> = dataStore.data.map { it[Keys.DARK_THEME] ?: true }
@@ -132,4 +133,11 @@ class UserPreferencesDataStore
         fun getTwitchStreamsEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.TWITCH_STREAMS_ENABLED] ?: true }
 
         suspend fun saveTwitchStreamsEnabled(enabled: Boolean) = dataStore.edit { it[Keys.TWITCH_STREAMS_ENABLED] = enabled }
+
+        // Steam jogadores online é opt-out (default ON) — API oficial Steam pra
+        // 'agora' + steamcharts.com como best-effort pros picos. Card faz graceful
+        // hide se Steam oficial falhar ou jogo não tiver steamAppId.
+        fun getSteamPlayersEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.STEAM_PLAYERS_ENABLED] ?: true }
+
+        suspend fun saveSteamPlayersEnabled(enabled: Boolean) = dataStore.edit { it[Keys.STEAM_PLAYERS_ENABLED] = enabled }
     }

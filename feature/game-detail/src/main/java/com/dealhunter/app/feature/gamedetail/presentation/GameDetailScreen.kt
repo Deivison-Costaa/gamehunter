@@ -90,6 +90,7 @@ import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.ProtonDbReport
 import com.dealhunter.app.core.domain.model.SteamPackage
+import com.dealhunter.app.core.domain.model.SteamPlayerStats
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
@@ -99,6 +100,7 @@ import com.dealhunter.app.core.ui.util.PriceFormatter
 import com.dealhunter.app.core.ui.util.ShareUtil
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSection
 import com.dealhunter.app.feature.gamedetail.presentation.components.ProtonDbSection
+import com.dealhunter.app.feature.gamedetail.presentation.components.SteamPlayersSection
 import com.dealhunter.app.feature.gamedetail.presentation.components.TwitchStreamsSection
 import java.time.Instant
 import java.time.ZoneId
@@ -241,6 +243,7 @@ fun GameDetailScreen(
                         hltbTimes = uiState.hltbTimes,
                         protonDbReport = uiState.protonDbReport,
                         twitchStreams = uiState.twitchStreams,
+                        steamPlayerStats = uiState.steamPlayerStats,
                     )
                 }
             }
@@ -272,6 +275,7 @@ private fun GameDetailContent(
     hltbTimes: HltbTimes? = null,
     protonDbReport: ProtonDbReport? = null,
     twitchStreams: TwitchStreamsSummary? = null,
+    steamPlayerStats: SteamPlayerStats? = null,
 ) {
     Column(
         modifier =
@@ -356,6 +360,12 @@ private fun GameDetailContent(
             if (protonDbReport != null) {
                 Spacer(Modifier.height(16.dp))
                 ProtonDbSection(protonDbReport)
+            }
+
+            // ── 3d. Steam — jogadores online ────────────────────────────────
+            if (steamPlayerStats != null) {
+                Spacer(Modifier.height(16.dp))
+                SteamPlayersSection(steamPlayerStats)
             }
 
             // ── 4. Description ────────────────────────────────────────────────

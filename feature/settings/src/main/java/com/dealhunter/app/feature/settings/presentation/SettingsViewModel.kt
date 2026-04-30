@@ -55,6 +55,7 @@ data class SettingsUiState(
     val protonDbEnabled: Boolean = true,
     val dynamicColorsEnabled: Boolean = false,
     val twitchStreamsEnabled: Boolean = true,
+    val steamPlayersEnabled: Boolean = true,
 )
 
 @HiltViewModel
@@ -183,6 +184,11 @@ class SettingsViewModel
             viewModelScope.launch {
                 userPreferences.getTwitchStreamsEnabled().collect { enabled ->
                     _uiState.update { it.copy(twitchStreamsEnabled = enabled) }
+                }
+            }
+            viewModelScope.launch {
+                userPreferences.getSteamPlayersEnabled().collect { enabled ->
+                    _uiState.update { it.copy(steamPlayersEnabled = enabled) }
                 }
             }
         }
@@ -319,6 +325,10 @@ class SettingsViewModel
 
         fun onToggleTwitchStreams(enabled: Boolean) {
             viewModelScope.launch { userPreferences.saveTwitchStreamsEnabled(enabled) }
+        }
+
+        fun onToggleSteamPlayers(enabled: Boolean) {
+            viewModelScope.launch { userPreferences.saveSteamPlayersEnabled(enabled) }
         }
 
         fun onScheduleChanged(

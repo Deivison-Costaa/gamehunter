@@ -2,7 +2,7 @@
 
 > Lista priorizada de melhorias futuras. Organizada em 4 trilhas, com esforço estimado e API/recurso necessário para cada item. Use este documento como backlog para abrir issues.
 
-**Versão atual:** `v1.17.0`
+**Versão atual:** `v1.18.0`
 **Última atualização:** 29/04/2026
 
 > 📋 **Como puxar um item:** siga [`WORKFLOW.md`](./WORKFLOW.md). Resumo: escolha 2-3 candidatos, alinhe escopo, abra issue + branch, implemente, valide, atualize CHANGELOG, bumpe versão (SemVer), abra PR, espere CI, merge + tag + release. Marque o item como ✅ aqui ao concluir.
@@ -190,14 +190,19 @@ Os 4 itens com melhor relação esforço/impacto — comece por eles:
 
 ---
 
-### B.9 — Steam Charts (jogadores online) 🟢
+### B.9 — Steam Charts (jogadores online) ✅ (v1.18.0)
 
-**API:** Não-oficial: `https://steamcharts.com/app/{appid}/chart-data.json`
-**Auth:** Nenhuma
+**Status:** Concluído em 2026-04-28. Card "Jogadores online" na tela de detalhe pra jogos com `steamAppId`, posicionado como **3d** (logo após ProtonDB), mostrando "X mil jogando agora" + picos 24h/30d quando disponíveis. Toggle em Settings (default ON, opt-out — API oficial Steam é pública e estável).
 
-**Valor:** Sinal real de popularidade — "150k jogando agora". Útil para detectar revival de jogos antigos.
+**Implementação final:** estratégia dual-source — Steam oficial (`api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/`) garante "agora" (robusto, sem auth, JSON simples) + SteamCharts (`/app/{id}/chart-data.json`, não-oficial) como best-effort pros picos. `SteamPlayersRepositoryImpl` com 2 caches independentes (`ConcurrentHashMap` + `Mutex`, padrão `ProtonDbRepositoryImpl`): TTL 15min pra "agora", 6h pros picos. Falha graciosa em qualquer fonte → graceful hide.
 
-**Esforço:** 1 dia (badge na seção Steam do GameDetail)
+**Decisões:**
+- **Steam oficial falha** → card some (sem fallback). **Steam OK + SteamCharts falha** → card mostra só "agora", sem peaks. Atribuição "via Steam · SteamCharts" se peaks vieram, "via Steam" se só playersNow.
+- **`player_count == 0`** → card não aparece (sem players ativos = sem sinal útil).
+- **Posição 3d** mantém família Reviews → HLTB → ProtonDB → Steam Charts agrupada antes da Description; sequência espelha decisão visual de B.2.
+- **9 testes de DTO/mapper + 7 do repositório** cobrindo happy path, falha parcial, listas curtas/vazias, entries malformadas e cache.
+
+**Valor entregue:** sinal de popularidade ao vivo complementar a ProtonDB (compatibilidade Deck), HLTB (tempo de jogo) e Twitch (streamers ao vivo). Detecta revival de jogos antigos e dá contexto pra deals — tira a fricção de o usuário sair do app pra checar SteamCharts manualmente.
 
 ---
 
@@ -208,6 +213,51 @@ Os 4 itens com melhor relação esforço/impacto — comece por eles:
 **Valor:** Requisitos de sistema, fixes conhecidos, modding. Para audiência hardcore.
 
 **Esforço:** 3-5 dias (parsing wiki é trabalhoso)
+
+---
+
+### B.11 — Gráfico interativo de jogadores Steam 🟡💎
+
+**Estado:** Pendente — evolução natural da B.9 (já mergeada em v1.18.0).
+
+**O que fazer:** Substituir o texto estático "Pico 24h / Pico 30d" do card `SteamPlayersSection` por um gráfico de linha interativo mostrando a curva de jogadores online ao longo do tempo. Toque em qualquer ponto da curva mostra tooltip com timestamp + valor formatado. Toggle 24h ↔ 30d no canto do card.
+
+**Por que vale:** o endpoint `https://steamcharts.com/app/{id}/chart-data.json` (já consumido pela B.9 via `SteamChartsApiService`) retorna a série completa de **até 720 pontos horários** (30 dias) no formato `[[timestamp_ms, players], ...]`. Hoje o `SteamChartsMapper` extrai só o pico via `peakOfLast(window)` e descarta o resto — o dado já está sendo baixado, é só propagar até a UI.
+
+**Decisões de design (recomendadas):**
+
+- **Lib de gráfico:** [Vico](https://github.com/patrykandpatrick/vico) (`com.patrykandpatrick.vico:compose-m3`). Trade-off: +~200kb no APK em troca de tooltip nativo, animações Compose-first, eixos automáticos e suporte a temas Material 3. Alternativas avaliadas e descartadas: MPAndroidChart (View-based, atrito com Compose), Canvas puro (sem tooltip nativo, exigiria reimplementar interação).
+- **Janela 24h:** plotar todos os 24 pontos horários — densidade boa pra um card mobile.
+- **Janela 30d:** **agregar por dia** (pico ou média de cada bucket de 24h) → 30 pontos. Plotar 720 pontos crus num card pequeno fica ilegível.
+- **Toggle:** chip Material 3 (`SegmentedButton` ou `FilterChip`) no header do card, "24h | 30d", default 24h.
+- **Tooltip:** `MarkerComponent` do Vico mostrando "DD/MM HH:00 · X mil" (24h) ou "DD/MM · X mil" (30d).
+- **Cor da linha:** azul Steam (`#66C0F4`) já usado no resto do card, com gradient fill alpha 0.3 → 0 abaixo da linha.
+- **Linha de pico:** marcador horizontal tracejado no peak 30d com label "Pico" — referência visual sem precisar contar valores.
+- **Loading state:** skeleton shimmer no espaço do gráfico (só os peaks textuais já vêm rápido; o gráfico depende do mesmo `chart-data.json`, então tipicamente já tá em cache no momento que a UI desenha).
+- **Sem dado:** se `chart-data.json` falhou (Steam OK mas SteamCharts off), card volta ao layout textual atual ("X mil jogando agora") sem o gráfico — graceful degradation que já é o comportamento existente.
+
+**Mudanças de código previstas:**
+
+1. `core:domain/SteamPlayerStats` ganha `playerHistory: List<PlayerCountPoint>?` (nullable — null = SteamCharts não respondeu, mostra layout textual antigo)
+2. `core:network/SteamChartsMapper` ganha `toHistory(window: Window): List<PlayerCountPoint>` mantendo `toPeak24h/30d` pra compat
+3. `core:data/SteamPlayersRepositoryImpl` propaga a série no resultado (sem novo fetch — mesma chamada)
+4. `feature/game-detail/SteamPlayersSection` vira composto: header + chart Vico + footer atribuição
+5. Nova dep no `gradle/libs.versions.toml`: `vico-compose-m3 = "2.0.0"` (ou versão mais recente estável)
+6. Tests: smoke test do mapper de história (24h → 24 pontos, 30d → 30 buckets diários), preview Compose com mock data
+
+**Definição de pronto:**
+
+- Card mostra gráfico Vico em vez do texto "Pico 24h: ... · Pico 30d: ..."
+- Toggle 24h/30d funcional, valor padrão 24h
+- Tooltip ao toque mostra timestamp + valor formatado (`12,3 mil` etc)
+- Pico 30d marcado visualmente na curva
+- Sem dados de história (SteamCharts off) → layout textual atual mantido como fallback
+- 24h e 30d testados em jogo grande (Dota 2 → milhões), médio (Slay the Spire → ~10k), pequeno (jogo nicho → centenas)
+- Performance: scroll na tela de detalhe continua suave em device mid-range (não recomputar série em cada recomposição)
+
+**Esforço:** 2-3 dias (1d adicionar Vico + propagar série, 1d UI + tooltip + toggle, 0.5d testes/preview)
+
+**Ref:** memória `project_pr31_b9_pending` documentou a aprovação do escopo desta feature em 2026-04-29 após review do PR #31 (B.9).
 
 ---
 
