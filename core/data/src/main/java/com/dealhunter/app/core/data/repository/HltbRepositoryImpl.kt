@@ -6,6 +6,7 @@ import com.dealhunter.app.core.domain.model.HltbTimes
 import com.dealhunter.app.core.domain.repository.HltbRepository
 import com.dealhunter.app.core.network.dto.hltb.HltbGameDto
 import com.dealhunter.app.core.network.dto.hltb.HltbInitDto
+import com.dealhunter.app.core.network.dto.hltb.HltbSearchResponseDto
 import com.dealhunter.app.core.network.mapper.HltbMapper.toDomain
 import com.dealhunter.app.core.network.service.HltbApiService
 import com.dealhunter.app.core.network.service.buildHltbSearchBody
@@ -82,17 +83,17 @@ class HltbRepositoryImpl
             }
         }
 
-        private suspend fun doSearch(query: String) = service.search(
-            token = currentSession().token,
-            hpKey = currentSession().hpKey,
-            hpVal = currentSession().hpVal,
-            body =
-                buildHltbSearchBody(
-                    query = query,
-                    hpKey = currentSession().hpKey,
-                    hpVal = currentSession().hpVal,
-                ),
-        )
+        private suspend fun doSearch(query: String): HltbSearchResponseDto {
+            // Snapshota a sessão uma única vez — evita que três chamadas independentes a
+            // currentSession() obtenham instâncias diferentes em caso de race após invalidação.
+            val s = currentSession()
+            return service.search(
+                token = s.token,
+                hpKey = s.hpKey,
+                hpVal = s.hpVal,
+                body = buildHltbSearchBody(query = query, hpKey = s.hpKey, hpVal = s.hpVal),
+            )
+        }
 
         private suspend fun currentSession(): HltbInitDto = session ?: sessionMutex.withLock {
             session ?: service.init(System.currentTimeMillis()).also { session = it }

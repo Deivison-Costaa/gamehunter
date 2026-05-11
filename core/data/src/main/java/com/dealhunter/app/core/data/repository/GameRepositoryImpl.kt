@@ -50,7 +50,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import com.dealhunter.app.core.data.util.isShopAllowed
+import com.dealhunter.app.core.data.util.isStoreNameAllowed
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -82,11 +86,12 @@ class GameRepositoryImpl
             const val GAME_TTL_MS = 24 * 60 * 60 * 1_000L // 24h
             const val MAX_COVER_ENRICHMENTS = 5
             const val STEAM_SHOP_ID = 61 // ID da loja Steam no ITAD
+            const val FRONTPAGE_HTML_MAX_BYTES = 512 * 1024 // 512 KiB — suficiente para o topo onde o banner aparece
         }
 
         private val coverSemaphore = Semaphore(3)
 
-        @Volatile
+        private val storesMutex = Mutex()
         private var cachedStores: Pair<List<Store>, Long>? = null
 
         override suspend fun getGame(gameId: String): Game? {
@@ -156,12 +161,16 @@ class GameRepositoryImpl
                         ?: emptyMap()
                 }.getOrDefault(emptyMap())
 
+            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             return pricesResponse
                 .firstOrNull { it.id == gameId }
                 ?.deals
                 ?.filter { item ->
-                    !item.shop.name.contains("Epic", ignoreCase = true) &&
-                        (item.drm.isEmpty() || item.drm.any { it.name.contains("Steam", ignoreCase = true) })
+                    isShopAllowed(
+                        shopName = item.shop.name,
+                        drmName = item.drm.firstOrNull()?.name ?: "",
+                        disabledStores = disabledStores,
+                    )
                 }?.map { item ->
                     val (slPrice, slCut) = storeLowMap[item.shop.id] ?: (null to 0)
                     Price(
@@ -184,12 +193,16 @@ class GameRepositoryImpl
             if (gameIds.isEmpty()) return emptyMap()
             return try {
                 val pricesResponse = itadApiService.getPrices(ids = gameIds, vouchers = true)
+                val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
                 pricesResponse.associate { priceDto ->
                     val prices =
                         priceDto.deals
                             .filter { item ->
-                                !item.shop.name.contains("Epic", ignoreCase = true) &&
-                                    (item.drm.isEmpty() || item.drm.any { it.name.contains("Steam", ignoreCase = true) })
+                                isShopAllowed(
+                                    shopName = item.shop.name,
+                                    drmName = item.drm.firstOrNull()?.name ?: "",
+                                    disabledStores = disabledStores,
+                                )
                             }.map { item ->
                                 Price(
                                     current = item.price.amount,
@@ -617,12 +630,13 @@ class GameRepositoryImpl
                     return cached.map { it.toDomain() }
                 }
             }
+            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             return try {
                 val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "trending")
                 val deals =
                     with(ItadMapper) {
                         response.list
-                            .filter { it.isSteamNonEpic() }
+                            .filter { it.isSteamNonEpic(disabledStores) }
                             .take(limit)
                             .map { it.toDomain() }
                     }
@@ -639,12 +653,13 @@ class GameRepositoryImpl
             limit: Int,
             offset: Int,
         ): List<Deal> {
+            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             // API has no time-based sort, fetch extra deals and sort by timestamp client-side
             val response = itadApiService.getDeals(offset = offset, limit = limit * 3)
             val deals =
                 with(ItadMapper) {
                     response.list
-                        .filter { it.isSteamNonEpic() }
+                        .filter { it.isSteamNonEpic(disabledStores) }
                         .sortedByDescending { it.deal.timestamp }
                         .take(limit)
                         .map { it.toDomain() }
@@ -656,11 +671,12 @@ class GameRepositoryImpl
             limit: Int,
             offset: Int,
         ): List<Deal> {
+            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "price")
             val deals =
                 with(ItadMapper) {
                     response.list
-                        .filter { it.deal.price.amount > 0 && it.isSteamNonEpic() } // exclude free and non-Steam/Epic
+                        .filter { it.deal.price.amount > 0 && it.isSteamNonEpic(disabledStores) }
                         .take(limit)
                         .map { it.toDomain() }
                 }
@@ -677,12 +693,13 @@ class GameRepositoryImpl
                     return cached.map { it.toDomain() }
                 }
             }
+            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             return try {
                 val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "-cut")
                 val deals =
                     with(ItadMapper) {
                         response.list
-                            .filter { it.deal.cut >= 50 && it.isSteamNonEpic() }
+                            .filter { it.deal.cut >= 50 && it.isSteamNonEpic(disabledStores) }
                             .take(limit)
                             .map { it.toDomain() }
                     }
@@ -784,26 +801,27 @@ class GameRepositoryImpl
 
         override suspend fun getStores(): List<Store> {
             val now = System.currentTimeMillis()
+            // Leitura sem lock (fast-path): se cache é válido, retorna imediatamente.
             cachedStores?.let { (stores, cachedAt) ->
                 if (now - cachedAt < GAME_TTL_MS) return stores
             }
-            return try {
+            // Adquire lock antes de fazer fetch: evita que múltiplos coroutines concorrentes
+            // em cache-miss façam N requisições simultâneas à API (request stampede).
+            return storesMutex.withLock {
+            // Double-check dentro do lock: outro coroutine pode ter populado o cache.
+            cachedStores?.let { (stores, cachedAt) ->
+                if (now - cachedAt < GAME_TTL_MS) return@withLock stores
+            }
+            try {
+                val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
                 val stores =
                     with(ItadMapper) {
                         itadApiService
                             .getShops()
                             .map { it.toDomain() }
                             .filter { store ->
-                                val name = store.name.lowercase()
-                                !name.contains("epic") &&
-                                    !name.contains("ea app") &&
-                                    !name.contains("ea store") &&
-                                    !name.contains("origin") &&
-                                    !name.contains("blizzard") &&
-                                    !name.contains("ubisoft") &&
-                                    !name.contains("zoom") &&
-                                    !name.contains("gog") &&
-                                    !name.contains("microsoft")
+                                // Usa variante por nome — sem DRM info no seletor de lojas.
+                                isStoreNameAllowed(store.name, disabledStores)
                             }
                     }
                 cachedStores = stores to now
@@ -811,6 +829,7 @@ class GameRepositoryImpl
             } catch (e: Exception) {
                 Timber.e(e, "getStores failed")
                 cachedStores?.first ?: emptyList()
+            }
             }
         }
 
@@ -982,8 +1001,18 @@ class GameRepositoryImpl
 
         // O banner do evento atual é obtido extraindo a URL de clusters/frontpage
         // do HTML da home page da Steam Store (único acesso público disponível).
+        // Limitamos a leitura a FRONTPAGE_HTML_MAX_BYTES porque a página pode chegar a
+        // 1-2 MB e materializar tudo em memória estressa o heap em devices low-end. O
+        // banner alvo aparece sempre no topo do HTML, dentro dos primeiros ~512 KB.
         private suspend fun fetchFrontpageBanners(): List<String> = runCatching {
-            val html = steamStoreApiService.getStoreFrontpage().string()
+            val responseBody = steamStoreApiService.getStoreFrontpage()
+            val html =
+                responseBody.use { body ->
+                    val source = body.source()
+                    source.request(FRONTPAGE_HTML_MAX_BYTES.toLong())
+                    val available = minOf(FRONTPAGE_HTML_MAX_BYTES.toLong(), source.buffer.size)
+                    source.buffer.readUtf8(available)
+                }
             val regex = Regex("""url\(\s*['"]?(https://[^'")\s]+/clusters/frontpage/[^'")\s]+\.(?:jpg|png|webp)[^'")\s]*)""")
             val result =
                 regex
@@ -992,7 +1021,7 @@ class GameRepositoryImpl
                     .filter { it.contains("page_bg_mobile") }
                     .distinct()
                     .toList()
-            Timber.d("fetchFrontpageBanners: %d banners", result.size)
+            Timber.d("fetchFrontpageBanners: %d banners (lidos %d bytes do HTML)", result.size, html.length)
             result
         }.getOrElse { e ->
             Timber.w(e, "fetchFrontpageBanners falhou")
@@ -1070,13 +1099,13 @@ class GameRepositoryImpl
 
         // ── Helpers ───────────────────────────────────────────────────────────────
 
-        // Aceita deals sem DRM listado (Nuuvem, GMG, etc.) ou com Steam DRM explícito.
-        // Exclui apenas se DRM for explicitamente não-Steam (GOG, Epic DRM, etc.) ou loja Epic.
-        private fun ItadDealDto.isSteamNonEpic(): Boolean {
-            val isNotEpicStore = !deal.shop.name.contains("Epic", ignoreCase = true)
-            val isSteamDrm = deal.drm.isEmpty() || deal.drm.any { it.name.contains("Steam", ignoreCase = true) }
-            return isNotEpicStore && isSteamDrm
-        }
+        // Delega para isShopAllowed centralizado em StoreFilterUtil.
+        private fun ItadDealDto.isSteamNonEpic(disabledStores: Set<String> = emptySet()): Boolean =
+            isShopAllowed(
+                shopName = deal.shop.name,
+                drmName = deal.drm.firstOrNull()?.name ?: "",
+                disabledStores = disabledStores,
+            )
 
         private fun isCacheExpired(
             cachedAt: Long,

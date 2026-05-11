@@ -93,6 +93,7 @@ data class DealsFilter(
     val sortBy: String = "trending",
     val country: String = "BR",
     val flagFilter: DealFlagFilter = DealFlagFilter.NONE,
+    val disabledStores: Set<String> = emptySet(),
 )
 
 enum class DealFlagFilter(

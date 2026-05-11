@@ -6,6 +6,7 @@ import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.network.service.GgDealsApiService
@@ -37,7 +38,7 @@ class PopularDealsPagingSource(
 
     override fun getRefreshKey(state: PagingState<Int, Deal>): Int? = state.anchorPosition?.let { anchor ->
         state.closestPageToPosition(anchor)?.prevKey?.plus(1)
-            ?: state.closestPageToPosition(anchor)?.nextKey?.minus(1)
+            ?: state.closestPageToPosition(anchor)?.nextKey?.minus(1)?.coerceAtLeast(0)
     }
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Deal> {
@@ -74,6 +75,8 @@ class PopularDealsPagingSource(
             val keyshopOnly = filter.storeIds.singleOrNull() == "keyshop"
             val nonKeyshopStoreIds = filter.storeIds.filter { it != "keyshop" }
 
+            val keyshopAllowedByFilter = filter.storeIds.isEmpty() || "keyshop" in filter.storeIds
+
             val deals =
                 pricesWithDeals
                     .filter { it.deals.isNotEmpty() }
@@ -81,8 +84,11 @@ class PopularDealsPagingSource(
                         val bestDeal =
                             priceDto.deals
                                 .filter { d ->
-                                    !d.shop.name.contains("Epic", ignoreCase = true) &&
-                                        (d.drm.isEmpty() || d.drm.any { it.name.contains("Steam", ignoreCase = true) })
+                                    isShopAllowed(
+                                        shopName = d.shop.name,
+                                        drmName = d.drm.firstOrNull()?.name ?: "",
+                                        disabledStores = filter.disabledStores,
+                                    )
                                 }.minByOrNull { it.price.amount }
                                 ?: return@mapNotNull null
                         Deal(
@@ -169,7 +175,7 @@ class PopularDealsPagingSource(
                     val cover = cachedCovers[deal.id]
                     if (cover != null) deal.copy(coverUrl = cover) else deal
                 }
-            var enriched = enrichWithVoucherAtl(enrichWithKeyshop(withCovers))
+            var enriched = enrichWithVoucherAtl(enrichWithKeyshop(withCovers, substituteStore = keyshopAllowedByFilter))
             if (keyshopOnly) enriched = enriched.filter { it.storeName == "Keyshop" }
 
             LoadResult.Page(
@@ -183,7 +189,10 @@ class PopularDealsPagingSource(
         }
     }
 
-    private suspend fun enrichWithKeyshop(deals: List<Deal>): List<Deal> {
+    private suspend fun enrichWithKeyshop(
+        deals: List<Deal>,
+        substituteStore: Boolean = true,
+    ): List<Deal> {
         val keyshopEnabled = runCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
         if (!keyshopEnabled) return deals
 
@@ -225,7 +234,7 @@ class PopularDealsPagingSource(
             val keyshopPrice =
                 keyshopData[steamAppId.toString()]?.prices?.currentKeyshops?.toDoubleOrNull()
                     ?: return@map deal
-            if (keyshopPrice < deal.salePrice) {
+            if (keyshopPrice < deal.salePrice && substituteStore) {
                 val newSavings =
                     if (deal.normalPrice > 0) {
                         ((1.0 - keyshopPrice / deal.normalPrice) * 100).toInt().coerceIn(0, 100)

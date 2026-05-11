@@ -44,18 +44,31 @@ class EventCalendarRepositoryImpl
                 parseRaw(cached.payload)?.let { return it }
             }
 
-            return runCatching { fetchAndCache(now) }
+            // getOrNull() retorna emptyList() (não null) quando o fetch foi bem-sucedido
+            // mas não produziu eventos (ex.: todos no passado). Nesse caso ainda é necessário
+            // cair no fallback para cached/embedded — tratamos null e emptyList igualmente.
+            val fetched = runCatching { fetchAndCache(now) }
                 .onFailure { Timber.w(it, "Sale calendar fetch failed, falling back") }
                 .getOrNull()
-                ?: cached?.let { parseRaw(it.payload) }
-                ?: loadEmbedded()
+
+            return if (!fetched.isNullOrEmpty()) {
+                fetched
+            } else {
+                cached?.let { parseRaw(it.payload) } ?: loadEmbedded()
+            }
         }
 
         private suspend fun fetchAndCache(now: Long): List<SaleEvent> {
             val dto = service.getCalendar()
-            val payload = json.encodeToString(SaleCalendarDto.serializer(), dto)
-            dao.upsert(EventCalendarCacheEntity(CACHE_KEY, payload, now))
-            return dto.toDomainEvents()
+            val events = dto.toDomainEvents()
+            // Só persiste se o payload produziu ao menos um evento válido — se o servidor
+            // enviar datas malformadas, toDomainEvents() retorna lista vazia e o cache
+            // corrompido bloquearia o fallback embedded por 24 h.
+            if (events.isNotEmpty()) {
+                val payload = json.encodeToString(SaleCalendarDto.serializer(), dto)
+                dao.upsert(EventCalendarCacheEntity(CACHE_KEY, payload, now))
+            }
+            return events
         }
 
         private fun parseRaw(raw: String): List<SaleEvent>? = runCatching {

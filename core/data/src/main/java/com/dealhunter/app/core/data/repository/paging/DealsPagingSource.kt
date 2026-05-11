@@ -5,6 +5,7 @@ import androidx.paging.PagingState
 import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.repository.DealFlagFilter
 import com.dealhunter.app.core.domain.repository.DealsFilter
@@ -24,8 +25,10 @@ class DealsPagingSource(
     private val userPreferencesDataStore: UserPreferencesDataStore? = null,
 ) : PagingSource<Int, Deal>() {
     companion object {
-        // Number of consecutive empty-after-filtering pages before stopping
-        private const val MAX_EMPTY_PAGES = 3
+        // Number of consecutive empty-after-filtering pages before stopping.
+        // 8 em vez de 3 — com filtros restritivos (Steam + Hot deals), o servidor pode
+        // retornar várias páginas seguidas de deals Epic/non-Steam antes dos válidos.
+        private const val MAX_EMPTY_PAGES = 8
 
         // Encoded in key: offset | (emptyCount << 20)
         private fun encodeKey(
@@ -43,7 +46,56 @@ class DealsPagingSource(
             ?: state.closestPageToPosition(anchor)?.nextKey?.let { encodeKey(maxOf(0, decodeOffset(it) - pageSize), 0) }
     }
 
-    private suspend fun enrichWithKeyshop(deals: List<Deal>): List<Deal> {
+    /**
+     * Filtra [deals] mantendo apenas os jogos onde uma das [selectedStoreIds] tem o menor preço
+     * entre todas as lojas habilitadas. Busca todos os preços via ITAD para comparação.
+     * Se a chamada falhar, retorna a lista original sem filtrar (fallback conservador).
+     */
+    private suspend fun filterToStoreLeader(
+        deals: List<Deal>,
+        selectedStoreIds: Set<String>,
+        filter: DealsFilter,
+    ): List<Deal> {
+        val gameIds = deals.map { it.id }
+        val allPrices = runCatching {
+            itadApiService.getPrices(ids = gameIds, country = filter.country)
+        }.getOrNull() ?: return deals
+
+        return deals.filter { deal ->
+            // Se enrichWithKeyshop já substituiu por "Keyshop", o keyshop ganhou a loja selecionada
+            // → excluir. Não precisamos de comparação extra de preço.
+            if (deal.storeName == "Keyshop") return@filter false
+
+            val gamePrices = allPrices.find { it.id == deal.id }?.deals ?: return@filter true
+
+            // Menor preço entre TODAS as lojas ITAD habilitadas (comparação global sem keyshop,
+            // pois o keyshop já foi tratado acima via deal.storeName)
+            val cheapestOverall = gamePrices
+                .filter { item ->
+                    isShopAllowed(
+                        shopName = item.shop.name,
+                        drmName = item.drm.firstOrNull()?.name ?: "",
+                        disabledStores = filter.disabledStores,
+                    )
+                }
+                .minByOrNull { it.price.amount }
+                ?.price?.amount ?: return@filter true
+
+            // Menor preço da(s) loja(s) selecionada(s)
+            val selectedStorePrice = gamePrices
+                .filter { item -> item.shop.id.toString() in selectedStoreIds }
+                .minByOrNull { it.price.amount }
+                ?.price?.amount ?: return@filter false
+
+            // Mantém se a loja selecionada empatar ou vencer o preço ITAD global
+            selectedStorePrice <= cheapestOverall * 1.01
+        }
+    }
+
+    private suspend fun enrichWithKeyshop(
+        deals: List<Deal>,
+        substituteStore: Boolean = true,
+    ): List<Deal> {
         val keyshopEnabled = runCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
         if (!keyshopEnabled) return deals
 
@@ -91,7 +143,7 @@ class DealsPagingSource(
             val keyshopPrice =
                 keyshopData[steamAppId.toString()]?.prices?.currentKeyshops?.toDoubleOrNull()
                     ?: return@map deal
-            if (keyshopPrice < deal.salePrice) {
+            if (keyshopPrice < deal.salePrice && substituteStore) {
                 val newSavings =
                     if (deal.normalPrice > 0) {
                         ((1.0 - keyshopPrice / deal.normalPrice) * 100).toInt().coerceIn(0, 100)
@@ -146,8 +198,8 @@ class DealsPagingSource(
                 }
 
             val keyshopOnly = filter.storeIds.singleOrNull() == "keyshop"
-            val itadShops = filter.storeIds
-                .filter { it != "keyshop" }
+            val nonKeyshopStoreIds = filter.storeIds.filter { it != "keyshop" }.toSet()
+            val itadShops = nonKeyshopStoreIds
                 .joinToString(",")
                 .takeIf { it.isNotBlank() }
 
@@ -179,19 +231,27 @@ class DealsPagingSource(
                                     // S = Lowest store price
                                     DealFlagFilter.LOWEST_STORE_PRICE -> deal.deal.flag == "S"
                                 }
-                            val isNotEpic = !deal.deal.shop.name
-                                .contains("Epic", ignoreCase = true)
-                            val isSteamDrm = deal.deal.drm.isEmpty() || deal.deal.drm.any { it.name.contains("Steam", ignoreCase = true) }
-                            meetsDiscount && meetsMaxPrice && meetsMinPrice && meetsFlag && isNotEpic && isSteamDrm
+                            val shopAllowed = isShopAllowed(
+                                shopName = deal.deal.shop.name,
+                                drmName = deal.deal.drm.firstOrNull()?.name ?: "",
+                                disabledStores = filter.disabledStores,
+                            )
+                            meetsDiscount && meetsMaxPrice && meetsMinPrice && meetsFlag && shopAllowed
                         }.map { it.toDomain() }
                 }
 
-            // Aplicar preço keyshop primeiro (recalcula savings e reseta flags ATL/HOT)
-            deals = enrichWithKeyshop(deals)
-            // Se o filtro for exclusivamente keyshop, exibir só deals onde keyshop ganhou
+            // Enriquece com keyshop sempre com substituição total — assim, se o keyshop ganhou,
+            // deal.storeName = "Keyshop". filterToStoreLeader usa isso para saber se o keyshop
+            // bateu a loja selecionada, excluindo corretamente o deal do resultado.
+            deals = enrichWithKeyshop(deals, substituteStore = true)
             if (keyshopOnly) deals = deals.filter { it.storeName == "Keyshop" }
 
-            // Reavaliar ATL/HOT com base no preço final (keyshop ou loja)
+            // Opção 1: quando há filtro de loja específica, mantém apenas jogos onde
+            // a loja selecionada tem o menor preço (incluindo comparação com keyshop).
+            if (nonKeyshopStoreIds.isNotEmpty() && deals.isNotEmpty()) {
+                deals = filterToStoreLeader(deals, nonKeyshopStoreIds, filter)
+            }
+
             deals = enrichWithVoucherAtl(deals)
 
             val nextOffset = offset + params.loadSize

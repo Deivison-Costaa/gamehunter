@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.dealhunter.app.core.data.util.ExcludedStoreKeys
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +44,7 @@ class UserPreferencesDataStore
             val DYNAMIC_COLORS_ENABLED = booleanPreferencesKey("dynamic_colors_enabled")
             val TWITCH_STREAMS_ENABLED = booleanPreferencesKey("twitch_streams_enabled")
             val STEAM_PLAYERS_ENABLED = booleanPreferencesKey("steam_players_enabled")
+            val DISABLED_STORES = stringSetPreferencesKey("disabled_stores")
         }
 
         fun getDarkTheme(): Flow<Boolean> = dataStore.data.map { it[Keys.DARK_THEME] ?: true }
@@ -140,4 +142,20 @@ class UserPreferencesDataStore
         fun getSteamPlayersEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.STEAM_PLAYERS_ENABLED] ?: true }
 
         suspend fun saveSteamPlayersEnabled(enabled: Boolean) = dataStore.edit { it[Keys.STEAM_PLAYERS_ENABLED] = enabled }
+
+        // Controle individual de lojas — cada elemento do Set é uma chave de loja desativada
+        // (ver ExcludedStoreKeys). Default: Set vazio = todas as lojas visíveis (opt-out).
+        fun getDisabledStores(): Flow<Set<String>> =
+            dataStore.data.map { it[Keys.DISABLED_STORES] ?: emptySet() }
+
+        suspend fun setStoreDisabled(
+            storeKey: String,
+            disabled: Boolean,
+        ) = dataStore.edit { prefs ->
+            require(ExcludedStoreKeys.ALL.any { it.first == storeKey }) {
+                "Unknown store key: $storeKey"
+            }
+            val current = prefs[Keys.DISABLED_STORES] ?: emptySet()
+            prefs[Keys.DISABLED_STORES] = if (disabled) current + storeKey else current - storeKey
+        }
     }

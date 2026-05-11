@@ -100,7 +100,9 @@ class NotificationConfigDataStore
                 mode =
                     NotificationMode.entries.find { it.name == prefs[Keys.NOTIF_MODE] }
                         ?: NotificationMode.DAILY,
-                weekday = prefs[Keys.NOTIF_WEEKDAY]?.let { DayOfWeek.of(it) } ?: DayOfWeek.MONDAY,
+                weekday = prefs[Keys.NOTIF_WEEKDAY]
+                    ?.let { runCatching { DayOfWeek.of(it) }.getOrDefault(DayOfWeek.MONDAY) }
+                    ?: DayOfWeek.MONDAY,
             )
         }
 

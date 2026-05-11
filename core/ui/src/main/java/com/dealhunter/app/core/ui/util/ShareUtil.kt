@@ -67,11 +67,13 @@ object ShareUtil {
         allTimeLow: AllTimeLow?,
     ) {
         val text = buildGameDealShareText(game, bestPrice, allTimeLow)
-        ShareCompat
-            .IntentBuilder(context)
-            .setType("text/plain")
-            .setText(text)
-            .setChooserTitle("Compartilhar oferta")
-            .startChooser()
+        runCatching {
+            ShareCompat
+                .IntentBuilder(context)
+                .setType("text/plain")
+                .setText(text)
+                .setChooserTitle("Compartilhar oferta")
+                .startChooser()
+        }
     }
 }
