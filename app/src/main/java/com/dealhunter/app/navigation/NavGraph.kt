@@ -104,7 +104,13 @@ fun DealHunterNavGraph(
             route = Screen.GameDetail.route,
             arguments =
                 listOf(
-                    navArgument("gameId") { type = NavType.StringType },
+                    navArgument("gameId") {
+                        type = NavType.StringType
+                        // nullable + defaultValue evitam IllegalArgumentException quando um
+                        // deep link chega sem o segmento de path (ex.: dealHunter://game/).
+                        nullable = true
+                        defaultValue = null
+                    },
                 ),
             deepLinks =
                 listOf(
@@ -112,7 +118,9 @@ fun DealHunterNavGraph(
                     navDeepLink { uriPattern = "${DEEP_LINK_BASE}price-alert/{gameId}" },
                 ),
         ) { backStackEntry ->
-            val gameId = backStackEntry.arguments?.getString("gameId") ?: return@composable
+            val gameId = backStackEntry.arguments?.getString("gameId")
+                ?.takeIf { it.isNotBlank() && it != "null" }
+                ?: return@composable
             GameDetailScreen(
                 gameId = gameId,
                 onBackClick = { navController.popBackStack() },

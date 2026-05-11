@@ -64,7 +64,7 @@ fun HeroCarousel(
     LaunchedEffect(pagerState) {
         while (true) {
             delay(4_000)
-            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+            pagerState.animateScrollToPage((pagerState.currentPage + 1) % virtualPageCount)
         }
     }
 

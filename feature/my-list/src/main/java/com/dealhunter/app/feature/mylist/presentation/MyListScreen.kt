@@ -381,10 +381,17 @@ private fun SavedGameCard(
 ) {
     val cheapest = game.prices.minByOrNull { it.current }
     val keyshopPrice = game.keyshopPrice
+    // Só usa keyshop como "melhor preço" se a moeda for compatível com a loja mais barata —
+    // comparar USD com BRL direto como Double causaria "melhor preço" enganoso para o usuário.
+    val keyshopCurrencyCompatible =
+        cheapest == null ||
+            game.keyshopCurrency == null ||
+            game.keyshopCurrency == cheapest.currency
     val useKeyshop =
         keyshopEnabled &&
             keyshopPrice != null &&
             !game.ignoreKeyshopFromBestPrice &&
+            keyshopCurrencyCompatible &&
             (cheapest == null || keyshopPrice < cheapest.current)
     val displayPrice = if (useKeyshop) keyshopPrice else cheapest?.current
     val displayCurrency = if (useKeyshop) game.keyshopCurrency ?: "BRL" else cheapest?.currency ?: "BRL"
@@ -471,7 +478,9 @@ private fun SavedGameCard(
                                         (atlPrice != null && displayPrice == atlPrice)
                                 )
                         }
-                    val isFree = displayPrice == 0.0
+                    // Exige savings=100 para distinguir "jogo gratuito real" de "sem dados de preço"
+                    // (price=0.0 pode indicar ausência de oferta, não jogo grátis).
+                    val isFree = displayPrice == 0.0 && (cheapest?.cut == 100 || (useKeyshop && keyshopPrice == 0.0))
                     if (isHot || isAtl || isFree) {
                         Row(
                             modifier =

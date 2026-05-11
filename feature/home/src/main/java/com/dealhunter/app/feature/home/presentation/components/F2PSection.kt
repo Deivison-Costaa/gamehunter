@@ -48,7 +48,7 @@ fun F2PSection(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(games) { game ->
+            items(games, key = { it.id }) { game ->
                 val fakeDeal =
                     Deal(
                         id = game.id,

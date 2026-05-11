@@ -20,7 +20,7 @@ class RecentGameShortcutUpdater
     ) {
         fun update(mostRecent: SavedGame?) {
             if (mostRecent == null || mostRecent.title.isBlank()) {
-                ShortcutManagerCompat.removeDynamicShortcuts(context, listOf(SHORTCUT_ID_RECENT))
+                runCatching { ShortcutManagerCompat.removeDynamicShortcuts(context, listOf(SHORTCUT_ID_RECENT)) }
                 return
             }
 
@@ -37,7 +37,10 @@ class RecentGameShortcutUpdater
                     .setIntent(intent)
                     .build()
 
-            ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+            // pushDynamicShortcut pode lançar IllegalStateException (rate limit do ShortcutManager)
+            // ou SecurityException em alguns OEMs. runCatching evita que o erro mate o fluxo
+            // de atualização de shortcuts permanentemente no processo atual.
+            runCatching { ShortcutManagerCompat.pushDynamicShortcut(context, shortcut) }
         }
 
         companion object {

@@ -52,7 +52,7 @@ fun AllTimeLowSection(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(deals) { deal ->
+            items(deals, key = { it.id }) { deal ->
                 GameCard(
                     deal = deal.copy(isAllTimeLow = true),
                     onClick = { onDealClick(deal.gameId) },

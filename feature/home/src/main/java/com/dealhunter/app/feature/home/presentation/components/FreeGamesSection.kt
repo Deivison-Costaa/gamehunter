@@ -53,7 +53,7 @@ fun FreeGamesSection(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(deals) { deal ->
+                items(deals, key = { it.id }) { deal ->
                     GameCard(
                         deal = deal.copy(isFree = true, salePrice = 0.0, savings = 100),
                         onClick = { onDealClick(deal.gameId) },

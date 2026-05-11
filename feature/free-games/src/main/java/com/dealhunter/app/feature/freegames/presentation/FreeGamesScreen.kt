@@ -29,8 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.dealhunter.app.core.ui.util.openUriSafe
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dealhunter.app.core.domain.model.Deal
@@ -48,10 +50,11 @@ fun FreeGamesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
 
     // Epic and GamerPower deals use non-ITAD IDs — open their URL in browser
     fun openDealUrl(dealUrl: String) {
-        if (dealUrl.isNotEmpty()) runCatching { uriHandler.openUri(dealUrl) }
+        if (dealUrl.isNotEmpty()) uriHandler.openUriSafe(context, dealUrl)
     }
 
     Scaffold(
@@ -146,7 +149,7 @@ fun FreeGamesScreen(
                                 games = state.data,
                                 onGameClick = { game ->
                                     if (game.gameUrl.isNotEmpty()) {
-                                        runCatching { uriHandler.openUri(game.gameUrl) }
+                                        uriHandler.openUriSafe(context, game.gameUrl)
                                     }
                                 },
                             )

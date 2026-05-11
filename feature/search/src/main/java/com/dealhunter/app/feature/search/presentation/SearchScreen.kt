@@ -51,6 +51,7 @@ fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val hasUserInteracted by viewModel.hasUserInteracted.collectAsStateWithLifecycle()
     val results = viewModel.results.collectAsLazyPagingItems()
 
     Scaffold(
@@ -97,6 +98,17 @@ fun SearchScreen(
                     query.isBlank() -> {
                         Text(
                             text = "Digite o nome de um jogo para buscar",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
+
+                    // Query restaurada de process death — usuário ainda não interagiu.
+                    // Exibe hint ao invés de "nenhum resultado" (falso negativo).
+                    query.isNotBlank() && !hasUserInteracted -> {
+                        Text(
+                            text = "Toque no campo de busca para pesquisar \"$query\"",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                             modifier = Modifier.align(Alignment.Center),

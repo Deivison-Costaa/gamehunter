@@ -74,7 +74,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.flowWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -119,14 +122,20 @@ fun GameDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    LaunchedEffect(Unit) {
-        viewModel.dlcNavEvent.collect { event ->
-            when (event) {
-                is DlcNavEvent.InApp -> onGameClick(event.gameId)
-                is DlcNavEvent.External -> runCatching { uriHandler.openUri(event.url) }
+    // flowWithLifecycle pausa a coleta enquanto a tela está em background — evita
+    // disparar navegação quando o NavController ainda não está no estado STARTED
+    // (cenário que estoura IllegalStateException).
+    LaunchedEffect(lifecycle) {
+        viewModel.dlcNavEvent
+            .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
+            .collect { event ->
+                when (event) {
+                    is DlcNavEvent.InApp -> onGameClick(event.gameId)
+                    is DlcNavEvent.External -> runCatching { uriHandler.openUri(event.url) }
+                }
             }
-        }
     }
 
     Scaffold(
@@ -629,6 +638,8 @@ private fun MediaCarousel(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
+                    error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF080B14)),
+                    placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF080B14)),
                 )
             }
         }
@@ -880,7 +891,7 @@ private fun AllTimeLowCard(atl: AllTimeLow) {
                     Instant
                         .ofEpochMilli(atl.date)
                         .atZone(ZoneId.systemDefault())
-                        .format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault()))
+                        .format(DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale("pt", "BR")))
                 Text(
                     text = dateStr,
                     style = MaterialTheme.typography.labelSmall,
@@ -924,9 +935,16 @@ private fun BestOfferCard(
     ignoreKeyshopFromBestPrice: Boolean,
 ) {
     val cheapest = prices.minByOrNull { it.current }
+    // Só compara keyshop vs ITAD se as moedas forem compatíveis — comparar USD com BRL
+    // como Double exibiria "Melhor oferta: Keyshop USD 19.99" quando na verdade é mais caro.
+    val keyshopCurrencyCompatible =
+        cheapest == null ||
+            keyshopPrice?.currency == null ||
+            keyshopPrice.currency == cheapest.currency
     val useKeyshop =
         keyshopPrice != null &&
             !ignoreKeyshopFromBestPrice &&
+            keyshopCurrencyCompatible &&
             (cheapest == null || keyshopPrice.currentPrice < cheapest.current)
 
     // A guarda externa em GameDetailContent garante que se chegamos aqui,
@@ -1342,7 +1360,7 @@ private fun SubscriptionsSection(subscriptions: List<GameSubscription>) {
                         Instant
                             .ofEpochMilli(leavingMs)
                             .atZone(ZoneId.systemDefault())
-                            .format(DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault()))
+                            .format(DateTimeFormatter.ofPattern("dd MMM", java.util.Locale("pt", "BR")))
                     Text(
                         text = "Saindo $dateStr",
                         style = MaterialTheme.typography.labelSmall,
@@ -1407,7 +1425,7 @@ private fun BundlesSection(bundles: List<GameBundle>) {
                                 Instant
                                     .ofEpochMilli(expiryMs)
                                     .atZone(ZoneId.systemDefault())
-                                    .format(DateTimeFormatter.ofPattern("dd/MM", Locale.getDefault()))
+                                    .format(DateTimeFormatter.ofPattern("dd/MM", java.util.Locale("pt", "BR")))
                             Text(
                                 text = "até $dateStr",
                                 style = MaterialTheme.typography.labelSmall,
@@ -1578,6 +1596,8 @@ private fun DlcCard(
             contentDescription = name,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
+            placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF080B14)),
+            error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF1A1F2E)),
         )
         // Gradiente escuro
         Box(

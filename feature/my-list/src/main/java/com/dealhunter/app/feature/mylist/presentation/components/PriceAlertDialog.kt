@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,16 +55,19 @@ fun PriceAlertDialog(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var isEnabled by remember { mutableStateOf(currentAlert?.isEnabled ?: true) }
-    var alertType by remember { mutableStateOf(currentAlert?.alertType ?: AlertType.PERCENTAGE) }
+    // rememberSaveable: os campos do formulário sobrevivem à rotação de tela.
+    // A key inclui gameId para resetar corretamente ao abrir outro jogo sem fechar o dialog.
+    var isEnabled by rememberSaveable(gameId) { mutableStateOf(currentAlert?.isEnabled ?: true) }
+    var alertType by rememberSaveable(gameId) { mutableStateOf(currentAlert?.alertType?.name ?: AlertType.PERCENTAGE.name) }
+    val alertTypeEnum = remember(alertType) { AlertType.valueOf(alertType) }
     val initialDiscount =
         currentAlert
             ?.threshold
             ?.takeIf { currentAlert.alertType == AlertType.PERCENTAGE }
             ?.toFloat()
             ?.coerceIn(0f, 100f) ?: 0f
-    var discountSlider by remember { mutableFloatStateOf(initialDiscount) }
-    var priceText by remember {
+    var discountSlider by rememberSaveable(gameId) { mutableFloatStateOf(initialDiscount) }
+    var priceText by rememberSaveable(gameId) {
         mutableStateOf(
             currentAlert
                 ?.threshold
@@ -72,9 +76,12 @@ fun PriceAlertDialog(
                 ?: "",
         )
     }
-    var selectedStoreIds by remember {
-        mutableStateOf(currentAlert?.storeIds?.toSet() ?: emptySet<Int>())
+    // selectedStoreIds: List<Int> é serializável no Compose Saveable (primitivos).
+    // Convertemos para Set apenas nas comparações/operações internas.
+    var selectedStoreIdsList by rememberSaveable(gameId) {
+        mutableStateOf(currentAlert?.storeIds ?: emptyList<Int>())
     }
+    val selectedStoreIds = remember(selectedStoreIdsList) { selectedStoreIdsList.toSet() }
 
     val title =
         if (gameId == null) {
@@ -124,8 +131,8 @@ fun PriceAlertDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     RadioButton(
-                        selected = alertType == AlertType.PERCENTAGE,
-                        onClick = { alertType = AlertType.PERCENTAGE },
+                        selected = alertTypeEnum == AlertType.PERCENTAGE,
+                        onClick = { alertType = AlertType.PERCENTAGE.name },
                         colors = RadioButtonDefaults.colors(selectedColor = CyanAccent),
                     )
                     Text("Desconto mínimo (%)", color = MaterialTheme.colorScheme.onSurface)
@@ -135,15 +142,15 @@ fun PriceAlertDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     RadioButton(
-                        selected = alertType == AlertType.MAX_PRICE,
-                        onClick = { alertType = AlertType.MAX_PRICE },
+                        selected = alertTypeEnum == AlertType.MAX_PRICE,
+                        onClick = { alertType = AlertType.MAX_PRICE.name },
                         colors = RadioButtonDefaults.colors(selectedColor = CyanAccent),
                     )
                     Text("Preço máximo (R$)", color = MaterialTheme.colorScheme.onSurface)
                 }
 
                 // Valor
-                if (alertType == AlertType.PERCENTAGE) {
+                if (alertTypeEnum == AlertType.PERCENTAGE) {
                     Text(
                         "Desconto mínimo: ${discountSlider.toInt()}%",
                         style = MaterialTheme.typography.labelMedium,
@@ -188,11 +195,11 @@ fun PriceAlertDialog(
                     FilterChip(
                         selected = keyshopSelected,
                         onClick = {
-                            selectedStoreIds =
+                            selectedStoreIdsList =
                                 if (keyshopSelected) {
-                                    selectedStoreIds - KEYSHOP_STORE_ID
+                                    selectedStoreIdsList - KEYSHOP_STORE_ID
                                 } else {
-                                    selectedStoreIds + KEYSHOP_STORE_ID
+                                    selectedStoreIdsList + KEYSHOP_STORE_ID
                                 }
                         },
                         label = { Text("Keyshop", style = MaterialTheme.typography.labelSmall) },
@@ -208,11 +215,11 @@ fun PriceAlertDialog(
                         FilterChip(
                             selected = selected,
                             onClick = {
-                                selectedStoreIds =
+                                selectedStoreIdsList =
                                     if (selected) {
-                                        selectedStoreIds - storeIntId
+                                        selectedStoreIdsList - storeIntId
                                     } else {
-                                        selectedStoreIds + storeIntId
+                                        selectedStoreIdsList + storeIntId
                                     }
                             },
                             label = { Text(store.name, style = MaterialTheme.typography.labelSmall) },
@@ -240,7 +247,7 @@ fun PriceAlertDialog(
             TextButton(
                 onClick = {
                     val threshold =
-                        if (alertType == AlertType.PERCENTAGE) {
+                        if (alertTypeEnum == AlertType.PERCENTAGE) {
                             discountSlider.toDouble()
                         } else {
                             priceText.toDoubleOrNull() ?: return@TextButton
@@ -249,7 +256,7 @@ fun PriceAlertDialog(
                     onSave(
                         PriceAlert(
                             gameId = effectiveGameId,
-                            alertType = alertType,
+                            alertType = alertTypeEnum,
                             threshold = threshold,
                             storeIds = selectedStoreIds.toList(),
                             isEnabled = isEnabled,
