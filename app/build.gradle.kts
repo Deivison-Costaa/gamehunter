@@ -14,8 +14,8 @@ android {
         applicationId = "com.dealhunter.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.18.0"
+        versionCode = 19
+        versionName = "1.20.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -71,6 +71,7 @@ dependencies {
 
     // Core AndroidX
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)

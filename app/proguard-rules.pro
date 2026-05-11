@@ -13,12 +13,35 @@
 -keepclasseswithmembers class * {
     @dagger.hilt.android.AndroidEntryPoint <methods>;
 }
+# Hilt-generated component and module classes must survive R8.
+-keep @dagger.hilt.InstallIn class * { *; }
+-keep @dagger.Module class * { *; }
+-keep @dagger.hilt.android.HiltAndroidApp class * { *; }
+
+# ─── Hilt WorkManager (AssistedInject) ────────────────────────────────────────
+# Without these rules, R8 removes the generated AssistedFactory and Hilt modules,
+# causing HiltWorkerFactory to return null → WorkManager falls back to the default
+# factory which cannot instantiate PriceAlertWorker (assisted constructor).
+-keep @androidx.hilt.work.HiltWorker class * { *; }
+-keep class * extends androidx.hilt.work.HiltWorkerFactory { *; }
+-keep @dagger.assisted.AssistedInject class * { *; }
+-keep @dagger.assisted.AssistedFactory class * { *; }
+-keepclassmembers class * {
+    @dagger.assisted.Assisted *;
+    @dagger.assisted.AssistedInject <init>(...);
+}
 
 # ─── Retrofit + OkHttp ───────────────────────────────────────────────────────
 -dontwarn retrofit2.**
 -keep class retrofit2.** { *; }
+# Retrofit interfaces: R8 renames annotated methods, breaking runtime proxy creation.
+-keep,allowobfuscation,allowshrinking interface com.dealhunter.app.**.service.* { *; }
+-keepclassmembers,allowshrinking,allowobfuscation interface * {
+    @retrofit2.http.* <methods>;
+}
 -keepattributes Signature
 -keepattributes Exceptions
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault
 -dontwarn okhttp3.**
 -keep class okhttp3.** { *; }
 -dontwarn okio.**
@@ -31,9 +54,18 @@
 -keepclasseswithmembers class com.dealhunter.app.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+# Keep @Serializable classes and their fields so Json encode/decode works at runtime.
+-keep @kotlinx.serialization.Serializable class com.dealhunter.app.** { *; }
 
 # ─── Room ────────────────────────────────────────────────────────────────────
--keep class * extends androidx.room.RoomDatabase
+# R8 renames Entity/DAO fields → Room SQL column names don't match → SQLiteException.
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Entity class * { *; }
+-keep @androidx.room.Dao class * { *; }
+-keep @androidx.room.Database class * { *; }
+-keep @androidx.room.TypeConverter class * { *; }
+-keepclassmembers @androidx.room.Entity class * { *; }
+-keepclassmembers @androidx.room.TypeConverters class * { *; }
 -dontwarn androidx.room.**
 
 # ─── Media3 (ExoPlayer) ──────────────────────────────────────────────────────
