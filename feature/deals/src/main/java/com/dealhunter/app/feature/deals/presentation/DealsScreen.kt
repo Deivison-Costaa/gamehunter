@@ -52,7 +52,7 @@ fun DealsScreen(
     viewModel: DealsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val deals = uiState.deals.collectAsLazyPagingItems()
+    val deals = viewModel.deals.collectAsLazyPagingItems()
 
     if (uiState.showFilterSheet) {
         FilterBottomSheet(
@@ -60,6 +60,7 @@ fun DealsScreen(
             availableStores = uiState.availableStores,
             onApply = viewModel::onFilterChanged,
             onDismiss = viewModel::onHideFilterSheet,
+            keyshopEnabled = uiState.keyshopEnabled,
         )
     }
 

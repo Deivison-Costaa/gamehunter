@@ -15,11 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,11 +38,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -370,6 +378,102 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(8.dp))
 
+            // ── Lojas e Plataformas section ────────────────────────────────────
+            Text(
+                text = "Lojas e Plataformas",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+
+            // Card expansível — permite ativar/desativar cada plataforma individualmente.
+            var platformExpanded by rememberSaveable { mutableStateOf(false) }
+            val excludedStores = remember {
+                listOf(
+                    "epic" to "Epic Games Store",
+                    "gog" to "GOG",
+                    "ubisoft" to "Ubisoft Connect",
+                    "ea" to "EA App / Origin",
+                    "blizzard" to "Battle.net",
+                    "microsoft" to "Microsoft Store",
+                )
+            }
+            val disabledCount = uiState.disabledStores.size
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+            ) {
+                Column {
+                    // Header — sempre visível, toque expande/recolhe
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { platformExpanded = !platformExpanded }
+                                .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Lojas Ativas",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = if (disabledCount == 0) {
+                                    "Todas as plataformas ativas"
+                                } else {
+                                    "$disabledCount ${if (disabledCount == 1) "plataforma desativada" else "plataformas desativadas"}"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            )
+                        }
+                        Icon(
+                            imageVector = if (platformExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (platformExpanded) "Recolher" else "Expandir",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    // Conteúdo expansível — um toggle por loja
+                    AnimatedVisibility(visible = platformExpanded) {
+                        Column {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
+                            excludedStores.forEach { (key, name) ->
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Switch(
+                                        checked = key !in uiState.disabledStores,
+                                        onCheckedChange = { enabled ->
+                                            // enabled=true → loja visível → não está no set de desativadas
+                                            viewModel.onToggleStore(key, disabled = !enabled)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
             // ── Aparência section ──────────────────────────────────────────────
             // Material You / cores dinâmicas só existem a partir do Android 12 (API 31);
             // em versões anteriores a seção fica oculta pra evitar confusão.
@@ -552,12 +656,14 @@ fun SettingsScreen(
                 if (!uiState.isBatteryOptimizationDisabled) {
                     Button(
                         onClick = {
-                            val intent =
-                                Intent(
-                                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                    Uri.parse("package:${context.packageName}"),
-                                )
-                            context.startActivity(intent)
+                            runCatching {
+                                val intent =
+                                    Intent(
+                                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        Uri.parse("package:${context.packageName}"),
+                                    )
+                                context.startActivity(intent)
+                            }
                         },
                         modifier =
                             Modifier
@@ -590,7 +696,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(
-                text = "GameHunter v1.17.0 — Rastreador de preços de jogos",
+                text = "GameHunter v1.20.0 — Rastreador de preços de jogos",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

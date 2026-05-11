@@ -43,6 +43,7 @@ fun FilterBottomSheet(
     availableStores: List<Store>,
     onApply: (DealsFilter) -> Unit,
     onDismiss: () -> Unit,
+    keyshopEnabled: Boolean = true,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var minDiscount by remember { mutableFloatStateOf(currentFilter.minDiscount.toFloat()) }
@@ -142,18 +143,20 @@ fun FilterBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    // Keyshop sempre disponível (GG.deals)
-                    FilterChip(
-                        selected = "keyshop" in selectedStores,
-                        onClick = {
-                            if ("keyshop" in selectedStores) {
-                                selectedStores.remove("keyshop")
-                            } else {
-                                selectedStores.add("keyshop")
-                            }
-                        },
-                        label = { Text("Keyshop", style = MaterialTheme.typography.labelSmall) },
-                    )
+                    // Chip de Keyshop — só aparece quando GG.deals está habilitado em Settings
+                    if (keyshopEnabled) {
+                        FilterChip(
+                            selected = "keyshop" in selectedStores,
+                            onClick = {
+                                if ("keyshop" in selectedStores) {
+                                    selectedStores.remove("keyshop")
+                                } else {
+                                    selectedStores.add("keyshop")
+                                }
+                            },
+                            label = { Text("Keyshop", style = MaterialTheme.typography.labelSmall) },
+                        )
+                    }
                     availableStores.forEach { store ->
                         FilterChip(
                             selected = store.id in selectedStores,
