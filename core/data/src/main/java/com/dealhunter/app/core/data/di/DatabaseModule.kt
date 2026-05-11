@@ -2,6 +2,7 @@ package com.dealhunter.app.core.data.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dealhunter.app.core.data.database.DealHunterDatabase
@@ -75,16 +76,72 @@ object DatabaseModule {
             }
         }
 
+    // v9: recria 'deals' com FOREIGN KEY(gameId) → games(id) ON DELETE CASCADE.
+    // SQLite não suporta ALTER TABLE ADD FOREIGN KEY, então recriamos a tabela.
+    private val MIGRATION_8_9 =
+        object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE deals_new (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        gameId TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        coverUrl TEXT,
+                        salePrice REAL NOT NULL,
+                        normalPrice REAL NOT NULL,
+                        savings INTEGER NOT NULL,
+                        storeName TEXT NOT NULL,
+                        storeId TEXT NOT NULL,
+                        dealUrl TEXT NOT NULL,
+                        isATL INTEGER NOT NULL DEFAULT 0,
+                        isFree INTEGER NOT NULL DEFAULT 0,
+                        isHot INTEGER NOT NULL DEFAULT 0,
+                        cachedAt INTEGER NOT NULL,
+                        currency TEXT NOT NULL DEFAULT 'BRL',
+                        voucher TEXT,
+                        FOREIGN KEY(gameId) REFERENCES games(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                // Filtra deals órfãos (gameId sem game correspondente) antes de copiar — evita falha de FK.
+                db.execSQL(
+                    """
+                    INSERT INTO deals_new
+                    SELECT d.id, d.gameId, d.title, d.coverUrl, d.salePrice, d.normalPrice,
+                           d.savings, d.storeName, d.storeId, d.dealUrl, d.isATL, d.isFree,
+                           d.isHot, d.cachedAt, d.currency, d.voucher
+                    FROM deals d
+                    WHERE EXISTS (SELECT 1 FROM games g WHERE g.id = d.gameId)
+                    """.trimIndent(),
+                )
+                db.execSQL("DROP TABLE deals")
+                db.execSQL("ALTER TABLE deals_new RENAME TO deals")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_deals_gameId ON deals(gameId)")
+            }
+        }
+
     @Provides
     @Singleton
     fun provideDatabase(
         @ApplicationContext context: Context,
     ): DealHunterDatabase = Room
         .databaseBuilder(context, DealHunterDatabase::class.java, DealHunterDatabase.DB_NAME)
-        // Preserve user data (saved games, price alerts, wishlist) across app updates.
-        // Only destroy on downgrade — schema bumps must come with a Migration.
+        // Preserve user data (saved games, price alerts, wishlist) across app updates a partir de v4.
+        // Para instalações antigas (v1-v3, sem migrations rastreáveis) e downgrade, faz wipe seguro
+        // em vez de crashar.
+        .fallbackToDestructiveMigrationFrom(1, 2, 3)
         .fallbackToDestructiveMigrationOnDowngrade()
-        .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+        .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+        // SQLite não habilita FK constraints por padrão — sem isto, ON DELETE CASCADE
+        // declarado nas entidades (ex.: deals → games) é silenciosamente ignorado.
+        .addCallback(
+            object : RoomDatabase.Callback() {
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    db.execSQL("PRAGMA foreign_keys=ON")
+                }
+            },
+        )
         .build()
 
     @Provides fun provideGameDao(db: DealHunterDatabase): GameDao = db.gameDao()

@@ -38,8 +38,8 @@ import com.dealhunter.app.core.data.database.entity.WishlistEntity
         HltbCacheEntity::class,
         EventCalendarCacheEntity::class,
     ],
-    version = 8,
-    exportSchema = false,
+    version = 9,
+    exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class DealHunterDatabase : RoomDatabase() {

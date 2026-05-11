@@ -4,9 +4,16 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.dealhunter.app.core.data.database.entity.SavedGameEntity
 import kotlinx.coroutines.flow.Flow
+
+data class PriceUpdate(
+    val gameId: String,
+    val pricesJson: String,
+    val updatedAt: Long,
+)
 
 @Dao
 interface SavedGameDao {
@@ -46,6 +53,16 @@ interface SavedGameDao {
         pricesJson: String,
         updatedAt: Long,
     )
+
+    /**
+     * Aplica múltiplas atualizações em uma única transação — evita N transactions
+     * separadas e N notificações ao Flow getAll() (que dispararia recomposição em
+     * cascata em qualquer Composable observando a lista).
+     */
+    @Transaction
+    suspend fun updatePricesBatch(updates: List<PriceUpdate>) {
+        updates.forEach { (gameId, json, ts) -> updatePrices(gameId, json, ts) }
+    }
 
     @Query("UPDATE saved_games SET allTimeLow = :atlJson WHERE gameId = :gameId")
     suspend fun updateAllTimeLow(
