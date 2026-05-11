@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 /** Response from GET /games/info/v2?id=<UUID> */
 @Serializable
 data class ItadGameInfoDto(
-    val id: String,
+    val id: String = "",
     val slug: String = "",
     val title: String = "",
     val type: String = "game",

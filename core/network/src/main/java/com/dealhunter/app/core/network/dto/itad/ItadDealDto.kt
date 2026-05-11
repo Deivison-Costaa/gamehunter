@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 /** Item in the list returned by GET /deals/v2 */
 @Serializable
 data class ItadDealDto(
-    val id: String,
+    val id: String = "",
     val slug: String = "",
     val title: String = "",
     val type: String = "game",

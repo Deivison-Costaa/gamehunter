@@ -2,7 +2,6 @@ package com.dealhunter.app.core.data.repository
 
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
-import com.dealhunter.app.core.network.interceptor.IgdbAuthInterceptor
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.TwitchHelixApiService
@@ -21,7 +20,6 @@ class ApiKeyRepositoryImpl
         private val itadApiService: ItadApiService,
         private val ggDealsApiService: GgDealsApiService,
         private val twitchHelixApiService: TwitchHelixApiService,
-        private val igdbAuthInterceptor: IgdbAuthInterceptor,
     ) : ApiKeyRepository {
         override fun isItadConfigured(): Flow<Boolean> = apiKeyDataStore.getItadKey().map { !it.isNullOrBlank() }
 
@@ -51,10 +49,9 @@ class ApiKeyRepositoryImpl
             clientId: String,
             token: String,
         ) {
+            // O interceptor agora lê snapshot em memória do ApiKeyDataStore, então
+            // saveIgdbCredentials já basta — não precisa propagar manualmente ao interceptor.
             apiKeyDataStore.saveIgdbCredentials(clientId, token)
-            // Mantém o cache em memória do interceptor consistente — sem isso,
-            // requests subsequentes ainda usariam o token antigo até o app reiniciar.
-            igdbAuthInterceptor.updateToken(token)
         }
 
         override fun getIgdbClientId(): Flow<String?> = apiKeyDataStore.getIgdbClientId()
@@ -73,7 +70,6 @@ class ApiKeyRepositoryImpl
             val previousClientId = apiKeyDataStore.getIgdbClientId().first()
             val previousToken = apiKeyDataStore.getIgdbToken().first()
             apiKeyDataStore.saveIgdbCredentials(clientId, token)
-            igdbAuthInterceptor.updateToken(token)
             return try {
                 twitchHelixApiService.getGames("Hades")
                 true
@@ -81,7 +77,6 @@ class ApiKeyRepositoryImpl
                 Timber.w(e, "IGDB credentials validation failed")
                 if (previousClientId != null && previousToken != null) {
                     apiKeyDataStore.saveIgdbCredentials(previousClientId, previousToken)
-                    igdbAuthInterceptor.updateToken(previousToken)
                 }
                 false
             }

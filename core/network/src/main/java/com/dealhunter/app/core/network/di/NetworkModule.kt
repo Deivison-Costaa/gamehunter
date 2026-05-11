@@ -1,9 +1,11 @@
 package com.dealhunter.app.core.network.di
 
+import com.dealhunter.app.core.network.BuildConfig
 import com.dealhunter.app.core.network.interceptor.ApiKeyInterceptor
 import com.dealhunter.app.core.network.interceptor.GgDealsApiKeyInterceptor
 import com.dealhunter.app.core.network.interceptor.HltbBrowserHeadersInterceptor
 import com.dealhunter.app.core.network.interceptor.IgdbAuthInterceptor
+import com.dealhunter.app.core.network.interceptor.IgdbTokenAuthenticator
 import com.dealhunter.app.core.network.interceptor.RateLimitInterceptor
 import com.dealhunter.app.core.network.service.EpicFreeGamesApiService
 import com.dealhunter.app.core.network.service.FreeToGameApiService
@@ -21,6 +23,7 @@ import com.dealhunter.app.core.network.service.SteamChartsApiService
 import com.dealhunter.app.core.network.service.SteamCurrentPlayersApiService
 import com.dealhunter.app.core.network.service.SteamStoreApiService
 import com.dealhunter.app.core.network.service.TwitchHelixApiService
+import com.dealhunter.app.core.network.service.TwitchOAuthApiService
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -31,12 +34,18 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
+    private const val CONNECT_TIMEOUT_S = 10L
+    private const val READ_TIMEOUT_S = 15L
+    private const val WRITE_TIMEOUT_S = 15L
+    private const val CALL_TIMEOUT_S = 30L
+
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -44,10 +53,41 @@ object NetworkModule {
             coerceInputValues = true
         }
 
+    /**
+     * Timeouts padronizados. Default do OkHttp é 10s para connect/read/write e
+     * **0 (infinito)** para callTimeout — pode pendurar requests por minutos em
+     * redes ruins. Aplicado a todos os clientes.
+     */
+    private fun OkHttpClient.Builder.withDefaultTimeouts(): OkHttpClient.Builder =
+        connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
+            .readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS)
+            .writeTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS)
+            .callTimeout(CALL_TIMEOUT_S, TimeUnit.SECONDS)
+
+    /**
+     * Logging interceptor:
+     *  - Em release: nível NONE (evita custo + vazamento).
+     *  - Em debug: BASIC, mas com query params sensíveis e headers de auth redacted —
+     *    URLs ITAD/GG.deals incluem `?key=<API_KEY>` que iriam para logcat/bug reports.
+     */
+    /**
+     * Em release: NONE (sem custo de serialização e sem risco de vazar dados em logs).
+     * Em debug: BASIC com headers sensíveis redacted. Query params com API keys ainda
+     * aparecem em debug — aceitável em desenvolvimento. Em release, como o nível é NONE,
+     * nenhuma URL é logada.
+     */
     @Provides
     @Singleton
     fun provideLoggingInterceptor(): HttpLoggingInterceptor = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BASIC
+        level =
+            if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BASIC
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
+        redactHeader("Authorization")
+        redactHeader("Client-ID")
+        redactHeader("X-API-Key")
     }
 
     // ── ITAD ──────────────────────────────────────────────────────────────────
@@ -61,6 +101,7 @@ object NetworkModule {
         loggingInterceptor: HttpLoggingInterceptor,
     ): OkHttpClient = OkHttpClient
         .Builder()
+        .withDefaultTimeouts()
         .addInterceptor(apiKeyInterceptor)
         .addInterceptor(rateLimitInterceptor)
         .addInterceptor(loggingInterceptor)
@@ -85,6 +126,7 @@ object NetworkModule {
     @Named("rawg")
     fun provideRawgOkHttpClient(loggingInterceptor: HttpLoggingInterceptor): OkHttpClient = OkHttpClient
         .Builder()
+        .withDefaultTimeouts()
         .addInterceptor(loggingInterceptor)
         .build()
 
@@ -107,10 +149,13 @@ object NetworkModule {
     @Named("igdb")
     fun provideIgdbOkHttpClient(
         igdbAuthInterceptor: IgdbAuthInterceptor,
+        igdbTokenAuthenticator: IgdbTokenAuthenticator,
         loggingInterceptor: HttpLoggingInterceptor,
     ): OkHttpClient = OkHttpClient
         .Builder()
+        .withDefaultTimeouts()
         .addInterceptor(igdbAuthInterceptor)
+        .authenticator(igdbTokenAuthenticator)
         .addInterceptor(loggingInterceptor)
         .build()
 
@@ -126,20 +171,46 @@ object NetworkModule {
         .build()
         .create(IgdbApiService::class.java)
 
+    // ── Twitch OAuth (id.twitch.tv) ───────────────────────────────────────────
+    // Cliente próprio sem authenticator (evita recursão no refresh).
+
+    @Provides
+    @Singleton
+    @Named("twitchOAuth")
+    fun provideTwitchOAuthOkHttpClient(loggingInterceptor: HttpLoggingInterceptor): OkHttpClient = OkHttpClient
+        .Builder()
+        .withDefaultTimeouts()
+        .addInterceptor(loggingInterceptor)
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideTwitchOAuthApiService(
+        @Named("twitchOAuth") client: OkHttpClient,
+    ): TwitchOAuthApiService = Retrofit
+        .Builder()
+        .baseUrl("https://id.twitch.tv/")
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(TwitchOAuthApiService::class.java)
+
     // ── Twitch Helix ──────────────────────────────────────────────────────────
-    // Reusa IgdbAuthInterceptor: Helix exige exatamente os mesmos headers
-    // (Client-ID + Authorization: Bearer) que a IGDB já injeta. Token OAuth
-    // Twitch é compartilhado entre IGDB e Helix.
+    // Reusa IgdbAuthInterceptor + Authenticator: Helix exige exatamente os mesmos
+    // headers que a IGDB já injeta.
 
     @Provides
     @Singleton
     @Named("twitchHelix")
     fun provideTwitchHelixOkHttpClient(
         igdbAuthInterceptor: IgdbAuthInterceptor,
+        igdbTokenAuthenticator: IgdbTokenAuthenticator,
         loggingInterceptor: HttpLoggingInterceptor,
     ): OkHttpClient = OkHttpClient
         .Builder()
+        .withDefaultTimeouts()
         .addInterceptor(igdbAuthInterceptor)
+        .authenticator(igdbTokenAuthenticator)
         .addInterceptor(loggingInterceptor)
         .build()
 
@@ -162,6 +233,7 @@ object NetworkModule {
     @Named("steam")
     fun provideSteamOkHttpClient(loggingInterceptor: HttpLoggingInterceptor): OkHttpClient = OkHttpClient
         .Builder()
+        .withDefaultTimeouts()
         .addInterceptor(loggingInterceptor)
         .build()
 
@@ -187,6 +259,7 @@ object NetworkModule {
         loggingInterceptor: HttpLoggingInterceptor,
     ): OkHttpClient = OkHttpClient
         .Builder()
+        .withDefaultTimeouts()
         .addInterceptor(rateLimitInterceptor)
         .addInterceptor(loggingInterceptor)
         .build()
@@ -214,6 +287,7 @@ object NetworkModule {
         loggingInterceptor: HttpLoggingInterceptor,
     ): OkHttpClient = OkHttpClient
         .Builder()
+        .withDefaultTimeouts()
         .addInterceptor(ggDealsApiKeyInterceptor)
         .addInterceptor(rateLimitInterceptor)
         .addInterceptor(loggingInterceptor)
@@ -241,6 +315,7 @@ object NetworkModule {
         loggingInterceptor: HttpLoggingInterceptor,
     ): OkHttpClient = OkHttpClient
         .Builder()
+        .withDefaultTimeouts()
         .addInterceptor(hltbBrowserHeadersInterceptor)
         .addInterceptor(loggingInterceptor)
         .build()
@@ -264,6 +339,7 @@ object NetworkModule {
     @Named("default")
     fun provideDefaultOkHttpClient(loggingInterceptor: HttpLoggingInterceptor): OkHttpClient = OkHttpClient
         .Builder()
+        .withDefaultTimeouts()
         .addInterceptor(loggingInterceptor)
         .build()
 
