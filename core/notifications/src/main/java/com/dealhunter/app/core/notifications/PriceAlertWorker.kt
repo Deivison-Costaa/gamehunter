@@ -10,8 +10,11 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
+import com.dealhunter.app.core.data.database.dao.PriceUpdate
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
 import com.dealhunter.app.core.data.database.entity.AlertLogEntity
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.KEYSHOP_STORE_ID
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
@@ -53,6 +56,7 @@ class PriceAlertWorker
         private val alertLogDao: AlertLogDao,
         private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase,
         private val notifier: PriceAlertNotifier,
+        private val userPreferences: UserPreferencesDataStore,
     ) : CoroutineWorker(context, params) {
         companion object {
             const val KEY_BYPASS_DEDUP = "bypass_dedup"
@@ -82,6 +86,17 @@ class PriceAlertWorker
             .build()
 
         override suspend fun doWork(): Result = runCatching {
+            // Cap de tentativas: evita retry infinito em outage prolongado da API.
+            if (runAttemptCount >= 5) {
+                Timber.w("PriceAlertWorker: máximo de tentativas atingido, desistindo")
+                return Result.success()
+            }
+            // Promove a foreground imediatamente — Android 14+ encerra workers longos
+            // que não estejam em foreground. Com centenas de jogos, este worker pode
+            // ultrapassar o limite de execução em background (~10 min).
+            setForeground(getForegroundInfo())
+            // Lê preferências de lojas habilitadas uma única vez por execução do worker.
+            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             val bypassDedup = inputData.getBoolean(KEY_BYPASS_DEDUP, false)
             val allGames = savedGameDao.getAllOnce()
             if (allGames.isEmpty()) {
@@ -139,18 +154,19 @@ class PriceAlertWorker
                                     ids = batch,
                                 )
 
+                            val priceUpdates = mutableListOf<PriceUpdate>()
+                            val now = System.currentTimeMillis()
                             for (priceDto in prices) {
                                 val alert = effectiveAlerts[priceDto.id] ?: continue
                                 val freshPrices =
                                     priceDto
                                         .toPriceList()
                                         .filter { p ->
-                                            !p.storeName.contains("Epic", ignoreCase = true) &&
-                                                (p.drm.isEmpty() || p.drm.contains("Steam", ignoreCase = true))
+                                            isShopAllowed(p.storeName, p.drm, disabledStores)
                                         }
 
                                 if (freshPrices.isNotEmpty()) {
-                                    savedGameDao.updatePrices(priceDto.id, serializePrices(freshPrices), System.currentTimeMillis())
+                                    priceUpdates += PriceUpdate(priceDto.id, serializePrices(freshPrices), now)
                                 }
 
                                 if (priceDto.id in recentlyNotified) continue
@@ -175,6 +191,9 @@ class PriceAlertWorker
                                         currency = bestDeal.currency,
                                     )
                             }
+                            if (priceUpdates.isNotEmpty()) {
+                                savedGameDao.updatePricesBatch(priceUpdates)
+                            }
                         }.onFailure { Timber.e(it, "Erro ao verificar preços para batch $batch") }
                     }
                 }
@@ -194,6 +213,8 @@ class PriceAlertWorker
                                 vouchers = true,
                                 ids = batch,
                             )
+                        val priceUpdates = mutableListOf<PriceUpdate>()
+                        val now = System.currentTimeMillis()
                         for (priceDto in batchPrices) {
                             val freshPrices =
                                 priceDto.toPriceList().filter { p ->
@@ -201,42 +222,42 @@ class PriceAlertWorker
                                         (p.drm.isEmpty() || p.drm.contains("Steam", ignoreCase = true))
                                 }
                             if (freshPrices.isNotEmpty()) {
-                                savedGameDao.updatePrices(priceDto.id, serializePrices(freshPrices), System.currentTimeMillis())
+                                priceUpdates += PriceUpdate(priceDto.id, serializePrices(freshPrices), now)
                             }
                         }
+                        if (priceUpdates.isNotEmpty()) savedGameDao.updatePricesBatch(priceUpdates)
                     }.onFailure { Timber.e(it, "Erro ao atualizar preços para batch sem alertas") }
                 }
             }
 
-            // 3) Atualizar allTimeLow de todos os jogos
-            runCatching {
-                val allIds = allGames.map { it.gameId }
-                val historyLows =
-                    allIds.chunked(BATCH_SIZE).flatMap { chunk ->
-                        itadApiService.getHistoryLow(ids = chunk)
+            // 3) Atualizar allTimeLow de todos os jogos — processar por batch para evitar OOM
+            val allIds = allGames.map { it.gameId }
+            allIds.chunked(BATCH_SIZE).forEach { chunk ->
+                runCatching {
+                    val historyLows = itadApiService.getHistoryLow(ids = chunk)
+                    for (hl in historyLows) {
+                        val low = hl.low ?: continue
+                        val dateMs =
+                            try {
+                                java.time.Instant
+                                    .parse(low.timestamp)
+                                    .toEpochMilli()
+                            } catch (_: Exception) {
+                                0L
+                            }
+                        val atlJson =
+                            Json.encodeToString(
+                                mapOf(
+                                    "price" to low.price.amount.toString(),
+                                    "date" to dateMs.toString(),
+                                    "storeName" to low.shop.name,
+                                    "cut" to low.cut.toString(),
+                                ),
+                            )
+                        savedGameDao.updateAllTimeLow(hl.id, atlJson)
                     }
-                for (hl in historyLows) {
-                    val low = hl.low ?: continue
-                    val dateMs =
-                        try {
-                            java.time.Instant
-                                .parse(low.timestamp)
-                                .toEpochMilli()
-                        } catch (_: Exception) {
-                            0L
-                        }
-                    val atlJson =
-                        Json.encodeToString(
-                            mapOf(
-                                "price" to low.price.amount.toString(),
-                                "date" to dateMs.toString(),
-                                "storeName" to low.shop.name,
-                                "cut" to low.cut.toString(),
-                            ),
-                        )
-                    savedGameDao.updateAllTimeLow(hl.id, atlJson)
-                }
-            }.onFailure { Timber.w(it, "Erro ao atualizar allTimeLow") }
+                }.onFailure { Timber.w(it, "Erro ao atualizar allTimeLow para batch $chunk") }
+            }
 
             // 4) Enviar notificações dos matches encontrados
             if (allMatches.isNotEmpty()) {
@@ -276,6 +297,12 @@ class PriceAlertWorker
             keyshopCurrency: String?,
         ): List<Price> {
             val kp = keyshopPrice ?: return this
+            // Só adiciona preço do keyshop à lista de comparação se a moeda for compatível
+            // com os preços regulares — comparar USD com BRL como Double causaria alertas
+            // disparando no preço errado (ex.: MAX_PRICE=50 BRL vs keyshop=19.99 USD).
+            val regularCurrency = firstOrNull()?.currency ?: "BRL"
+            val ksoCurrency = keyshopCurrency ?: "BRL"
+            if (ksoCurrency != regularCurrency) return this
             val cheapestRegular = minByOrNull { it.current }?.regular ?: 0.0
             val regular =
                 if (cheapestRegular > 0) {

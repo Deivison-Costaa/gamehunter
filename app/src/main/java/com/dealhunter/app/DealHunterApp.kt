@@ -4,18 +4,17 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.dealhunter.app.core.data.database.DatabaseCleanup
-import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
+import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.notifications.PriceAlertNotificationChannel
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
-import com.dealhunter.app.core.notifications.PriceMonitorService
 import com.dealhunter.app.shortcuts.RecentGameShortcutUpdater
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -29,7 +28,7 @@ class DealHunterApp :
 
     @Inject lateinit var databaseCleanup: DatabaseCleanup
 
-    @Inject lateinit var notificationConfigDataStore: NotificationConfigDataStore
+    @Inject lateinit var apiKeyDataStore: ApiKeyDataStore
 
     @Inject lateinit var priceAlertScheduler: PriceAlertScheduler
 
@@ -52,13 +51,18 @@ class DealHunterApp :
             Timber.plant(Timber.DebugTree())
         }
         PriceAlertNotificationChannel.createChannel(this)
-        // Alarme sempre agendado (notificações + cache)
-        appScope.launch { priceAlertScheduler.schedule() }
-        // Foreground service só se o usuário quiser manter processo vivo
+        // warmup() é aguardado antes de schedule() e de qualquer ViewModel que possa
+        // disparar requests de rede — interceptors leem snapshot em memória e retornam
+        // null enquanto o warmup não completar, causando 401 no primeiro launch.
         appScope.launch {
-            val pushEnabled = notificationConfigDataStore.isPushEnabled().first()
-            if (pushEnabled) PriceMonitorService.start(this@DealHunterApp)
+            apiKeyDataStore.warmup()
+            // Alarme agendado após warmup para que getSchedule() já tenha credenciais
+            // disponíveis caso precise delas; encapsula IOException de DataStore.
+            runCatching { priceAlertScheduler.schedule() }
+                .onFailure { Timber.e(it, "DealHunterApp: falha ao agendar alarme") }
         }
+        // PriceMonitorService é iniciado pela MainActivity quando o app está em foreground —
+        // evita ForegroundServiceStartNotAllowedException ao reiniciar processo em background.
         appScope.launch { databaseCleanup.pruneOldData() }
         // Mantém o atalho dinâmico do jogo mais recente da Minha Lista em sincronia.
         // distinctUntilChanged em (gameId, title) ignora updates de pricesUpdatedAt.
@@ -67,6 +71,7 @@ class DealHunterApp :
                 .getSavedGames()
                 .map { it.firstOrNull() }
                 .distinctUntilChanged { a, b -> a?.gameId == b?.gameId && a?.title == b?.title }
+                .catch { Timber.e(it, "DealHunterApp: erro no flow de shortcuts") }
                 .collect { recentGameShortcutUpdater.update(it) }
         }
     }

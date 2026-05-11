@@ -20,7 +20,7 @@ class PriceAlertNotifier
         @ApplicationContext private val context: Context,
     ) {
         private companion object {
-            const val NOTIFICATION_ID = 1001
+            const val NOTIFICATION_ID_TEST = 1002
         }
 
         private val notificationManager =
@@ -37,7 +37,7 @@ class PriceAlertNotifier
                     .setAutoCancel(true)
                     .build()
 
-            notificationManager.notify(NOTIFICATION_ID + 1, notification)
+            notificationManager.notify(NOTIFICATION_ID_TEST, notification)
         }
 
         fun notifyDeals(matches: List<MatchingDeal>) {
@@ -60,17 +60,20 @@ class PriceAlertNotifier
                     matches.joinToString(" · ") { it.gameTitle }
                 }
 
-            // Deep link: lista se múltiplos, jogo específico se único
+            // Deep link: lista se múltiplos, jogo específico se único.
+            // requestCode derivado do URI garante PendingIntents distintos por destino —
+            // evita que múltiplas notificações simultâneas sobrescrevam o intent uma da outra.
             val deepLink =
                 if (isSingle) {
                     Uri.parse("dealHunter://game/${first.gameId}")
                 } else {
                     Uri.parse("dealHunter://my-list")
                 }
+            val notificationId = deepLink.toString().hashCode().let { if (it == Int.MIN_VALUE) 0 else Math.abs(it) }
             val pendingIntent =
                 PendingIntent.getActivity(
                     context,
-                    NOTIFICATION_ID,
+                    notificationId,
                     Intent(Intent.ACTION_VIEW, deepLink).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     },
@@ -111,15 +114,17 @@ class PriceAlertNotifier
                     .setAutoCancel(true)
                     .build()
 
-            notificationManager.notify(NOTIFICATION_ID, notification)
+            notificationManager.notify(notificationId, notification)
         }
 
         private fun formatPrice(
             amount: Double,
             currency: String,
         ): String = if (currency == "BRL") {
-            "R$ ${"%.2f".format(amount).replace('.', ',')}"
+            // BRL sempre usa vírgula decimal: "R$ 19,99"
+            "R$ ${String.format(java.util.Locale.US, "%.2f", amount).replace('.', ',')}"
         } else {
-            "$currency ${"%.2f".format(amount)}"
+            // Demais moedas usam ponto decimal padrão internacional: "USD 19.99"
+            "$currency ${String.format(java.util.Locale.US, "%.2f", amount)}"
         }
     }

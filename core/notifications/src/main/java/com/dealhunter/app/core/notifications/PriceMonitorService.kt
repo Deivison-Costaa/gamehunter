@@ -44,7 +44,11 @@ class PriceMonitorService : Service() {
         startId: Int,
     ): Int {
         Timber.d("PriceMonitorService: onStartCommand")
-        return START_STICKY
+        // START_NOT_STICKY: o sistema NÃO reinicia o service após kill.
+        // O service é iniciado pela MainActivity.onStart() enquanto o usuário usa o app.
+        // START_STICKY causava loop de crashes em Android 12+ ao tentar reiniciar com o
+        // processo em background (ForegroundServiceStartNotAllowedException).
+        return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

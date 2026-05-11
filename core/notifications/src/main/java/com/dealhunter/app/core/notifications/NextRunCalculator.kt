@@ -8,38 +8,33 @@ import java.time.temporal.TemporalAdjusters
 object NextRunCalculator {
     /**
      * Calcula quantos milissegundos faltam a partir de [now] até o próximo instante-alvo
-     * definido por [schedule]. O resultado é sempre ≥ 1 segundo (garante progresso).
+     * definido por [schedule]. O target é sempre estritamente no futuro — se o horário
+     * configurado já passou (ou é exatamente agora), avança para o próximo ciclo.
      */
     fun computeDelayMillis(
         now: ZonedDateTime,
         schedule: NotificationSchedule,
     ): Long {
-        // Grace period: se o alvo passou há menos de 2 minutos, considera ainda válido para hoje
-        // (evita que pressionar OK exatamente no horário empurre para amanhã)
-        val graceCutoff = now.minusMinutes(2)
         val target =
             when (schedule.mode) {
                 NotificationMode.DAILY -> {
-                    val candidate =
+                    val today =
                         now
                             .toLocalDate()
                             .atTime(schedule.hour, schedule.minute)
                             .atZone(now.zone)
-                    if (candidate.isBefore(graceCutoff)) candidate.plusDays(1) else candidate
+                    if (today.isAfter(now)) today else today.plusDays(1)
                 }
                 NotificationMode.WEEKLY -> {
-                    val candidateDate =
+                    val candidate =
                         now
                             .toLocalDate()
                             .with(TemporalAdjusters.nextOrSame(schedule.weekday))
-                    val candidate =
-                        candidateDate
                             .atTime(schedule.hour, schedule.minute)
                             .atZone(now.zone)
-                    if (candidate.isBefore(graceCutoff)) candidate.plusWeeks(1) else candidate
+                    if (candidate.isAfter(now)) candidate else candidate.plusWeeks(1)
                 }
             }
-        val delayMs = target.toInstant().toEpochMilli() - now.toInstant().toEpochMilli()
-        return maxOf(delayMs, 1_000L)
+        return target.toInstant().toEpochMilli() - now.toInstant().toEpochMilli()
     }
 }
