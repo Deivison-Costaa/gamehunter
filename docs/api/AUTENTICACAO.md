@@ -1,7 +1,7 @@
 # Autenticação e Gerenciamento de API Keys — GameHunter
 
 **Mecanismo principal:** API Keys para serviços externos (não há autenticação de usuário no app)  
-**Última atualização:** 24/04/2026
+**Última atualização:** 11/05/2026
 
 ---
 
@@ -31,7 +31,8 @@ A chave ITAD é obrigatória para o funcionamento das telas de preços e deals. 
 | `itad_key` | IsThereAnyDeal | **Sim** | [isthereanydeal.com/dev/](https://isthereanydeal.com/dev/) |
 | `rawg_key` | RAWG | Não | [rawg.io/apidocs](https://rawg.io/apidocs) |
 | `igdb_client_id` | IGDB / Twitch | Não | [dev.twitch.tv](https://dev.twitch.tv/console/apps) |
-| `igdb_token` | IGDB / Twitch | Não | OAuth Client Credentials (`id.twitch.tv/oauth2/token`) |
+| `igdb_client_secret` | IGDB / Twitch | Não | Mesmo app do Client ID — habilita renovação automática de token |
+| `igdb_token` | IGDB / Twitch | Não | OAuth Client Credentials (`id.twitch.tv/oauth2/token`) — renovado automaticamente se `igdb_client_secret` estiver configurado |
 | `steam_key` | Steam Web API | Não | [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey) |
 | `gg_deals_key` | GG.deals (keyshops) | Não | [gg.deals](https://gg.deals/) |
 
@@ -54,7 +55,9 @@ As chaves são armazenadas em `EncryptedSharedPreferences` (biblioteca `androidx
 - `ApiKeyProviderImpl.kt` — `core/data/src/main/java/com/dealhunter/app/core/data/network/ApiKeyProviderImpl.kt`
 - Interface `ApiKeyProvider` — `core/network/src/main/java/com/dealhunter/app/core/network/ApiKeyProvider.kt`
 
-As chaves também são mantidas em `MutableStateFlow` em memória para reatividade imediata na UI (ex: tela de configurações mostra se a chave está configurada).
+As chaves são mantidas em `MutableStateFlow` em memória para reatividade imediata na UI. **Warmup pattern**: `ApiKeyDataStore.warmup()` é chamado em `DealHunterApp.onCreate()` antes de qualquer request de rede; carrega os valores do `EncryptedSharedPreferences` nos StateFlows via `Dispatchers.IO`. Interceptors HTTP usam `getXxxSync()` que retorna o valor em memória — se warmup ainda não completou, fazem fallback lendo `prefs` diretamente na thread do OkHttp dispatcher (thread-safe via `lazy {}` sincronizado do Kotlin).
+
+**Token Twitch auto-renovado**: `IgdbTokenAuthenticator` (OkHttp `Authenticator`) detecta resposta 401 e chama `TwitchOAuthApiService.fetchToken(clientId, clientSecret)` para renovar automaticamente o token expirado (~60 dias). Usa `AtomicBoolean` CAS para que apenas um thread faça o refresh; os demais retornam imediatamente com o token atual. Requer `igdb_client_secret` configurado pelo usuário.
 
 ---
 

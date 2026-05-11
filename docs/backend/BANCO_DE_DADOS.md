@@ -2,8 +2,10 @@
 
 **SGBD:** SQLite via Room 2.6.1  
 **Arquivo do banco:** `dealhunter.db` (diretório privado do app)  
-**Versão atual:** 6  
-**Última atualização:** 24/04/2026
+**Versão atual:** 9  
+**exportSchema:** `true` — JSONs em `core/data/schemas/`  
+**FK constraints:** habilitados via `PRAGMA foreign_keys=ON` em `RoomDatabase.Callback.onOpen`  
+**Última atualização:** 11/05/2026
 
 ---
 
@@ -325,29 +327,20 @@ Room cria índices automaticamente para PKs. Índices adicionais relevantes:
 ## Migrations
 
 **Ferramenta:** Room Migrations (manual)  
-**Localização das migrations:** Implementadas em `DealHunterDatabase.kt`  
-**`exportSchema`:** `false` — schemas não são exportados para JSON
-
-> ⚠️ **Atenção:** Como `exportSchema = false`, não há arquivos de migration versionados automaticamente. Ao incrementar a versão do banco, é necessário fornecer um objeto `Migration(oldVersion, newVersion)` manualmente ou usar `fallbackToDestructiveMigration()` (apaga todos os dados).
-
-```kotlin
-// Exemplo de migration manual entre versões
-val MIGRATION_3_4 = object : Migration(3, 4) {
-    override fun migrate(database: SupportSQLiteDatabase) {
-        // Adicionar nova coluna
-        database.execSQL("ALTER TABLE games ADD COLUMN screenshotUrls TEXT")
-    }
-}
-```
+**Localização das migrations:** `DatabaseModule.kt` em `core/data/src/main/java/.../di/`  
+**`exportSchema`:** `true` — schemas JSON versionados em `core/data/schemas/`  
+**Fallback:** `fallbackToDestructiveMigrationFrom(1, 2, 3)` — instalações muito antigas (v1-v3) têm o banco recriado; v4+ sempre têm migration explícita.
 
 ### Histórico de migrations
 
 | De → Para | Data | Mudança |
 |---|---|---|
+| v1-v3 → qualquer | — | Wipe destrutivo (instalações muito antigas sem migrations rastreáveis) |
 | v4 → v5 | 2026-04-18 | `saved_games`: adição das colunas `keyshopPrice REAL` e `keyshopCurrency TEXT` (preços de keyshops GG.deals) |
 | v5 → v6 | 2026-04-18 | `saved_games`: adição da coluna `ignoreKeyshopFromBestPrice INTEGER NOT NULL DEFAULT 0` (opt-out de keyshop por jogo) |
-| v6 → v7 | 2026-04-27 | `hltb_cache`: criação da tabela (cache de tempos do HowLongToBeat — feature opt-in B.3, v1.9.0). PK = `queryNorm`. Tabelas existentes intactas |
-| v7 → v8 | 2026-04-28 | `event_calendar_cache`: criação da tabela (cache do JSON do calendário de promoções — feature C.12 PR2, v1.11.0). PK = `cacheKey`. TTL 24h. Tabelas existentes intactas |
+| v6 → v7 | 2026-04-27 | `hltb_cache`: criação da tabela (cache de tempos do HowLongToBeat). PK = `queryNorm`. Tabelas existentes intactas |
+| v7 → v8 | 2026-04-28 | `event_calendar_cache`: criação da tabela (cache do JSON do calendário de promoções). PK = `cacheKey`. TTL 24h. Tabelas existentes intactas |
+| v8 → v9 | 2026-05-11 | `deals`: recriação da tabela com `FOREIGN KEY(gameId) REFERENCES games(id) ON DELETE CASCADE`. Deals órfãos (sem game correspondente) são descartados na migration. Índice `index_deals_gameId` criado. |
 
 ---
 

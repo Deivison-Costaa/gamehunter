@@ -13,6 +13,102 @@
 
 ---
 
+## [v1.20.0] — 2026-05-11
+
+### Adicionado
+- **Filtro de lojas por plataforma — menu expansível em Configurações**: seção "Lojas e Plataformas" com card expansível mostrando 6 toggles individuais (Epic Games Store, GOG, Ubisoft Connect, EA App / Origin, Battle.net, Microsoft Store). Modelo **opt-out**: todas as lojas visíveis por padrão, o usuário desativa individualmente as que não quer ver. Header dinâmico indica quantas estão desativadas.
+- **Correspondência por DRM em vez de nome de loja**: os toggles controlam o *tipo de DRM*, não só o nome da loja. Ex.: toggle GOG inclui qualquer loja com "GOG Galaxy" DRM, não apenas lojas chamadas "GOG". Lojas com DRM de plataforma desconhecida (Humble, itch.io) ficam visíveis por padrão.
+- **Filtro de loja no Deals — Opção 1 (melhor preço)**: ao filtrar por uma loja específica (ex: Humble Store), apenas jogos onde aquela loja tem o menor preço são exibidos. Para cada página de resultados, busca todos os preços via `games/prices/v3` e exclui jogos onde outra loja ou keyshop é mais barato.
+- **`StoreFilterUtil.kt`** (novo): funções centralizadas `isShopAllowed(shopName, drmName, disabledStores)` e `isStoreNameAllowed(storeName, disabledStores)` usadas em `GameRepositoryImpl`, `DealsPagingSource`, `PopularDealsPagingSource` e `PriceAlertWorker`.
+
+### Alterado
+- Modelo de dados: `epicEnabled: Boolean` + `nonSteamPlatformsEnabled: Boolean` substituídos por `disabledStores: Set<String>` em `DealsFilter`, `DealsUiState`, `SettingsUiState` e `UserPreferencesDataStore` (key `"disabled_stores"`).
+- `FilterBottomSheet` de Deals agora recebe `keyshopEnabled: Boolean` — o chip "Keyshop" só aparece quando GG.deals está habilitado em Settings.
+- `DealsViewModel`: `availableStores` agora é atualizado reativamente quando as configurações de plataforma mudam (sem nova chamada de rede). `keyshopEnabled` adicionado ao `DealsUiState` e observado para remover "keyshop" dos filtros ativos quando desativado.
+- `versionCode` 18 → 19, `versionName` 1.19.0 → 1.20.0.
+
+### Corrigido
+- **Offers de keyshop aparecendo ao filtrar por loja específica**: `enrichWithKeyshop` rodava antes do filtro de loja e substituía `storeName = "Keyshop"` mesmo quando o usuário tinha selecionado uma loja diferente. Agora a substituição é usada para detectar se keyshop ganhou, e `filterToStoreLeader` exclui esses deals.
+- **Lojas desativadas em Settings continuavam aparecendo no seletor de lojas do Deals**: `loadStores()` era chamado apenas no `init`; agora `availableStores` é re-filtrado sempre que `disabledStores` muda.
+
+---
+
+## [v1.19.0] — 2026-05-11
+
+### Adicionado
+- **Filtro de plataformas configurável em Configurações** (nova seção "Lojas e Plataformas"): dois toggles permitem incluir **Epic Games Store** e **Outras plataformas** (GOG, Ubisoft Connect, EA App, Battle.net, Microsoft Store) nos resultados de deals, detalhe de jogo e alertas de preço. Por padrão ambos permanecem desativados, preservando o comportamento anterior (apenas Steam/DRM-free).
+- **Token IGDB auto-renovado**: `IgdbTokenAuthenticator` detecta resposta 401 e renova o token Twitch OAuth automaticamente via `TwitchOAuthApiService` (endpoint `id.twitch.tv/oauth2/token`). Requer `igdb_client_secret` salvo nas configurações de API keys. Resolve o problema de trailers e streams que param de aparecer após ~60 dias de inatividade.
+- **Splash Screen nativa Android 12+** via `core-splashscreen` API. Tema `Theme.DealHunter.Splash` com fundo `#080B14` e ícone do launcher.
+
+### Corrigido — Crashes e Estabilidade
+- **Loop de crashes "apresenta falhas contínuas"**: `PriceMonitorService` era iniciado de coroutine em `DealHunterApp.onCreate()` com o processo em background, lançando `ForegroundServiceStartNotAllowedException`. Corrigido: service agora usa `START_NOT_STICKY` e é iniciado apenas de `MainActivity.onStart()`.
+- **Alarme de alertas disparando em horário errado / a cada 1 segundo**: `NextRunCalculator` com grace period invertido produzia `delayMs` negativo clampado para 1 s, causando loop de re-agendamento. Lógica reescrita para garantir target sempre estritamente no futuro.
+- **Alarmes perdidos após atualização do app**: `BootReceiver` agora escuta `MY_PACKAGE_REPLACED` (Android cancela todos os alarmes em cada update).
+- **`runBlocking` em receptores BroadcastReceiver**: `PriceAlertAlarmReceiver` e `BootReceiver` usavam `runBlocking` no main thread (risco de ANR). Substituído por `goAsync()` + `CoroutineScope(IO)`.
+- **Race condition no cold start**: interceptors de API liam credenciais via `runBlocking` em cada request HTTP. Refatorados para usar snapshot síncrono em memória (`getXxxSync()`); `ApiKeyDataStore.warmup()` é chamado antes de qualquer request de rede.
+- **Navegação com `gameId` inválido**: deep link `dealHunter://game/` (sem path) lançava `IllegalArgumentException` no Navigation. `navArgument("gameId")` agora tem `nullable = true`; `GameDetailViewModel` exibe estado de erro em vez de crashar.
+- **`DealsViewModel._filtersFlow`**: toggle de keyshop/plataformas não atualizava a lista. `StateFlow` deduplica por equals — substituído por `Pair<revision, filter>` com `AtomicInteger` para forçar re-emissão.
+- **`toggleSave` duplicado**: botão "Salvar" voltava para estado "não salvo" se operações secundárias falhavam, mas o jogo já estava no DB. `isSaved = true` agora é definido logo após o insert principal.
+- **Busca mostrando "nenhum resultado"** após restauração de processo: query restaurada do `SavedStateHandle` não deveria disparar busca automática. `SearchViewModel` usa `combine(query, hasUserInteracted)` para evitar o falso negativo.
+- **`checkIfSaved` desatualizado**: botão Bookmark no GameDetail mostrava estado obsoleto ao voltar de outra tela. Agora observa `getSavedGames()` de forma reativa via `distinctUntilChanged`.
+- **Badge "GRÁTIS" falsa em jogos sem dados de preço**: exige `cut == 100` além de `price == 0.0`.
+- **Comparação de moeda cruzada** (keyshop USD vs ITAD BRL): `BestOfferCard`, `SavedGameCard`, sort da MyList, `PriceAlertWorker.withKeyshop` e `MyListViewModel.pricesWithKeyshop` agora verificam compatibilidade de moeda antes de comparar.
+- **Formatação de moeda em notificações**: `"%.2f".format(amount)` usava locale do device; substituído por `String.format(Locale.US, ...)`.
+- **HomeScreen: seções sumindo silenciosamente**: `DealsRowSection` agora exibe "Nenhum deal disponível no momento" quando a API retorna lista vazia.
+- **`EventCalendarRepositoryImpl`**: quando fetch retornou lista vazia (eventos passados), `getOrNull()` retornava `emptyList()` impedindo fallback para embedded. Corrigido.
+- **Sort PRICE DESCENDING colocava jogos sem dados no topo**: substituído `Double.MAX_VALUE` por `-1.0`.
+- **Toggle de keyshop não atualizava deals**: `syncFilters()` emitia mesmo `DealsFilter` sendo ignorado pelo `StateFlow`. Corrigido com revisão incremental.
+- **`EventsViewModel`**: sem `try/catch`, uma falha de IO deixava `isLoading = true` para sempre.
+- **`GameDetailViewModel.loadAll/retry`**: `retry()` não cancelava job anterior, acumulando N×M coroutines escrevendo no `_uiState`. Corrigido com `loadAllJob?.cancel()`.
+- **`HomeViewModel.loadContent`**: `CancellationException` era capturada como `UiState.Error`. Separada com `catch (e: CancellationException) { throw e }` + `finally { isRefreshing = false }`.
+- **`DealsPagingSource`**: `getRefreshKey` podia retornar chave negativa → HTTP 400 no pull-to-refresh. Corrigido com `coerceAtLeast(0)`.
+- **`HltbRepositoryImpl.doSearch()`**: chamava `currentSession()` 3 vezes separadas, podendo misturar tokens de sessões diferentes em race condition. Snapshoteado em `val s = currentSession()`.
+- **`NotificationConfigDataStore.getSchedule()`**: `DayOfWeek.of(it)` sem `try/catch` crashava com DataStore corrompido. Envolto em `runCatching`.
+- **`PriceAlertPreferences.getGlobalAlert()`**: `AlertType.valueOf(type)` sem `try/catch`. Corrigido.
+
+### Corrigido — Qualidade e Robustez
+- **ProGuard rules** completas para build release: Room `@Entity`/`@Dao`/`@TypeConverter`, `@HiltWorker`/`@AssistedInject`, interfaces Retrofit com anotações HTTP; drawable `ic_notification` declarado em `res/raw/keep.xml` para não ser removido pelo shrinker.
+- **Backup rules** corrigidas: `dealhunter_api_keys.xml`, Room DB e DataStores excluídos do Auto Backup (restauração em outro device crashava por chave Android Keystore inexistente).
+- **OkHttp timeouts**: todos os 11 clientes agora têm `connectTimeout=10s`, `readTimeout=15s`, `writeTimeout=15s`, `callTimeout=30s`.
+- **`HttpLoggingInterceptor`**: `Level.NONE` em release (evita vazamento de API keys em URLs logadas); `Level.BASIC` em debug com `redactHeader` para `Authorization` e `Client-ID`.
+- **`RateLimitInterceptor`**: clamp de `Retry-After` a 30 s + jitter aleatório (evita thundering herd).
+- **`PriceAlertWorker`**: `setForeground(getForegroundInfo())` chamado no início de `doWork()` para compatibilidade Android 14+; `BackoffPolicy.EXPONENTIAL 5min`; cap de 5 tentativas.
+- **`PriceAlertScheduler.enqueueWorker()`**: `setExpedited(RUN_AS_NON_EXPEDITED_WORK_REQUEST)` para execução imediata após alarme.
+- **`PriceHistoryDao.upsertAll`**: envolvido em `@Transaction`.
+- **`SavedGameDao.updatePricesBatch`**: `@Transaction` evita N writes individuais e N emissões do Flow.
+- **Room FK CASCADE**: `DealEntity.gameId` → `games.id ON DELETE CASCADE` com `PRAGMA foreign_keys=ON` em `onOpen`.
+- **`USE_EXACT_ALARM`** adicionado ao manifest (concedida em instalação, sem permissão runtime em Android 14+).
+- **Flows sem `.catch {}`** em `HomeViewModel`, `DealsViewModel`, `SettingsViewModel` (13 flows): todos protegidos contra `IOException` de DataStore.
+- **`RecentGameShortcutUpdater`**: `pushDynamicShortcut` envolto em `runCatching`; `DealHunterApp.appScope` flow de shortcuts com `.catch`.
+- **`DealHunterApp.schedule()`**: envolto em `runCatching` com log.
+- **`SearchViewModel`**: usa `SavedStateHandle.getStateFlow("query")` para sobreviver a process death; `hasUserInteracted` evita busca automática em restore.
+- **`PriceAlertDialog`**: campos do formulário migrados para `rememberSaveable` (sobrevivem à rotação).
+- **`SettingsViewModel`**: helper `launchAndCollect` com `.catch` protege todos os 13 flows.
+- **`DealsViewModel`**: Flow de paginação usa `flatMapLatest + cachedIn` uma única vez; filtros mesclados em `syncFilters()`.
+- **`GameDetailViewModel.dlcNavEvent`**: `MutableSharedFlow` com `extraBufferCapacity=1, DROP_OLDEST` evita bloqueio.
+- **`MyListViewModel.sortGames`**: guard de moeda em DISCOUNT e PRICE para keyshop em USD.
+- **`DealsPagingSource.MAX_EMPTY_PAGES`**: 3 → 8 para tolerar filtros restritivos de loja.
+- **`NavGraph`**: `autoVerify="false"` em schemes `dealHunter://` (App Links não se aplica a schemes custom).
+- **Backup rules** e **data_extraction_rules**: configurados corretamente para excluir dados sensíveis.
+- **Locale PT-BR fixo** nas 3 formatações de data em `GameDetailScreen`.
+- **`items()` com `key`** em `AllTimeLowSection`, `CriticsSection`, `F2PSection`, `FreeGamesSection`.
+- **`AsyncImage`** com `placeholder`/`error` em `GameDetailScreen`.
+- **`openUri`**: helper `openUriSafe` com Toast em `ActivityNotFoundException` em `FreeGamesScreen`.
+- **`ShareUtil` e battery optimization intent**: `runCatching` em ambos.
+- **Splash Screen** sistemica correta no Android 12+ via `installSplashScreen()`.
+- **Status bar icons**: `enableEdgeToEdge(SystemBarStyle.dark(...))` — ícones sempre brancos (app é dark-only).
+- **`onNewIntent`** em `MainActivity`: `setIntent(intent)` + `navController.handleDeepLink(intent)` para deep links com app aberto.
+- **`onStart`**: `onStartJob?.cancel()` evita múltiplas coroutines paralelas de `startForegroundService`.
+
+### Alterado
+- `versionCode` 17 → 18, `versionName` 1.18.0 → 1.19.0.
+- DB versão 8 → 9 (`exportSchema = true`, schemas em `core/data/schemas/`).
+- `READ_EXTERNAL_STORAGE` removido do manifest (sem uso real no código).
+- `ApiKeyDataStore`: `getXxxSync()` faz fallback para `prefs` direto se `warmup` não completou.
+- `PriceMonitorService.onStartCommand()`: `START_STICKY` → `START_NOT_STICKY`.
+
+---
+
 ## [v1.18.0] — 2026-04-29
 
 ### Adicionado

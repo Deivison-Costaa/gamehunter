@@ -2,8 +2,8 @@
 
 > Modelo de ameaças, controles aplicados e gaps conhecidos. Documento focado em **segurança técnica** (criptografia, ProGuard, comunicação). Para coleta e tratamento de dados pessoais ver [PRIVACIDADE.md](./PRIVACIDADE.md).
 
-**Versão coberta:** `v1.8.0`
-**Última atualização:** 27/04/2026
+**Versão coberta:** `v1.19.0`
+**Última atualização:** 11/05/2026
 
 ---
 
@@ -83,10 +83,11 @@ private val prefs = EncryptedSharedPreferences.create(
 
 Configurações decidem o que vai (ou não) para o backup automático Google Drive:
 
-- ✅ **Permitido:** Room DB (lista, wishlist), DataStore preferences
-- ❌ **Excluído:** `dealhunter_api_keys.xml` (chaves) — devem ficar locais ao device
+- ❌ **Excluído:** `dealhunter_api_keys.xml` e `dealhunter_api_keys_plain.xml` (chaves de API)
+- ❌ **Excluído:** `dealhunter.db`, `dealhunter.db-shm`, `dealhunter.db-wal` (banco Room)
+- ❌ **Excluído:** `datastore/` (preferências do DataStore)
 
-> ⚠️ Verificar se a regra de exclusão está realmente declarada — auditar `backup_rules.xml`.
+> As chaves de API dependem do Android Keystore do device de origem — restaurar em outro device causaria crash de decriptografia. Por isso **nenhum dado é incluído no backup** nesta versão.
 
 ---
 
@@ -113,7 +114,7 @@ Configurações decidem o que vai (ou não) para o backup automático Google Dri
 | **Certificate pinning** | ❌ | Não implementado — gap conhecido |
 | Cleartext traffic | ❌ | `android:usesCleartextTraffic` não declarado (default = false em targetSdk 28+) |
 | Network Security Config | ⚠️ | Não há `network_security_config.xml` customizado |
-| Logs de request/response em produção | ✅ | `HttpLoggingInterceptor.Level.BASIC` (sem body) — não vaza chaves |
+| Logs de request/response em produção | ✅ | `HttpLoggingInterceptor.Level.NONE` em release, `BASIC` em debug com `redactHeader` para `Authorization`/`Client-ID` |
 
 ### Recomendação (futura)
 
@@ -165,12 +166,11 @@ Sem permissões "perigosas" desnecessárias. Lista completa:
 - `VIBRATE` (notificações)
 - `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_DATA_SYNC`
 - `RECEIVE_BOOT_COMPLETED` (reagendar alarmes)
-- `SCHEDULE_EXACT_ALARM` (Android 12+)
+- `SCHEDULE_EXACT_ALARM` (Android 12) + `USE_EXACT_ALARM` (Android 13+ — concedida em instalação)
 - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (alertas confiáveis)
 - `WRITE_EXTERNAL_STORAGE` (apenas SDK ≤ 28, legado)
-- `READ_EXTERNAL_STORAGE` (apenas SDK ≤ 32, legado)
 
-> Não há `READ_CONTACTS`, `LOCATION`, `CAMERA`, `RECORD_AUDIO`, `READ_PHONE_STATE` etc. — escopo limpo.
+> `READ_EXTERNAL_STORAGE` foi removido (sem uso real no código). Não há `READ_CONTACTS`, `LOCATION`, `CAMERA`, `RECORD_AUDIO`, `READ_PHONE_STATE` etc. — escopo limpo.
 
 ---
 
@@ -180,11 +180,10 @@ Sem permissões "perigosas" desnecessárias. Lista completa:
 |---|---|---|
 | **Sem certificate pinning** | Média | Em redes hostis (cafés, captive portals) um MITM pode interceptar query params com chaves |
 | **`security-crypto` em alpha** | Baixa | Acompanhar release estável; tem fallbacks |
-| **Logs OkHttp em release** | Baixa | Está em `BASIC` (sem body) — apenas URL + status; URL pode vazar chave em query string. Considerar `NONE` em release. |
 | **`mapping.txt` não é preservado em CI** | Média | Sem isso, stack traces de produção ficam ofuscados |
-| **Sem teste de fuzz em deep links** | Baixa | Deep link malformado (ex: gameId não-UUID) pode não ser tratado |
-| **Sem rate limiting do lado cliente além de retries** | Baixa | Ataque de DoS auto-induzido se UI fizer loop de refresh |
-| **Backup automático pode incluir chaves se rules estiverem incompletas** | Média | Auditar `backup_rules.xml` para confirmar exclusão |
+| **Sem teste de fuzz em deep links** | Baixa | gameId nulo/vazio é tratado (`nullable = true` + guard no ViewModel), mas gameId com caracteres especiais não foi testado |
+
+> Gaps já resolvidos: logs OkHttp `NONE` em release (v1.19.0); backup rules corretamente excluindo chaves e banco (v1.19.0); `READ_EXTERNAL_STORAGE` removido (v1.19.0).
 
 ---
 

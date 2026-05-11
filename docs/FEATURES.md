@@ -2,8 +2,8 @@
 
 > Visão de produto: tudo que o usuário consegue fazer no app, organizado por contexto. Use este documento como referência rápida ao escrever release notes ou descrição da Play Store.
 
-**Versão coberta:** `v1.17.0`
-**Última atualização:** 29/04/2026
+**Versão coberta:** `v1.20.0`
+**Última atualização:** 11/05/2026
 
 ---
 
@@ -70,6 +70,8 @@
 |---|---|---|
 | Feed paginado (Paging 3) | ✅ | `DealsPagingSource` |
 | Filtro por loja (FilterBottomSheet) | ✅ | ITAD `service/shops/v1` |
+| **Filtro de loja — Opção 1 (melhor preço)**: ao filtrar por uma loja, só aparecem jogos onde ela tem o menor preço | ✅ v1.20.0 | `DealsPagingSource.filterToStoreLeader` + ITAD `games/prices/v3` |
+| **Chip Keyshop oculto quando GG.deals desativado** | ✅ v1.20.0 | `FilterBottomSheet.keyshopEnabled` |
 | Filtro por desconto mínimo (slider) | ✅ | Filtro local + query param |
 | Filtro por faixa de preço (min/max) | ✅ | Filtro local |
 | Ordenação (trending/price/discount/newest) | ✅ | ITAD `deals/v2?sort=` |
@@ -143,6 +145,8 @@
 | Toggle "Tempo de jogo (HowLongToBeat)" | ✅ opt-in default OFF (v1.9.0) | DataStore `hltb_enabled` |
 | Toggle "Compatibilidade Steam Deck (ProtonDB)" | ✅ default ON (v1.13.0) | DataStore `protondb_enabled` |
 | Toggle "Streams ao vivo (Twitch)" | ✅ default ON (v1.16.0) | DataStore `twitch_streams_enabled` |
+| Toggle "Jogadores online (Steam)" | ✅ default ON (v1.18.0) | DataStore `steam_players_enabled` |
+| **Lojas e Plataformas** — menu expansível com 6 toggles individuais: Epic, GOG, Ubisoft Connect, EA App/Origin, Battle.net, Microsoft Store | ✅ v1.20.0 — **opt-out** (todas ativas por padrão) | DataStore `disabled_stores: Set<String>`; controla DRM além do nome de loja |
 | **Credenciais IGDB / Twitch** (Client ID + Access Token com show/hide) | ✅ v1.16.0 | `IgdbCredentialsCard` → `ApiKeyDataStore` (EncryptedSharedPreferences) |
 | **Cores dinâmicas (Material You)** — deriva paleta do wallpaper (Android 12+) | ✅ opt-in default OFF (v1.15.0) | DataStore `dynamic_colors_enabled`; seção oculta em API < 31 |
 | **App Shortcuts** — long-press no ícone: Buscar, Grátis, Lista + último jogo salvo dinâmico | ✅ v1.14.0 | `shortcuts.xml` + `RecentGameShortcutUpdater` |
