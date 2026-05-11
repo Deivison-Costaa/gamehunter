@@ -10,9 +10,11 @@ import com.dealhunter.app.core.domain.repository.GameRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -45,26 +47,32 @@ class HomeViewModel
 
         private fun observeApiKeyStatus() {
             viewModelScope.launch {
-                apiKeyRepository.isItadConfigured().collect { configured ->
-                    _uiState.update { it.copy(isItadConfigured = configured) }
-                    if (!configured) {
-                        _uiState.update { state ->
-                            state.copy(
-                                popularDeals = UiState.Locked,
-                                newestDeals = UiState.Locked,
-                            )
+                apiKeyRepository.isItadConfigured()
+                    .catch { Timber.e(it, "HomeViewModel: erro ao observar API key") }
+                    .collect { configured ->
+                        _uiState.update { it.copy(isItadConfigured = configured) }
+                        if (!configured) {
+                            _uiState.update { state ->
+                                state.copy(
+                                    popularDeals = UiState.Locked,
+                                    newestDeals = UiState.Locked,
+                                )
+                            }
                         }
                     }
-                }
             }
         }
 
         private fun observeKeyshopPreferences() {
             viewModelScope.launch {
-                userPreferences.getKeyshopEnabled().drop(1).collect { loadContent() }
+                userPreferences.getKeyshopEnabled().drop(1)
+                    .catch { Timber.e(it, "HomeViewModel: erro ao observar keyshop") }
+                    .collect { loadContent() }
             }
             viewModelScope.launch {
-                userPreferences.getIgnoredKeyshopGameIds().drop(1).collect { loadContent() }
+                userPreferences.getIgnoredKeyshopGameIds().drop(1)
+                    .catch { Timber.e(it, "HomeViewModel: erro ao observar ignoredKeyshop") }
+                    .collect { loadContent() }
             }
         }
 
@@ -73,21 +81,26 @@ class HomeViewModel
             loadContentJob =
                 viewModelScope.launch {
                     _uiState.update { it.copy(isRefreshing = true) }
+                    try {
+                        val popularDeferred = async { loadDeals { gameRepository.getPopularDeals(PAGE_SIZE) } }
+                        val newestDeferred = async { loadDeals { gameRepository.getNewestDeals(PAGE_SIZE) } }
+                        val bannersDeferred = async { runCatching { gameRepository.getSteamSaleBannerUrls() }.getOrDefault(emptyList()) }
 
-                    val popularDeferred = async { loadDeals { gameRepository.getPopularDeals(PAGE_SIZE) } }
-                    val newestDeferred = async { loadDeals { gameRepository.getNewestDeals(PAGE_SIZE) } }
-                    val bannersDeferred = async { runCatching { gameRepository.getSteamSaleBannerUrls() }.getOrDefault(emptyList()) }
-
-                    _uiState.update { state ->
-                        state.copy(
-                            popularDeals = popularDeferred.await(),
-                            newestDeals = newestDeferred.await(),
-                            steamSaleBanners = bannersDeferred.await(),
-                            isRefreshing = false,
-                        )
+                        _uiState.update { state ->
+                            state.copy(
+                                popularDeals = popularDeferred.await(),
+                                newestDeals = newestDeferred.await(),
+                                steamSaleBanners = bannersDeferred.await(),
+                                isRefreshing = false,
+                            )
+                        }
+                        popularPage = 1
+                        newestPage = 1
+                    } finally {
+                        // Garante que isRefreshing volta para false mesmo quando o job é
+                        // cancelado (loadContent chamado novamente) — evita loading infinito.
+                        _uiState.update { if (it.isRefreshing) it.copy(isRefreshing = false) else it }
                     }
-                    popularPage = 1
-                    newestPage = 1
                 }
         }
 
@@ -145,6 +158,11 @@ class HomeViewModel
 
         private suspend fun loadDeals(fetch: suspend () -> List<Deal>): UiState<List<Deal>> = try {
             UiState.Success(fetch())
+        } catch (e: CancellationException) {
+            // Repropagar CancellationException — não é um erro de negócio, é cancelamento
+            // estrutural do coroutine (ex.: loadContent() chamado novamente). Sem isso,
+            // a exceção seria capturada como UiState.Error("Job was cancelled").
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "Failed to load deals")
             UiState.Error(e.message ?: "Erro")

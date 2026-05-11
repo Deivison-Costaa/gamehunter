@@ -32,7 +32,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -88,20 +90,40 @@ class GameDetailViewModel
         private val twitchRepository: TwitchRepository,
         private val steamPlayersRepository: SteamPlayersRepository,
     ) : ViewModel() {
-        private val gameId: String = checkNotNull(savedStateHandle["gameId"])
+        // "null" literal vem de deep link malformado (dealHunter://game/null).
+        // Ambos os casos são tratados como ID ausente → estado de erro em vez de crash.
+        private val gameId: String = savedStateHandle.get<String>("gameId")
+            ?.takeIf { it.isNotBlank() && it != "null" }
+            ?: ""
 
         private val _uiState = MutableStateFlow(GameDetailUiState())
         val uiState: StateFlow<GameDetailUiState> = _uiState.asStateFlow()
 
-        private val _dlcNavEvent = MutableSharedFlow<DlcNavEvent>()
+        // extraBufferCapacity=1 + DROP_OLDEST: emit() nunca suspende. Se a tela estiver
+        // em background (sem coletor ativo), o evento mais recente é mantido para entrega.
+        private val _dlcNavEvent = MutableSharedFlow<DlcNavEvent>(
+            extraBufferCapacity = 1,
+            onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+        )
         val dlcNavEvent: SharedFlow<DlcNavEvent> = _dlcNavEvent.asSharedFlow()
 
+        // Job armazenado para que retry() possa cancelar a carga em andamento antes
+        // de iniciar uma nova — evita N×M coroutines paralelas escrevendo no _uiState.
+        private var loadAllJob: kotlinx.coroutines.Job? = null
+
         init {
-            loadAll()
-            checkIfSaved()
+            if (gameId.isEmpty()) {
+                _uiState.update { it.copy(isLoading = false, error = "Jogo não encontrado") }
+            } else {
+                loadAll()
+                checkIfSaved()
+            }
         }
 
-        fun retry() = loadAll()
+        fun retry() {
+            loadAllJob?.cancel()
+            loadAll()
+        }
 
         fun onDlcClick(dlc: GameDlc) {
             viewModelScope.launch {
@@ -123,13 +145,22 @@ class GameDetailViewModel
         }
 
         private fun checkIfSaved() {
+            // Lê ignoreKeyshopFromBestPrice uma única vez — este estado só muda por ação
+            // direta do usuário nesta tela (toggleIgnoreKeyshop), não por outras telas.
             viewModelScope.launch {
-                val saved = runCatching { myListRepository.isGameSaved(gameId) }.getOrDefault(false)
                 val ignore =
                     runCatching {
                         userPreferences.getIgnoredKeyshopGameIds().first().contains(gameId)
                     }.getOrDefault(false)
-                _uiState.update { it.copy(isSaved = saved, ignoreKeyshopFromBestPrice = ignore) }
+                _uiState.update { it.copy(ignoreKeyshopFromBestPrice = ignore) }
+            }
+            // isSaved é observado de forma reativa — quando o usuário remove o jogo na
+            // MyList e volta ao GameDetail, o botão atualiza sem precisar recriar o ViewModel.
+            viewModelScope.launch {
+                myListRepository.getSavedGames()
+                    .map { games -> games.any { it.gameId == gameId } }
+                    .distinctUntilChanged()
+                    .collect { saved -> _uiState.update { it.copy(isSaved = saved) } }
             }
         }
 
@@ -146,6 +177,7 @@ class GameDetailViewModel
         }
 
         fun toggleSave() {
+            if (_uiState.value.isSaving) return
             val game = _uiState.value.game ?: return
             viewModelScope.launch {
                 _uiState.update { it.copy(isSaving = true) }
@@ -172,9 +204,12 @@ class GameDetailViewModel
                                 ignoreKeyshopFromBestPrice = _uiState.value.ignoreKeyshopFromBestPrice,
                             )
                         myListRepository.saveMetadata(gameId, savedGame)
+                        // Marca isSaved=true logo após o insert principal — garante que o botão
+                        // reflita a realidade mesmo se as operações secundárias falharem.
+                        _uiState.update { it.copy(isSaved = true) }
                         myListRepository.savePriceSnapshot(gameId, _uiState.value.prices)
                         myListRepository.markAsSaved(gameId, Instant.now())
-                        _uiState.update { it.copy(isSaved = true, isSaving = false) }
+                        _uiState.update { it.copy(isSaving = false) }
                     }
                 } catch (e: Exception) {
                     Timber.e(e, "toggleSave failed")
@@ -184,7 +219,7 @@ class GameDetailViewModel
         }
 
         private fun loadAll() {
-            viewModelScope.launch {
+            loadAllJob = viewModelScope.launch {
                 _uiState.update { it.copy(isLoading = true, error = null) }
                 try {
                     val gameDeferred = async { gameRepository.getGame(gameId) }
@@ -260,7 +295,7 @@ class GameDetailViewModel
                 val appId = game.steamAppId ?: return@launch
                 val enabled = runCatching { userPreferences.getSteamPlayersEnabled().first() }.getOrDefault(true)
                 if (!enabled) return@launch
-                val stats = steamPlayersRepository.getStats(appId)
+                val stats = runCatching { steamPlayersRepository.getStats(appId) }.getOrNull()
                 if (stats != null) {
                     _uiState.update { it.copy(steamPlayerStats = stats) }
                 }

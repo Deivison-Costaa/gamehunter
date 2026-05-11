@@ -193,6 +193,12 @@ class MyListViewModel
             if (!keyshopEnabled) return prices
             val kp = keyshopPrice ?: return prices
             if (ignoreKeyshopFromBestPrice) return prices
+            // Guard de moeda: só inclui keyshop se a moeda for compatível com os preços regulares.
+            // Comparar keyshop USD com threshold BRL do alerta MAX_PRICE causaria falsos positivos
+            // (badge de alerta ativo no card mesmo sem o preço ter sido atingido em BRL).
+            val regularCurrency = prices.firstOrNull()?.currency ?: "BRL"
+            val ksoCurrency = keyshopCurrency ?: "BRL"
+            if (ksoCurrency != regularCurrency) return prices
             // Usa o mesmo `regular` que o card exibe: da loja mais barata (minByOrNull current)
             // para que cut do alerta seja consistente com o % mostrado no card
             val cheapestRegular = prices.minByOrNull { it.current }?.regular ?: 0.0
@@ -328,7 +334,11 @@ class MyListViewModel
                     SortField.DISCOUNT ->
                         compareBy { game ->
                             val cheapestStore = game.prices.minByOrNull { it.current }
-                            val kp = game.keyshopPrice?.takeIf { keyshopEnabled && !game.ignoreKeyshopFromBestPrice }
+                            val currencyOk = cheapestStore == null || game.keyshopCurrency == null ||
+                                game.keyshopCurrency == cheapestStore.currency
+                            val kp = game.keyshopPrice?.takeIf {
+                                keyshopEnabled && !game.ignoreKeyshopFromBestPrice && currencyOk
+                            }
                             if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) {
                                 val regular = cheapestStore?.regular ?: kp
                                 if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceAtLeast(0) else 0
@@ -339,11 +349,15 @@ class MyListViewModel
                     SortField.PRICE ->
                         compareBy { game ->
                             val cheapestStore = game.prices.minByOrNull { it.current }
-                            val kp = game.keyshopPrice?.takeIf { keyshopEnabled && !game.ignoreKeyshopFromBestPrice }
+                            val currencyOk = cheapestStore == null || game.keyshopCurrency == null ||
+                                game.keyshopCurrency == cheapestStore.currency
+                            val kp = game.keyshopPrice?.takeIf {
+                                keyshopEnabled && !game.ignoreKeyshopFromBestPrice && currencyOk
+                            }
                             if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) {
                                 kp
                             } else {
-                                cheapestStore?.current ?: Double.MAX_VALUE
+                                cheapestStore?.current ?: -1.0
                             }
                         }
                     SortField.ALPHABETICAL -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }

@@ -19,12 +19,15 @@ import com.dealhunter.app.core.notifications.PriceMonitorService
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.time.DayOfWeek
 import javax.inject.Inject
 
@@ -56,6 +59,7 @@ data class SettingsUiState(
     val dynamicColorsEnabled: Boolean = false,
     val twitchStreamsEnabled: Boolean = true,
     val steamPlayersEnabled: Boolean = true,
+    val disabledStores: Set<String> = emptySet(),
 )
 
 @HiltViewModel
@@ -78,118 +82,93 @@ class SettingsViewModel
         val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
         init {
-            viewModelScope.launch {
-                apiKeyRepository.getItadKey().collect { key ->
+            apiKeyRepository.getItadKey().launchAndCollect { key ->
+                _uiState.update { state ->
+                    state.copy(
+                        currentItadKey = key ?: "",
+                        itadKeyStatus =
+                            if (key.isNullOrBlank()) ApiKeyStatus.UNCONFIGURED else ApiKeyStatus.VALID,
+                    )
+                }
+            }
+            apiKeyRepository.getGgDealsKey().launchAndCollect { key ->
+                _uiState.update { state ->
+                    state.copy(
+                        currentGgDealsKey = key ?: "",
+                        ggDealsKeyStatus =
+                            if (key.isNullOrBlank()) ApiKeyStatus.UNCONFIGURED else ApiKeyStatus.VALID,
+                    )
+                }
+            }
+            combine(
+                apiKeyRepository.getIgdbClientId(),
+                apiKeyRepository.getIgdbToken(),
+            ) { clientId, token -> clientId to token }
+                .launchAndCollect { (clientId, token) ->
                     _uiState.update { state ->
                         state.copy(
-                            currentItadKey = key ?: "",
-                            itadKeyStatus =
-                                if (key.isNullOrBlank()) {
-                                    ApiKeyStatus.UNCONFIGURED
-                                } else {
-                                    ApiKeyStatus.VALID
+                            currentIgdbClientId = clientId ?: "",
+                            currentIgdbToken = token ?: "",
+                            igdbStatus =
+                                when {
+                                    clientId.isNullOrBlank() || token.isNullOrBlank() -> ApiKeyStatus.UNCONFIGURED
+                                    state.igdbStatus == ApiKeyStatus.INVALID -> ApiKeyStatus.INVALID
+                                    else -> ApiKeyStatus.VALID
                                 },
                         )
                     }
                 }
+            myListRepository.getSavedGames().launchAndCollect { games ->
+                _uiState.update { it.copy(savedGamesCount = games.size) }
             }
-            viewModelScope.launch {
-                apiKeyRepository.getGgDealsKey().collect { key ->
-                    _uiState.update { state ->
-                        state.copy(
-                            currentGgDealsKey = key ?: "",
-                            ggDealsKeyStatus =
-                                if (key.isNullOrBlank()) {
-                                    ApiKeyStatus.UNCONFIGURED
-                                } else {
-                                    ApiKeyStatus.VALID
-                                },
-                        )
-                    }
-                }
-            }
-            viewModelScope.launch {
-                combine(
-                    apiKeyRepository.getIgdbClientId(),
-                    apiKeyRepository.getIgdbToken(),
-                ) { clientId, token -> clientId to token }
-                    .collect { (clientId, token) ->
-                        _uiState.update { state ->
-                            state.copy(
-                                currentIgdbClientId = clientId ?: "",
-                                currentIgdbToken = token ?: "",
-                                // Status fica VALID quando ambos estão preenchidos.
-                                // INVALID só aparece após "Testar" rodar e falhar
-                                // — preserva o resultado do teste em vez de
-                                // sobrescrever com base só na presença dos campos.
-                                igdbStatus =
-                                    when {
-                                        clientId.isNullOrBlank() || token.isNullOrBlank() -> ApiKeyStatus.UNCONFIGURED
-                                        state.igdbStatus == ApiKeyStatus.INVALID -> ApiKeyStatus.INVALID
-                                        else -> ApiKeyStatus.VALID
-                                    },
-                            )
-                        }
-                    }
-            }
-            viewModelScope.launch {
-                myListRepository.getSavedGames().collect { games ->
-                    _uiState.update { it.copy(savedGamesCount = games.size) }
-                }
-            }
-            viewModelScope.launch {
-                priceAlertRepository.getAllGameAlerts().collect { alerts ->
-                    _uiState.update { it.copy(priceAlertsCount = alerts.size) }
-                }
+            priceAlertRepository.getAllGameAlerts().launchAndCollect { alerts ->
+                _uiState.update { it.copy(priceAlertsCount = alerts.size) }
             }
             refreshStorageStats()
             refreshBatteryOptimizationStatus()
-            viewModelScope.launch {
-                notificationConfigDataStore.isPushEnabled().collect { enabled ->
-                    _uiState.update { it.copy(isBackgroundMonitoringEnabled = enabled) }
+            notificationConfigDataStore.isPushEnabled().launchAndCollect { enabled ->
+                _uiState.update { it.copy(isBackgroundMonitoringEnabled = enabled) }
+            }
+            notificationConfigDataStore.getSchedule().launchAndCollect { schedule ->
+                _uiState.update {
+                    it.copy(
+                        notifHour = schedule.hour,
+                        notifMinute = schedule.minute,
+                        notifMode = schedule.mode,
+                        notifWeekday = schedule.weekday,
+                    )
                 }
             }
-            viewModelScope.launch {
-                notificationConfigDataStore.getSchedule().collect { schedule ->
-                    _uiState.update {
-                        it.copy(
-                            notifHour = schedule.hour,
-                            notifMinute = schedule.minute,
-                            notifMode = schedule.mode,
-                            notifWeekday = schedule.weekday,
-                        )
-                    }
-                }
+            userPreferences.getKeyshopEnabled().launchAndCollect { enabled ->
+                _uiState.update { it.copy(keyshopEnabled = enabled) }
             }
-            viewModelScope.launch {
-                userPreferences.getKeyshopEnabled().collect { enabled ->
-                    _uiState.update { it.copy(keyshopEnabled = enabled) }
-                }
+            userPreferences.getHltbEnabled().launchAndCollect { enabled ->
+                _uiState.update { it.copy(hltbEnabled = enabled) }
             }
-            viewModelScope.launch {
-                userPreferences.getHltbEnabled().collect { enabled ->
-                    _uiState.update { it.copy(hltbEnabled = enabled) }
-                }
+            userPreferences.getProtonDbEnabled().launchAndCollect { enabled ->
+                _uiState.update { it.copy(protonDbEnabled = enabled) }
             }
-            viewModelScope.launch {
-                userPreferences.getProtonDbEnabled().collect { enabled ->
-                    _uiState.update { it.copy(protonDbEnabled = enabled) }
-                }
+            userPreferences.getDynamicColorsEnabled().launchAndCollect { enabled ->
+                _uiState.update { it.copy(dynamicColorsEnabled = enabled) }
             }
-            viewModelScope.launch {
-                userPreferences.getDynamicColorsEnabled().collect { enabled ->
-                    _uiState.update { it.copy(dynamicColorsEnabled = enabled) }
-                }
+            userPreferences.getTwitchStreamsEnabled().launchAndCollect { enabled ->
+                _uiState.update { it.copy(twitchStreamsEnabled = enabled) }
             }
-            viewModelScope.launch {
-                userPreferences.getTwitchStreamsEnabled().collect { enabled ->
-                    _uiState.update { it.copy(twitchStreamsEnabled = enabled) }
-                }
+            userPreferences.getSteamPlayersEnabled().launchAndCollect { enabled ->
+                _uiState.update { it.copy(steamPlayersEnabled = enabled) }
             }
+            userPreferences.getDisabledStores().launchAndCollect { stores ->
+                _uiState.update { it.copy(disabledStores = stores) }
+            }
+        }
+
+        // Helper: lança collect em viewModelScope com .catch para proteger contra IOException
+        // de DataStore — evita que uma única falha de IO mate permanentemente o scope do ViewModel.
+        private fun <T> Flow<T>.launchAndCollect(action: suspend (T) -> Unit) {
             viewModelScope.launch {
-                userPreferences.getSteamPlayersEnabled().collect { enabled ->
-                    _uiState.update { it.copy(steamPlayersEnabled = enabled) }
-                }
+                this@launchAndCollect
+                    .catch { Timber.e(it, "SettingsViewModel flow error") }
+                    .collect(action)
             }
         }
 
@@ -329,6 +308,10 @@ class SettingsViewModel
 
         fun onToggleSteamPlayers(enabled: Boolean) {
             viewModelScope.launch { userPreferences.saveSteamPlayersEnabled(enabled) }
+        }
+
+        fun onToggleStore(storeKey: String, disabled: Boolean) {
+            viewModelScope.launch { userPreferences.setStoreDisabled(storeKey, disabled) }
         }
 
         fun onScheduleChanged(
