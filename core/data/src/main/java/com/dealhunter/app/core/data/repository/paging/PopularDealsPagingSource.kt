@@ -156,7 +156,7 @@ class PopularDealsPagingSource(
                                                 title = deal.title,
                                                 coverUrl = coverUrl,
                                                 steamAppId = info.appid,
-                                                cachedAt = System.currentTimeMillis(),
+                                                cachedAt = 0L,
                                             ),
                                         )
                                     } else {
