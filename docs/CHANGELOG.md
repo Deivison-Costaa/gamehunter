@@ -13,6 +13,40 @@
 
 ---
 
+## [v1.21.0] — 2026-05-12
+
+### Adicionado
+- **Trailers no detalhe do jogo:** carrossel de mídia exibe trailers (thumbnail + ícone Play) antes das screenshots; trailers buscados da página da loja Steam via scraping de `gamehighlight_desktopcarousel[data-props]` (DASH h264 `.mpd`, compatível com ExoPlayer)
+- **MediaViewer expandido:** `MediaViewerViewModel` com `SavedStateHandle`; suporte a trailers DASH (ExoPlayer + `media3-exoplayer-dash`), zoom/pan em imagens (até 5×), swipe entre itens; botão Voltar sempre visível; overlay com contador auto-hide (3s)
+- **Fullscreen em landscape no MediaViewer:** barras do sistema escondidas via `WindowInsetsControllerCompat`; BottomNavBar oculta quando em `MediaViewer`; `android:configChanges` na MainActivity evita recriação da Activity na rotação (ExoPlayer sobrevive)
+- **Pico histórico de todos os tempos em Jogadores Online:** `SteamPlayerStats.peakAllTime` via `SteamChartsMapper.toPeakAllTime()` (máximo da série histórica completa), exibido em linha separada
+- **`HltbEndpointResolver`:** descoberta dinâmica do path do endpoint do HowLongToBeat por parsing de chunks JS do Next.js; resiliente a rotações de URL sem release do app; fallback `api/s/`
+- **`GameTrailer`** modelo de domínio `@Immutable` com `name`, `thumbnailUrl`, `mp4Url`
+- **Banner da capa** no topo da tela de detalhe do jogo (aspect ratio 16:9, acima do carrossel de mídia)
+- **Rotação portrait-locked** em todas as telas; `MediaViewerScreen` desbloqueia para landscape
+
+### Alterado
+- `GameEntity` ganhou `releaseDate` (epoch millis), `trailers` (JSON `List<GameTrailer>`); `trailerUrls` mantido como campo obsoleto para compatibilidade de schema
+- `SteamStoreApiService.getAppDetails` usa `l=english` — garante retorno do campo `movies[]` (ausente em `l=brazilian`)
+- `SteamStoreApiService` adicionou `getAppStorePage(appId)` para scraping de trailers da loja Steam
+- Cliente Steam Store ganhou interceptor de cookies (`birthtime`, `wants_mature_content`) para contornar age-gate (ex: The Witcher 3)
+- `getGame` preserva `screenshotUrls`, `trailers` e `rawgId` ao fazer upsert após expiração de TTL
+- Tags de gênero usam `FlowRow` — quebra linha quando não cabe (antes ficavam na vertical)
+- Indicadores do carrossel usam janela deslizante de 5 bolinhas (era fixo em 8)
+- `SteamPlayersSection` exibe `peakAllTime` em linha separada abaixo dos picos 24h/30d
+
+### Corrigido
+- Trailers não apareciam para jogos com age-gate (Witcher 3, GTA V, etc.) por falta de cookies na requisição HTTP
+- Vídeo reiniciava do início ao girar o telefone (activity recriada sem `configChanges`)
+- `detectTransformGestures` bloqueava swipe horizontal do pager mesmo sem zoom ativo
+- `getGame` sobrescrevia `trailers` e `screenshotUrls` com array vazio a cada expiração de cache (24h)
+- `SteamMovieDto.mp4`/`webm` declarados como `JsonElement?` para aceitar `false` (booleano) retornado pela Steam quando formato indisponível
+
+### Banco de dados
+- Room versão **14** (era 9); migrations `9→10` a `13→14` adicionadas (ver `BANCO_DE_DADOS.md`)
+
+---
+
 ## [v1.20.0] — 2026-05-11
 
 ### Adicionado

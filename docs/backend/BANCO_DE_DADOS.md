@@ -2,7 +2,7 @@
 
 **SGBD:** SQLite via Room 2.6.1  
 **Arquivo do banco:** `dealhunter.db` (diretório privado do app)  
-**Versão atual:** 9  
+**Versão atual:** 14  
 **exportSchema:** `true` — JSONs em `core/data/schemas/`  
 **FK constraints:** habilitados via `PRAGMA foreign_keys=ON` em `RoomDatabase.Callback.onOpen`  
 **Última atualização:** 11/05/2026
@@ -30,12 +30,18 @@ erDiagram
         string coverUrl
         string developer
         string publisher
+        string description
+        string genres
+        string tags
         int rawgId
         int igdbId
         int steamAppId
         float criticScore
         string criticTier
         string screenshotUrls
+        string trailerUrls
+        string trailers
+        long releaseDate
         long cachedAt
     }
 
@@ -341,6 +347,11 @@ Room cria índices automaticamente para PKs. Índices adicionais relevantes:
 | v6 → v7 | 2026-04-27 | `hltb_cache`: criação da tabela (cache de tempos do HowLongToBeat). PK = `queryNorm`. Tabelas existentes intactas |
 | v7 → v8 | 2026-04-28 | `event_calendar_cache`: criação da tabela (cache do JSON do calendário de promoções). PK = `cacheKey`. TTL 24h. Tabelas existentes intactas |
 | v8 → v9 | 2026-05-11 | `deals`: recriação da tabela com `FOREIGN KEY(gameId) REFERENCES games(id) ON DELETE CASCADE`. Deals órfãos (sem game correspondente) são descartados na migration. Índice `index_deals_gameId` criado. |
+| v9 → v10 | 2026-05-12 | `games`: `ALTER TABLE games ADD COLUMN releaseDate INTEGER` |
+| v10 → v11 | 2026-05-12 | `games`: `UPDATE games SET cachedAt = 0` — força refetch global para popular `releaseDate` em todos os registros |
+| v11 → v12 | 2026-05-12 | `games`: `UPDATE games SET cachedAt = 0 WHERE developer = ''` — marca entidades parciais (inseridas por deal-enrichment sem dados completos) como expiradas |
+| v12 → v13 | 2026-05-12 | `games`: `ALTER TABLE games ADD COLUMN trailers TEXT NOT NULL DEFAULT '[]'` |
+| v13 → v14 | 2026-05-12 | `games`: `UPDATE games SET screenshotUrls = '[]', trailers = '[]' WHERE steamAppId IS NOT NULL` — força refetch de mídia via página da loja Steam com `l=english` (fix do campo `movies[]` ausente na resposta `l=brazilian`) |
 
 ---
 
