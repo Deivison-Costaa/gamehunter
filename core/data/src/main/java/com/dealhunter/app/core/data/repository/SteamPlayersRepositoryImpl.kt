@@ -4,6 +4,7 @@ import com.dealhunter.app.core.domain.model.SteamPlayerStats
 import com.dealhunter.app.core.domain.repository.SteamPlayersRepository
 import com.dealhunter.app.core.network.mapper.SteamChartsMapper.toPeak24h
 import com.dealhunter.app.core.network.mapper.SteamChartsMapper.toPeak30d
+import com.dealhunter.app.core.network.mapper.SteamChartsMapper.toPeakAllTime
 import com.dealhunter.app.core.network.service.SteamChartsApiService
 import com.dealhunter.app.core.network.service.SteamCurrentPlayersApiService
 import kotlinx.coroutines.sync.Mutex
@@ -35,6 +36,7 @@ class SteamPlayersRepositoryImpl
         private data class CachedPeaks(
             val peak24h: Int?,
             val peak30d: Int?,
+            val peakAllTime: Int?,
             val fetchedAt: Long,
         )
 
@@ -50,6 +52,7 @@ class SteamPlayersRepositoryImpl
                 playersNow = playersNow,
                 peak24h = peaks?.peak24h,
                 peak30d = peaks?.peak30d,
+                peakAllTime = peaks?.peakAllTime,
             )
         }
 
@@ -101,6 +104,7 @@ class SteamPlayersRepositoryImpl
                         CachedPeaks(
                             peak24h = series.toPeak24h(),
                             peak30d = series.toPeak30d(),
+                            peakAllTime = series.toPeakAllTime(),
                             fetchedAt = System.currentTimeMillis(),
                         )
                     peaksCache[steamAppId] = peaks
