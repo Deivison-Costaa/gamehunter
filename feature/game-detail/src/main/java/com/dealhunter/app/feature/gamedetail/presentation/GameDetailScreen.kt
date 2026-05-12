@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
@@ -87,6 +88,7 @@ import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.GameTrailer
 import com.dealhunter.app.core.domain.model.HltbTimes
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
@@ -101,7 +103,9 @@ import com.dealhunter.app.core.ui.components.PriceTag
 import com.dealhunter.app.core.ui.components.PriceTagType
 import com.dealhunter.app.core.ui.util.PriceFormatter
 import com.dealhunter.app.core.ui.util.ShareUtil
+import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatErrorChip
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSection
+import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSectionPlaceholder
 import com.dealhunter.app.feature.gamedetail.presentation.components.ProtonDbSection
 import com.dealhunter.app.feature.gamedetail.presentation.components.SteamPlayersSection
 import com.dealhunter.app.feature.gamedetail.presentation.components.TwitchStreamsSection
@@ -123,6 +127,7 @@ fun GameDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+
 
     // flowWithLifecycle pausa a coleta enquanto a tela está em background — evita
     // disparar navegação quando o NavController ainda não está no estado STARTED
@@ -236,6 +241,8 @@ fun GameDetailScreen(
                         allTimeLow = uiState.allTimeLow,
                         priceHistory = uiState.priceHistory,
                         screenshots = uiState.screenshots,
+                        trailers = uiState.trailers,
+                        onMediaClick = onMediaClick,
                         subscriptions = uiState.subscriptions,
                         bundles = uiState.bundles,
                         steamPackages = uiState.steamPackages,
@@ -250,6 +257,8 @@ fun GameDetailScreen(
                         ignoreKeyshopFromBestPrice = uiState.ignoreKeyshopFromBestPrice,
                         onToggleIgnoreKeyshop = viewModel::toggleIgnoreKeyshop,
                         hltbTimes = uiState.hltbTimes,
+                        hltbLoading = uiState.hltbLoading,
+                        hltbError = uiState.hltbError,
                         protonDbReport = uiState.protonDbReport,
                         twitchStreams = uiState.twitchStreams,
                         steamPlayerStats = uiState.steamPlayerStats,
@@ -268,6 +277,8 @@ private fun GameDetailContent(
     allTimeLow: AllTimeLow?,
     priceHistory: List<PriceHistory>,
     screenshots: List<String>,
+    trailers: List<GameTrailer> = emptyList(),
+    onMediaClick: (Int) -> Unit = {},
     subscriptions: List<GameSubscription> = emptyList(),
     bundles: List<GameBundle> = emptyList(),
     steamPackages: List<SteamPackage> = emptyList(),
@@ -282,6 +293,8 @@ private fun GameDetailContent(
     ignoreKeyshopFromBestPrice: Boolean = false,
     onToggleIgnoreKeyshop: () -> Unit = {},
     hltbTimes: HltbTimes? = null,
+    hltbLoading: Boolean = false,
+    hltbError: Boolean = false,
     protonDbReport: ProtonDbReport? = null,
     twitchStreams: TwitchStreamsSummary? = null,
     steamPlayerStats: SteamPlayerStats? = null,
@@ -292,11 +305,51 @@ private fun GameDetailContent(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
     ) {
-        // ── 1. Media carousel ────────────────────────────────────────────────
-        val mediaImages = screenshots.ifEmpty { listOfNotNull(game?.coverUrl) }
-        if (mediaImages.isNotEmpty()) {
+        // ── 1. Banner da capa ─────────────────────────────────────────────────
+        // Banners do ITAD (banner600/400/300) são 16:9; height fixo no container
+        // é necessário pois AsyncImage sem altura em Column scrollável fica height=0.
+        val coverUrl = game?.coverUrl
+        if (!coverUrl.isNullOrEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f),
+            ) {
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(coverUrl)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF080B14)),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    MaterialTheme.colorScheme.background,
+                                ),
+                            ),
+                        ),
+                )
+            }
+        }
+
+        // ── 2. Carrossel de mídia (screenshots + trailers) ────────────────────
+        val mediaItems: List<MediaItem> =
+            trailers.map { MediaItem.Trailer(it) } +
+                screenshots.map { MediaItem.Image(it) }
+        if (mediaItems.isNotEmpty()) {
             MediaCarousel(
-                images = mediaImages,
+                items = mediaItems,
+                onItemClick = { onMediaClick(it) },
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -330,10 +383,26 @@ private fun GameDetailContent(
                 }
             }
 
+            game?.releaseDate?.let { epochMillis ->
+                Spacer(Modifier.height(4.dp))
+                val formatted =
+                    Instant
+                        .ofEpochMilli(epochMillis)
+                        .atZone(ZoneId.systemDefault())
+                        .format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale("pt", "BR")))
+                Text(
+                    text = "Lançamento: $formatted",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                )
+            }
+
             if (!game?.genres.isNullOrEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Row(
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     game?.genres?.take(4)?.forEach { genre ->
                         SuggestionChip(
@@ -360,9 +429,19 @@ private fun GameDetailContent(
             }
 
             // ── 3b. HowLongToBeat (opt-in via Settings) ─────────────────────
-            if (hltbTimes != null) {
-                Spacer(Modifier.height(16.dp))
-                HowLongToBeatSection(hltbTimes)
+            when {
+                hltbLoading -> {
+                    Spacer(Modifier.height(16.dp))
+                    HowLongToBeatSectionPlaceholder()
+                }
+                hltbTimes != null -> {
+                    Spacer(Modifier.height(16.dp))
+                    HowLongToBeatSection(hltbTimes)
+                }
+                hltbError -> {
+                    Spacer(Modifier.height(16.dp))
+                    HowLongToBeatErrorChip()
+                }
             }
 
             // ── 3c. ProtonDB Steam Deck compatibility ───────────────────────
@@ -609,30 +688,42 @@ private fun KeyshopPriceSection(
 
 // ── Media Carousel ─────────────────────────────────────────────────────────────
 
+private sealed interface MediaItem {
+    data class Image(val url: String) : MediaItem
+    data class Trailer(val trailer: GameTrailer) : MediaItem
+}
+
 @Composable
 private fun MediaCarousel(
-    images: List<String>,
+    items: List<MediaItem>,
+    onItemClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pagerState = rememberPagerState { images.size }
+    val pagerState = rememberPagerState { items.size }
 
     Box(modifier = modifier) {
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
         ) { page ->
+            val item = items[page]
+            val thumbnailUrl = when (item) {
+                is MediaItem.Image -> item.url
+                is MediaItem.Trailer -> item.trailer.thumbnailUrl
+            }
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surface),
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable { onItemClick(page) },
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
                     model =
                         ImageRequest
                             .Builder(LocalContext.current)
-                            .data(images[page])
+                            .data(thumbnailUrl)
                             .crossfade(true)
                             .build(),
                     contentDescription = null,
@@ -641,6 +732,14 @@ private fun MediaCarousel(
                     error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF080B14)),
                     placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF080B14)),
                 )
+                if (item is MediaItem.Trailer) {
+                    Icon(
+                        imageVector = Icons.Default.PlayCircle,
+                        contentDescription = "Reproduzir trailer",
+                        tint = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.size(64.dp),
+                    )
+                }
             }
         }
 
@@ -662,8 +761,14 @@ private fun MediaCarousel(
                     ),
         )
 
-        // Page indicators
-        if (images.size > 1) {
+        // Page indicators — janela deslizante de até 5 bolinhas
+        if (items.size > 1) {
+            val current = pagerState.currentPage
+            val total = items.size
+            val maxVisible = 5
+            val visible = minOf(total, maxVisible)
+            // A janela se desloca para manter a selecionada entre a 2ª e a 4ª bolinha
+            val windowStart = (current - 2).coerceIn(0, total - visible)
             Row(
                 modifier =
                     Modifier
@@ -672,18 +777,26 @@ private fun MediaCarousel(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                repeat(images.size.coerceAtMost(8)) { index ->
-                    val isSelected = pagerState.currentPage == index
+                repeat(visible) { i ->
+                    val pageIndex = windowStart + i
+                    val isSelected = pageIndex == current
+                    // Bolinhas nas bordas da janela ficam menores quando há mais conteúdo além
+                    val isEdge = (i == 0 && windowStart > 0) || (i == visible - 1 && windowStart + visible < total)
+                    val sizeDp = when {
+                        isSelected -> 8.dp
+                        isEdge -> 4.dp
+                        else -> 5.dp
+                    }
                     Box(
                         modifier =
                             Modifier
-                                .size(if (isSelected) 8.dp else 5.dp)
+                                .size(sizeDp)
                                 .clip(CircleShape)
                                 .background(
                                     if (isSelected) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
-                                        Color.White.copy(alpha = 0.5f)
+                                        Color.White.copy(alpha = if (isEdge) 0.3f else 0.5f)
                                     },
                                 ),
                     )

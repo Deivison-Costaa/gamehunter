@@ -151,7 +151,6 @@ fun DealHunterNavGraph(
             val gameId = backStackEntry.arguments?.getString("gameId") ?: return@composable
             val mediaIndex = backStackEntry.arguments?.getInt("mediaIndex") ?: 0
             MediaViewerScreen(
-                mediaIndex = mediaIndex,
                 onBackClick = { navController.popBackStack() },
             )
         }

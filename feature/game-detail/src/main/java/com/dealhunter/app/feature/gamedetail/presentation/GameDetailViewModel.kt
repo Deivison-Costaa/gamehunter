@@ -9,6 +9,7 @@ import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.GameTrailer
 import com.dealhunter.app.core.domain.model.HltbTimes
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
@@ -19,6 +20,7 @@ import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamPlayerStats
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.domain.repository.GameRepository
+import com.dealhunter.app.core.domain.repository.HltbLookupResult
 import com.dealhunter.app.core.domain.repository.HltbRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.ProtonDbRepository
@@ -59,6 +61,7 @@ data class GameDetailUiState(
     val allTimeLow: AllTimeLow? = null,
     val priceHistory: List<PriceHistory> = emptyList(),
     val screenshots: List<String> = emptyList(),
+    val trailers: List<GameTrailer> = emptyList(),
     val subscriptions: List<GameSubscription> = emptyList(),
     val bundles: List<GameBundle> = emptyList(),
     val steamPackages: List<SteamPackage> = emptyList(),
@@ -72,6 +75,8 @@ data class GameDetailUiState(
     val isKeyshopLoading: Boolean = false,
     val ignoreKeyshopFromBestPrice: Boolean = false,
     val hltbTimes: HltbTimes? = null,
+    val hltbLoading: Boolean = false,
+    val hltbError: Boolean = false,
     val protonDbReport: ProtonDbReport? = null,
     val twitchStreams: TwitchStreamsSummary? = null,
     val steamPlayerStats: SteamPlayerStats? = null,
@@ -251,7 +256,7 @@ class GameDetailViewModel
 
                     // Load screenshots, packages, DLCs e keyshop price após dados principais (não bloqueantes)
                     if (game != null) {
-                        loadScreenshots(game)
+                        loadMedia(game)
                         loadPackages()
                         loadDlcs()
                         loadHltbTimes(game)
@@ -271,9 +276,18 @@ class GameDetailViewModel
             viewModelScope.launch {
                 val enabled = runCatching { userPreferences.getHltbEnabled().first() }.getOrDefault(false)
                 if (!enabled || game.title.isBlank()) return@launch
-                val times = runCatching { hltbRepository.getTimes(game.title) }.getOrNull()
-                if (times != null) {
-                    _uiState.update { it.copy(hltbTimes = times) }
+                _uiState.update { it.copy(hltbLoading = true, hltbError = false) }
+                val result = runCatching { hltbRepository.getTimesResult(game.title) }
+                    .getOrElse { HltbLookupResult.Error }
+                _uiState.update {
+                    when (result) {
+                        is HltbLookupResult.Found ->
+                            it.copy(hltbLoading = false, hltbTimes = result.times)
+                        is HltbLookupResult.NoMatch ->
+                            it.copy(hltbLoading = false)
+                        is HltbLookupResult.Error ->
+                            it.copy(hltbLoading = false, hltbError = true)
+                    }
                 }
             }
         }
@@ -314,20 +328,31 @@ class GameDetailViewModel
             }
         }
 
-        private fun loadScreenshots(game: Game) {
+        private fun loadMedia(game: Game) {
             viewModelScope.launch {
-                // Prefer cached screenshotUrls from Room, then try RAWG
-                val cached = game.screenshotUrls
-                if (cached.isNotEmpty()) {
-                    _uiState.update { it.copy(screenshots = cached) }
+                // Cache válido somente quando trailers já foram buscados, OU quando não há
+                // steamAppId (sem Steam não há trailers; RAWG fornece só screenshots).
+                // Se há steamAppId mas nenhum trailer no cache → re-busca no Steam para obter
+                // screenshots + trailers em conjunto (evita ficar preso com cache antigo de RAWG).
+                val cacheUsable = game.trailers.isNotEmpty() ||
+                    (game.steamAppId == null && game.screenshotUrls.isNotEmpty())
+                if (cacheUsable) {
+                    _uiState.update { it.copy(screenshots = game.screenshotUrls, trailers = game.trailers) }
                     return@launch
                 }
-                val fetched =
-                    runCatching {
-                        gameRepository.getGameScreenshots(gameId, game.title)
-                    }.getOrDefault(emptyList())
-                if (fetched.isNotEmpty()) {
-                    _uiState.update { it.copy(screenshots = fetched) }
+                val media = runCatching {
+                    gameRepository.getGameMedia(gameId, game.title, game.steamAppId)
+                }.getOrNull()
+                if (media != null) {
+                    _uiState.update { it.copy(screenshots = media.screenshots, trailers = media.trailers) }
+                }
+                // getGameMedia pode ter salvo releaseDate via RAWG fallback —
+                // re-lê do DB para refletir na UI.
+                if (game.releaseDate == null) {
+                    val enriched = runCatching { gameRepository.getGameCachedOnly(gameId) }.getOrNull()
+                    enriched?.releaseDate?.let { date ->
+                        _uiState.update { it.copy(game = it.game?.copy(releaseDate = date)) }
+                    }
                 }
             }
         }
