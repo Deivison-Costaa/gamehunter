@@ -41,7 +41,8 @@
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.DealHunter.Splash"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize">
 
             <!-- Launcher intent -->
             <intent-filter>

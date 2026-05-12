@@ -2,6 +2,7 @@ package com.dealhunter.app
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,6 +36,8 @@ import com.dealhunter.app.core.notifications.PriceMonitorService
 import com.dealhunter.app.core.ui.theme.DealHunterTheme
 import com.dealhunter.app.navigation.BottomNavBar
 import com.dealhunter.app.navigation.DealHunterNavGraph
+import com.dealhunter.app.navigation.Screen
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
@@ -60,6 +63,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         // dark=true: app é dark-only — força ícones brancos na status bar independente
         // do tema do sistema, evitando ícones escuros invisíveis em fundo escuro.
         enableEdgeToEdge(
@@ -143,12 +147,16 @@ private fun AppContent(
             }
         }
 
+        // Esconde a BottomNavBar em rotas que são telas fullscreen de mídia
+        val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+        val showBottomBar = currentRoute != Screen.MediaViewer.route
+
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets(0),
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                BottomNavBar(navController = navController)
+                if (showBottomBar) BottomNavBar(navController = navController)
             },
         ) { innerPadding ->
             DealHunterNavGraph(
