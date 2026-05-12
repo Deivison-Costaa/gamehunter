@@ -76,6 +76,56 @@ object DatabaseModule {
             }
         }
 
+    // v10: adiciona coluna releaseDate (epoch millis) à tabela games.
+    private val MIGRATION_9_10 =
+        object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN releaseDate INTEGER")
+            }
+        }
+
+    // v13: adiciona coluna trailers (JSON List<GameTrailer>) à tabela games.
+    private val MIGRATION_12_13 =
+        object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN trailers TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
+    // v14: força re-fetch de mídia para jogos Steam (steamAppId != NULL).
+    // Limpa screenshotUrls e trailers em cache para que fetchSteamMedia rode novamente
+    // com l=english (fix do campo movies[] ausente na resposta brasileira da Steam).
+    // Jogos sem steamAppId mantêm screenshots do RAWG intactos.
+    private val MIGRATION_13_14 =
+        object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE games SET screenshotUrls = '[]', trailers = '[]' WHERE steamAppId IS NOT NULL",
+                )
+            }
+        }
+
+    // v12: marca entidades parciais (developer='') como expiradas.
+    // Registros criados por deals-enrichment (sem developer, genres, releaseDate)
+    // tinham cachedAt=NOW e bloqueavam o fetch completo por 24h.
+    // Com cachedAt=0 o novo check em getGame() (cachedAt > 0) força refetch.
+    private val MIGRATION_11_12 =
+        object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE games SET cachedAt = 0 WHERE developer = ''")
+            }
+        }
+
+    // v11: força refetch de todos os jogos cacheados para popular releaseDate.
+    // Linhas existentes pós-MIGRATION_9_10 vinham com releaseDate=NULL e o cache
+    // de 24h impedia novo fetch — zerar cachedAt as marca como expiradas.
+    private val MIGRATION_10_11 =
+        object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE games SET cachedAt = 0")
+            }
+        }
+
     // v9: recria 'deals' com FOREIGN KEY(gameId) → games(id) ON DELETE CASCADE.
     // SQLite não suporta ALTER TABLE ADD FOREIGN KEY, então recriamos a tabela.
     private val MIGRATION_8_9 =
@@ -132,7 +182,18 @@ object DatabaseModule {
         // em vez de crashar.
         .fallbackToDestructiveMigrationFrom(1, 2, 3)
         .fallbackToDestructiveMigrationOnDowngrade()
-        .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+        .addMigrations(
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+            MIGRATION_9_10,
+            MIGRATION_10_11,
+            MIGRATION_11_12,
+            MIGRATION_12_13,
+            MIGRATION_13_14,
+        )
         // SQLite não habilita FK constraints por padrão — sem isto, ON DELETE CASCADE
         // declarado nas entidades (ex.: deals → games) é silenciosamente ignorado.
         .addCallback(
