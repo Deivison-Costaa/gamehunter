@@ -2,6 +2,7 @@ package com.dealhunter.app.core.network.dto.steam
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /** Top-level response from store.steampowered.com/api/appdetails — keyed by appid string */
 typealias SteamAppDetailsResponseDto = Map<String, SteamAppDetailsEntryDto>
@@ -20,6 +21,27 @@ data class SteamAppDetailsDataDto(
     val dlc: List<Int> = emptyList(),
     @SerialName("header_image") val headerImage: String? = null,
     @SerialName("package_groups") val packageGroups: List<SteamPackageGroupDto> = emptyList(),
+    val screenshots: List<SteamScreenshotDto> = emptyList(),
+    val movies: List<SteamMovieDto> = emptyList(),
+)
+
+@Serializable
+data class SteamScreenshotDto(
+    val id: Int = 0,
+    @SerialName("path_thumbnail") val pathThumbnail: String = "",
+    @SerialName("path_full") val pathFull: String = "",
+)
+
+@Serializable
+data class SteamMovieDto(
+    val id: Int = 0,
+    val name: String = "",
+    val thumbnail: String = "",
+    // A Steam retorna false (booleano) quando o formato não está disponível.
+    // Usar JsonElement? para não quebrar a desserialização — tratado em fetchSteamMedia.
+    val webm: JsonElement? = null,
+    val mp4: JsonElement? = null,
+    val highlight: Boolean = false,
 )
 
 @Serializable

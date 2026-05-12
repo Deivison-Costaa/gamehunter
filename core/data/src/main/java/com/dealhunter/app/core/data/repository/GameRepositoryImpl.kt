@@ -20,6 +20,7 @@ import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.GameTrailer
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
@@ -27,6 +28,7 @@ import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.model.StoreCoupons
 import com.dealhunter.app.core.domain.repository.DealsFilter
+import com.dealhunter.app.core.domain.repository.GameMedia
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.network.dto.itad.ItadDealDto
 import com.dealhunter.app.core.network.mapper.EpicMapper
@@ -59,11 +61,28 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private val json = Json { ignoreUnknownKeys = true }
+
+// DTO interno para serializar GameTrailer como JSON no campo TEXT do Room.
+// O modelo de domínio (GameTrailer) é puro Kotlin sem dependência de serialization.
+@kotlinx.serialization.Serializable
+private data class GameTrailerJson(
+    val name: String,
+    val thumbnailUrl: String,
+    val mp4Url: String,
+)
+
+private fun GameTrailer.toJson() = GameTrailerJson(name, thumbnailUrl, mp4Url)
+private fun GameTrailerJson.toDomain() = GameTrailer(name, thumbnailUrl, mp4Url)
 
 @Singleton
 class GameRepositoryImpl
@@ -84,6 +103,7 @@ class GameRepositoryImpl
         private companion object {
             const val DEALS_TTL_MS = 5 * 60 * 1_000L // 5 min
             const val GAME_TTL_MS = 24 * 60 * 60 * 1_000L // 24h
+            const val STORE_PAGE_MAX_BYTES = 512 * 1024 // 512 KB — suficiente para o carousel no topo
             const val MAX_COVER_ENRICHMENTS = 5
             const val STEAM_SHOP_ID = 61 // ID da loja Steam no ITAD
             const val FRONTPAGE_HTML_MAX_BYTES = 512 * 1024 // 512 KiB — suficiente para o topo onde o banner aparece
@@ -94,9 +114,14 @@ class GameRepositoryImpl
         private val storesMutex = Mutex()
         private var cachedStores: Pair<List<Store>, Long>? = null
 
+        override suspend fun getGameCachedOnly(gameId: String): Game? =
+            gameDao.getById(gameId)?.toDomain()
+
         override suspend fun getGame(gameId: String): Game? {
             val cached = gameDao.getById(gameId)
-            if (cached != null && !isCacheExpired(cached.cachedAt, GAME_TTL_MS)) {
+            // cachedAt=0 marca entidade parcial (inserida por deals enrichment sem dados completos).
+            // Só serve o cache se veio de um fetch completo (cachedAt > 0) e ainda não expirou.
+            if (cached != null && cached.cachedAt > 0L && !isCacheExpired(cached.cachedAt, GAME_TTL_MS)) {
                 return cached.toDomain()
             }
             return try {
@@ -116,6 +141,12 @@ class GameRepositoryImpl
                         ?: info.assets?.boxart
                         ?: info.appid?.let { "https://cdn.akamai.steamstatic.com/steam/apps/$it/header.jpg" }
 
+                val parsedDate = parseItadReleaseDate(info.releaseDate)
+                Timber.d("ITAD getGameInfo id=%s rawReleaseDate='%s' parsed=%s", gameId, info.releaseDate, parsedDate)
+
+                // Preservar screenshots/trailers/rawgId já persistidos por fetchSteamMedia ou RAWG —
+                // o upsert cego zeraria esses campos a cada expiração de TTL de 24h.
+                val existing = cached  // já lido acima; reusar para não fazer outra query
                 val entity =
                     GameEntity(
                         id = info.id,
@@ -127,6 +158,11 @@ class GameRepositoryImpl
                         tags = json.encodeToString(info.tags),
                         criticScore = openCriticScore,
                         steamAppId = info.appid,
+                        releaseDate = parsedDate,
+                        screenshotUrls = existing?.screenshotUrls ?: "[]",
+                        trailerUrls = existing?.trailerUrls ?: "[]",
+                        trailers = existing?.trailers ?: "[]",
+                        rawgId = existing?.rawgId,
                         cachedAt = System.currentTimeMillis(),
                     )
                 gameDao.upsert(entity)
@@ -565,32 +601,138 @@ class GameRepositoryImpl
             }
         }
 
-        override suspend fun getGameScreenshots(
+        override suspend fun getGameMedia(
             gameId: String,
             title: String,
-        ): List<String> {
+            steamAppId: Int?,
+        ): GameMedia {
+            // Tentativa 1: Steam (gratuita, sem key, alta resolução)
+            if (steamAppId != null) {
+                val steamMedia = runCatching { fetchSteamMedia(gameId, steamAppId) }.getOrNull()
+                if (steamMedia != null && (steamMedia.screenshots.isNotEmpty() || steamMedia.trailers.isNotEmpty())) {
+                    Timber.d("getGameMedia id=%s via Steam appid=%d", gameId, steamAppId)
+                    return steamMedia
+                }
+            }
+            // Fallback: RAWG (só screenshots, sem trailers)
+            Timber.d("getGameMedia id=%s via RAWG fallback", gameId)
+            val screenshots = fetchRawgScreenshots(gameId, title)
+            return GameMedia(screenshots = screenshots, trailers = emptyList())
+        }
+
+        private suspend fun fetchSteamMedia(gameId: String, steamAppId: Int): GameMedia? {
+            // Estratégia: busca a página da loja primeiro — ela contém trailers DASH/HLS
+            // (a API appdetails parou de retornar URLs de vídeo para jogos mais novos)
+            val storeMedia = runCatching { fetchSteamStorePage(gameId, steamAppId) }.getOrNull()
+            if (storeMedia != null && (storeMedia.screenshots.isNotEmpty() || storeMedia.trailers.isNotEmpty())) {
+                Timber.d("fetchSteamMedia appId=%d via StorePage screenshots=%d trailers=%d",
+                    steamAppId, storeMedia.screenshots.size, storeMedia.trailers.size)
+                return storeMedia
+            }
+            // Fallback: appdetails (screenshots apenas — sem URLs de vídeo no novo formato)
+            return runCatching { fetchSteamAppDetailsScreenshots(gameId, steamAppId) }.getOrNull()
+        }
+
+        private suspend fun fetchSteamStorePage(gameId: String, steamAppId: Int): GameMedia? {
+            val responseBody = steamStoreApiService.getAppStorePage(steamAppId)
+            val html = responseBody.use { body ->
+                val source = body.source()
+                source.request(STORE_PAGE_MAX_BYTES.toLong())
+                val available = minOf(STORE_PAGE_MAX_BYTES.toLong(), source.buffer.size)
+                source.buffer.readUtf8(available)
+            }
+
+            // O div gamehighlight_desktopcarousel tem data-props com trailers e screenshots
+            val regex = Regex("""gamehighlight_desktopcarousel[^>]*data-props="([^"]+)"""")
+            val rawProps = regex.find(html)?.groupValues?.getOrNull(1) ?: run {
+                Timber.d("fetchSteamStorePage: carousel não encontrado para appId=%d", steamAppId)
+                return null
+            }
+
+            val jsonStr = rawProps
+                .replace("&quot;", "\"")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("\\/", "/")
+
+            val props = runCatching {
+                json.parseToJsonElement(jsonStr).jsonObject
+            }.getOrNull() ?: return null
+
+            // Screenshots: campo `full` = 1920x1080, primeiros 8 (ordem da loja)
+            val screenshots = props["screenshots"]?.jsonArray
+                ?.take(8)
+                ?.mapNotNull { it.jsonObject["full"]?.jsonPrimitive?.contentOrNull }
+                ?: emptyList()
+
+            // Trailers: dashManifests[last] = DASH h264 (.mpd), suportado pelo ExoPlayer
+            val trailers = props["trailers"]?.jsonArray
+                ?.mapNotNull { t ->
+                    val obj = t.jsonObject
+                    val dashUrl = obj["dashManifests"]?.jsonArray
+                        ?.lastOrNull()?.jsonPrimitive?.contentOrNull
+                        ?: return@mapNotNull null
+                    val thumbnail = obj["thumbnail"]?.jsonPrimitive?.contentOrNull
+                        ?: return@mapNotNull null
+                    val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: ""
+                    GameTrailer(name = title, thumbnailUrl = thumbnail, mp4Url = dashUrl)
+                }
+                ?.take(2)
+                ?: emptyList()
+
+            Timber.d("fetchSteamStorePage appId=%d screenshots=%d trailers=%d", steamAppId, screenshots.size, trailers.size)
+
+            if (screenshots.isEmpty() && trailers.isEmpty()) return null
+
+            val entity = gameDao.getById(gameId)
+            if (entity != null) {
+                gameDao.upsert(entity.copy(
+                    screenshotUrls = json.encodeToString(screenshots),
+                    trailers = json.encodeToString(trailers.map { it.toJson() }),
+                ))
+            }
+            return GameMedia(screenshots = screenshots, trailers = trailers)
+        }
+
+        private suspend fun fetchSteamAppDetailsScreenshots(gameId: String, steamAppId: Int): GameMedia? {
+            val response = steamStoreApiService.getAppDetails(appIds = steamAppId.toString())
+            val data = response[steamAppId.toString()]?.takeIf { it.success }?.data ?: return null
+            val screenshots = data.screenshots.sortedByDescending { it.id }.take(8).map { it.pathFull }
+            if (screenshots.isEmpty()) return null
+            val entity = gameDao.getById(gameId)
+            if (entity != null) {
+                gameDao.upsert(entity.copy(screenshotUrls = json.encodeToString(screenshots)))
+            }
+            Timber.d("fetchSteamAppDetailsScreenshots appId=%d screenshots=%d", steamAppId, screenshots.size)
+            return GameMedia(screenshots = screenshots, trailers = emptyList())
+        }
+
+        private suspend fun fetchRawgScreenshots(gameId: String, title: String): List<String> {
             val rawgKey = apiKeyDataStore.getRawgKey().first() ?: return emptyList()
             return try {
                 val entity = gameDao.getById(gameId)
                 val rawgId =
                     entity?.rawgId ?: run {
-                        val results =
-                            rawgApiService.searchGames(
-                                search = title,
-                                pageSize = 1,
-                                key = rawgKey,
-                            )
-                        results.results.firstOrNull()?.id?.also { foundId ->
-                            if (entity != null) gameDao.upsert(entity.copy(rawgId = foundId))
+                        val results = rawgApiService.searchGames(search = title, pageSize = 1, key = rawgKey)
+                        val firstResult = results.results.firstOrNull()
+                        firstResult?.id?.also { foundId ->
+                            if (entity != null) {
+                                val rawgDate = if (entity.releaseDate == null) {
+                                    firstResult.released?.let { parseItadReleaseDate(it) }
+                                } else null
+                                gameDao.upsert(entity.copy(rawgId = foundId, releaseDate = rawgDate ?: entity.releaseDate))
+                            }
                         }
                     } ?: return emptyList()
-
-                rawgApiService
-                    .getScreenshots(id = rawgId, key = rawgKey)
-                    .results
-                    .map { it.image }
+                val screenshots = rawgApiService.getScreenshots(id = rawgId, key = rawgKey).results.map { it.image }
+                val entity2 = gameDao.getById(gameId)
+                if (entity2 != null && screenshots.isNotEmpty()) {
+                    gameDao.upsert(entity2.copy(screenshotUrls = json.encodeToString(screenshots)))
+                }
+                screenshots
             } catch (e: Exception) {
-                Timber.e(e, "getGameScreenshots failed for id=$gameId")
+                Timber.e(e, "fetchRawgScreenshots failed for id=$gameId")
                 emptyList()
             }
         }
@@ -1074,7 +1216,9 @@ class GameRepositoryImpl
                                                     title = deal.title,
                                                     coverUrl = coverUrl,
                                                     steamAppId = info.appid,
-                                                    cachedAt = System.currentTimeMillis(),
+                                                    // cachedAt=0 → entidade parcial, força getGameInfo()
+                                                    // completo quando o usuário abre o detalhe do jogo.
+                                                    cachedAt = 0L,
                                                 ),
                                             )
                                         }
@@ -1223,16 +1367,37 @@ class GameRepositoryImpl
             coverUrl = coverUrl,
             developer = developer,
             publisher = publisher,
+            releaseDate = releaseDate,
             genres = runCatching { json.decodeFromString<List<String>>(genres) }.getOrDefault(emptyList()),
             tags = runCatching { json.decodeFromString<List<String>>(tags) }.getOrDefault(emptyList()),
             description = description,
             criticScore = criticScore,
             criticTier = runCatching { CriticTier.valueOf(criticTier) }.getOrDefault(CriticTier.UNKNOWN),
             screenshotUrls = runCatching { json.decodeFromString<List<String>>(screenshotUrls) }.getOrDefault(emptyList()),
-            trailerUrls = runCatching { json.decodeFromString<List<String>>(trailerUrls) }.getOrDefault(emptyList()),
+            trailers = runCatching {
+                json.decodeFromString<List<GameTrailerJson>>(trailers).map { it.toDomain() }
+            }.getOrDefault(emptyList()),
             steamAppId = steamAppId,
             igdbId = igdbId,
         )
+
+        // ITAD entrega releaseDate como ISO-8601 (datetime offset ou date-only).
+        // Convertemos para epoch millis em UTC para persistir como INTEGER.
+        private fun parseItadReleaseDate(raw: String?): Long? {
+            if (raw.isNullOrBlank()) return null
+            val parsed = runCatching {
+                java.time.OffsetDateTime.parse(raw).toInstant().toEpochMilli()
+            }.recoverCatching {
+                java.time.LocalDate.parse(raw)
+                    .atStartOfDay(java.time.ZoneOffset.UTC)
+                    .toInstant()
+                    .toEpochMilli()
+            }.getOrNull()
+            if (parsed == null) {
+                Timber.w("ITAD releaseDate '%s' não pôde ser interpretado", raw)
+            }
+            return parsed
+        }
 
         private fun DealEntity.toDomain(): Deal = Deal(
             id = id,

@@ -7,6 +7,7 @@ import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
+import com.dealhunter.app.core.domain.model.GameTrailer
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
@@ -18,6 +19,9 @@ import kotlinx.coroutines.flow.Flow
 interface GameRepository {
     suspend fun getGame(gameId: String): Game?
 
+    /** Lê o jogo diretamente do Room sem TTL — usado para pegar campos enriquecidos após updates parciais. */
+    suspend fun getGameCachedOnly(gameId: String): Game?
+
     fun searchGames(query: String): Flow<PagingData<Game>>
 
     suspend fun getGamePrices(gameId: String): List<Price>
@@ -28,10 +32,11 @@ interface GameRepository {
 
     suspend fun getPriceHistory(gameId: String): List<PriceHistory>
 
-    suspend fun getGameScreenshots(
+    suspend fun getGameMedia(
         gameId: String,
         title: String,
-    ): List<String>
+        steamAppId: Int?,
+    ): GameMedia
 
     suspend fun getSubscriptions(gameId: String): List<GameSubscription>
 
@@ -84,6 +89,11 @@ interface GameRepository {
 
     suspend fun getSteamSaleBannerUrls(): List<String>
 }
+
+data class GameMedia(
+    val screenshots: List<String>,
+    val trailers: List<GameTrailer>,
+)
 
 data class DealsFilter(
     val minDiscount: Int = 0,

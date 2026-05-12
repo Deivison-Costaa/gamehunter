@@ -19,7 +19,7 @@ data class Game(
     val steamText: String? = null, // "Very Positive", etc.
     val steamReviewCount: Int? = null, // total review count
     val screenshotUrls: List<String> = emptyList(),
-    val trailerUrls: List<String> = emptyList(),
+    val trailers: List<GameTrailer> = emptyList(),
     val prices: List<Price> = emptyList(),
     val allTimeLow: AllTimeLow? = null,
     val isAllTimeLow: Boolean = false,

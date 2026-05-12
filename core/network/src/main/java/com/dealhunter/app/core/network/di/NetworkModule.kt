@@ -12,6 +12,7 @@ import com.dealhunter.app.core.network.service.FreeToGameApiService
 import com.dealhunter.app.core.network.service.GamerPowerApiService
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.HltbApiService
+import com.dealhunter.app.core.network.service.HltbEndpointResolver
 import com.dealhunter.app.core.network.service.IgdbApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.OpenCriticApiService
@@ -262,6 +263,15 @@ object NetworkModule {
         .withDefaultTimeouts()
         .addInterceptor(rateLimitInterceptor)
         .addInterceptor(loggingInterceptor)
+        // Cookies de bypass do age gate da Steam — sem eles, jogos com conteúdo adulto
+        // (ex: The Witcher 3) redirecionam para a página de verificação de idade e o
+        // gamehighlight_desktopcarousel com trailers não é encontrado no HTML.
+        .addInterceptor { chain ->
+            val request = chain.request().newBuilder()
+                .addHeader("Cookie", "birthtime=628502401; wants_mature_content=1")
+                .build()
+            chain.proceed(request)
+        }
         .build()
 
     @Provides
@@ -319,6 +329,12 @@ object NetworkModule {
         .addInterceptor(hltbBrowserHeadersInterceptor)
         .addInterceptor(loggingInterceptor)
         .build()
+
+    @Provides
+    @Singleton
+    fun provideHltbEndpointResolver(
+        @Named("hltb") client: OkHttpClient,
+    ): HltbEndpointResolver = HltbEndpointResolver(client)
 
     @Provides
     @Singleton
