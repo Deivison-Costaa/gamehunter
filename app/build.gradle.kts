@@ -14,8 +14,8 @@ android {
         applicationId = "com.dealhunter.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.20.0"
+        versionCode = 20
+        versionName = "1.21.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
