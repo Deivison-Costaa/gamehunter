@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +52,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.view.ViewGroup
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -63,6 +68,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
@@ -1058,34 +1065,57 @@ private fun steamReviewLabel(reviewScore: Int): String = when (reviewScore) {
 private sealed class DescriptionBlock {
     data class Text(val content: String) : DescriptionBlock()
     data class Image(val url: String) : DescriptionBlock()
+    data class Video(val mp4Url: String, val posterUrl: String?) : DescriptionBlock()
 }
 
 private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
-    val blocks = mutableListOf<DescriptionBlock>()
+    data class MediaMatch(val start: Int, val end: Int, val block: DescriptionBlock)
+
+    val matches = mutableListOf<MediaMatch>()
+
+    // <img> tags
     val imgRegex = Regex("""<img[^>]+src=["']([^"']+)["'][^>]*/?>""", RegexOption.IGNORE_CASE)
+    imgRegex.findAll(html).forEach { m ->
+        matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Image(m.groupValues[1])))
+    }
+
+    // <video> tags — extrai poster e URL do source MP4
+    val videoRegex = Regex("""<video[^>]*>.*?</video>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    val posterRegex = Regex("""poster=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+    val srcRegex = Regex("""src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+    videoRegex.findAll(html).forEach { m ->
+        val videoHtml = m.value
+        val poster = posterRegex.find(videoHtml)?.groupValues?.get(1)
+        // Prefere source com type video/mp4; fallback para qualquer .mp4
+        val mp4Source = Regex("""<source[^>]+type=["']video/mp4["'][^>]*>""", RegexOption.IGNORE_CASE)
+            .find(videoHtml)?.let { srcRegex.find(it.value)?.groupValues?.get(1) }
+            ?: Regex("""src=["']([^"']+\.mp4[^"']*)["']""", RegexOption.IGNORE_CASE)
+                .find(videoHtml)?.groupValues?.get(1)
+        if (mp4Source != null) {
+            matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Video(mp4Source, poster)))
+        }
+    }
+
+    matches.sortBy { it.start }
+
+    val blocks = mutableListOf<DescriptionBlock>()
     var lastEnd = 0
-    for (match in imgRegex.findAll(html)) {
-        val before = html.substring(lastEnd, match.range.first)
+    for (media in matches) {
+        val before = html.substring(lastEnd, media.start)
         if (before.isNotBlank()) {
-            val text = android.text.Html
-                .fromHtml(before, android.text.Html.FROM_HTML_MODE_COMPACT)
-                .toString().trim()
+            val text = android.text.Html.fromHtml(before, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
             if (text.isNotBlank()) blocks.add(DescriptionBlock.Text(text))
         }
-        blocks.add(DescriptionBlock.Image(match.groupValues[1]))
-        lastEnd = match.range.last + 1
+        blocks.add(media.block)
+        lastEnd = media.end + 1
     }
     val remaining = html.substring(lastEnd)
     if (remaining.isNotBlank()) {
-        val text = android.text.Html
-            .fromHtml(remaining, android.text.Html.FROM_HTML_MODE_COMPACT)
-            .toString().trim()
+        val text = android.text.Html.fromHtml(remaining, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
         if (text.isNotBlank()) blocks.add(DescriptionBlock.Text(text))
     }
     return blocks.ifEmpty {
-        val stripped = android.text.Html
-            .fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT)
-            .toString().trim()
+        val stripped = android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
         if (stripped.isNotBlank()) listOf(DescriptionBlock.Text(stripped)) else emptyList()
     }
 }
@@ -1138,6 +1168,11 @@ private fun DescriptionSection(
                                 .clip(RoundedCornerShape(4.dp))
                                 .clickable { onImageClick(block.url) },
                         )
+                    is DescriptionBlock.Video ->
+                        DescriptionVideoPlayer(
+                            mp4Url = block.mp4Url,
+                            posterUrl = block.posterUrl,
+                        )
                 }
             }
         }
@@ -1151,6 +1186,105 @@ private fun DescriptionSection(
                     text = if (expanded) "Mostrar menos" else "Mostrar mais",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+// ── Description Video Player ─────────────────────────────────────────────────
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun DescriptionVideoPlayer(mp4Url: String, posterUrl: String?) {
+    var isPlaying by remember { mutableStateOf(false) }
+    var isMuted by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+
+    val exoPlayer = remember(mp4Url) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(androidx.media3.common.MediaItem.fromUri(mp4Url))
+            repeatMode = ExoPlayer.REPEAT_MODE_ONE
+            volume = 0f
+            prepare()
+        }
+    }
+
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) exoPlayer.play() else exoPlayer.pause()
+    }
+
+    LaunchedEffect(isMuted) {
+        exoPlayer.volume = if (isMuted) 0f else 1f
+    }
+
+    DisposableEffect(mp4Url) {
+        onDispose { exoPlayer.release() }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color.Black),
+    ) {
+        if (isPlaying) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        player = exoPlayer
+                        useController = false
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+            // Botão mute/unmute
+            IconButton(
+                onClick = { isMuted = !isMuted },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .size(32.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+            ) {
+                Icon(
+                    imageVector = if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                    contentDescription = if (isMuted) "Ativar som" else "Silenciar",
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        } else {
+            // Thumbnail / poster
+            if (posterUrl != null) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context).data(posterUrl).crossfade(true).build(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            // Overlay com botão play
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = if (posterUrl != null) 0.25f else 0.6f))
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() },
+                    ) { isPlaying = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayCircle,
+                    contentDescription = "Reproduzir vídeo",
+                    tint = Color.White,
+                    modifier = Modifier.size(56.dp),
                 )
             }
         }
