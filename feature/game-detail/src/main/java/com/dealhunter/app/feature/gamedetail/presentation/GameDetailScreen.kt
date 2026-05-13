@@ -342,22 +342,7 @@ private fun GameDetailContent(
             }
         }
 
-        // ── 2. Carrossel de mídia (screenshots + trailers) ────────────────────
-        val mediaItems: List<MediaItem> =
-            trailers.map { MediaItem.Trailer(it) } +
-                screenshots.map { MediaItem.Image(it) }
-        if (mediaItems.isNotEmpty()) {
-            MediaCarousel(
-                items = mediaItems,
-                onItemClick = { onMediaClick(it) },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f),
-            )
-        }
-
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
             // ── 2. Title + developer + genres ────────────────────────────────
 
             Text(
@@ -474,6 +459,25 @@ private fun GameDetailContent(
             if (twitchStreams != null) {
                 Spacer(Modifier.height(16.dp))
                 TwitchStreamsSection(twitchStreams)
+            }
+        }
+
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            // ── Carrossel de mídia (screenshots + trailers) ───────────────────
+            val mediaItems: List<MediaItem> =
+                trailers.map { MediaItem.Trailer(it) } +
+                    screenshots.map { MediaItem.Image(it) }
+            if (mediaItems.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                MediaCarousel(
+                    items = mediaItems,
+                    onItemClick = { onMediaClick(it) },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(8.dp)),
+                )
             }
 
             // ── 5c. Melhor oferta ─────────────────────────────────────────────

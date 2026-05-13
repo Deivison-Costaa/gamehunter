@@ -13,6 +13,13 @@
 
 ---
 
+## [v1.22.0] — 2026-05-12
+
+### Alterado
+- **Carrossel de mídia reposicionado:** exibido logo acima do card "Melhor Oferta" em vez de logo abaixo do banner da capa; agora tem padding lateral de 16 dp e bordas arredondadas (8 dp), alinhado ao estilo visual dos demais cards da tela
+
+---
+
 ## [v1.21.0] — 2026-05-12
 
 ### Adicionado
