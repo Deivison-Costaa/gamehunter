@@ -2,26 +2,23 @@ package com.dealhunter.app.core.ui.util
 
 import android.content.Context
 import androidx.core.app.ShareCompat
-import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.Game
-import com.dealhunter.app.core.domain.model.Price
 
 object ShareUtil {
     fun buildGameDealShareText(
         game: Game,
-        bestPrice: Price,
-        allTimeLow: AllTimeLow?,
+        offer: BestOffer,
     ): String {
         val title = game.title
-        val current = PriceFormatter.format(bestPrice.current, bestPrice.currency)
-        val regular = PriceFormatter.format(bestPrice.regular, bestPrice.currency)
-        val store = bestPrice.storeName
-        val cut = bestPrice.cut
-        val url = bestPrice.url
+        val current = PriceFormatter.format(offer.currentPrice, offer.currency)
+        val store = offer.storeName
+        val cut = offer.cut
+        val url = offer.url
 
         val sb = StringBuilder()
 
         if (cut > 0) {
+            val regular = offer.regularPrice?.let { PriceFormatter.format(it, offer.currency) }
             sb
                 .append("🎮 *")
                 .append(title)
@@ -32,12 +29,14 @@ object ShareUtil {
                 .append(" (-")
                 .append(cut)
                 .append("%)\n")
-            sb
-                .append("De ")
-                .append(regular)
-                .append(" por ")
-                .append(current)
-                .append('\n')
+            if (regular != null) {
+                sb
+                    .append("De ")
+                    .append(regular)
+                    .append(" por ")
+                    .append(current)
+                    .append('\n')
+            }
         } else {
             sb
                 .append("🎮 *")
@@ -49,10 +48,7 @@ object ShareUtil {
                 .append('\n')
         }
 
-        val isHistoricalLow = bestPrice.flag == "H" ||
-            bestPrice.flag == "N" ||
-            (allTimeLow != null && bestPrice.current <= allTimeLow.price)
-        if (isHistoricalLow && cut > 0) {
+        if (offer.isHistoricalLow && cut > 0) {
             sb.append("🔥 Menor preço histórico — vou comprar antes que suba!\n")
         }
 
@@ -63,10 +59,9 @@ object ShareUtil {
     fun shareGameDeal(
         context: Context,
         game: Game,
-        bestPrice: Price,
-        allTimeLow: AllTimeLow?,
+        offer: BestOffer,
     ) {
-        val text = buildGameDealShareText(game, bestPrice, allTimeLow)
+        val text = buildGameDealShareText(game, offer)
         runCatching {
             ShareCompat
                 .IntentBuilder(context)
