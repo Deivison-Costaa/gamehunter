@@ -47,12 +47,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -75,8 +79,12 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -133,6 +141,8 @@ fun GameDetailScreen(
     onBackClick: () -> Unit = {},
     onMediaClick: (Int) -> Unit = {},
     onGameClick: (String) -> Unit = {},
+    onHideBottomBar: () -> Unit = {},
+    onShowBottomBar: () -> Unit = {},
     viewModel: GameDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -301,6 +311,8 @@ fun GameDetailScreen(
         DescriptionImageOverlay(
             url = url,
             onDismiss = { descriptionImageUrl = null },
+            onHideBottomBar = onHideBottomBar,
+            onShowBottomBar = onShowBottomBar,
         )
     }
     } // fecha Box envolvente
@@ -1148,7 +1160,42 @@ private fun DescriptionSection(
 // ── Description Image Overlay ────────────────────────────────────────────────
 
 @Composable
-private fun DescriptionImageOverlay(url: String, onDismiss: () -> Unit) {
+private fun DescriptionImageOverlay(
+    url: String,
+    onDismiss: () -> Unit,
+    onHideBottomBar: () -> Unit = {},
+    onShowBottomBar: () -> Unit = {},
+) {
+    DisposableEffect(Unit) {
+        onHideBottomBar()
+        onDispose { onShowBottomBar() }
+    }
+
+    val context = LocalContext.current
+    val view = LocalView.current
+    val activity = context as? Activity
+
+    DisposableEffect(Unit) {
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        onDispose {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+    }
+
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    DisposableEffect(isLandscape) {
+        val window = activity?.window
+        val controller = window?.let { WindowInsetsControllerCompat(it, view) }
+        if (isLandscape) {
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+            controller?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()

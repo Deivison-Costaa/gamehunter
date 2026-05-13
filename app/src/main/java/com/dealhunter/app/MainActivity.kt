@@ -21,7 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
@@ -147,9 +149,10 @@ private fun AppContent(
             }
         }
 
-        // Esconde a BottomNavBar em rotas que são telas fullscreen de mídia
+        // Esconde a BottomNavBar em rotas fullscreen de mídia ou durante overlay de imagem
         val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
-        val showBottomBar = currentRoute != Screen.MediaViewer.route
+        var bottomBarHiddenByOverlay by remember { mutableStateOf(false) }
+        val showBottomBar = currentRoute != Screen.MediaViewer.route && !bottomBarHiddenByOverlay
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -161,6 +164,8 @@ private fun AppContent(
         ) { innerPadding ->
             DealHunterNavGraph(
                 navController = navController,
+                onHideBottomBar = { bottomBarHiddenByOverlay = true },
+                onShowBottomBar = { bottomBarHiddenByOverlay = false },
                 modifier =
                     Modifier
                         .padding(innerPadding)

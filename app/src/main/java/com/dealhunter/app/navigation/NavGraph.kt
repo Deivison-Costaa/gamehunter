@@ -27,6 +27,8 @@ private const val DEEP_LINK_BASE = "dealHunter://"
 fun DealHunterNavGraph(
     navController: NavHostController,
     modifier: Modifier = Modifier,
+    onHideBottomBar: () -> Unit = {},
+    onShowBottomBar: () -> Unit = {},
 ) {
     NavHost(
         navController = navController,
@@ -130,6 +132,8 @@ fun DealHunterNavGraph(
                 onGameClick = { targetGameId ->
                     navController.navigate(Screen.GameDetail.createRoute(targetGameId))
                 },
+                onHideBottomBar = onHideBottomBar,
+                onShowBottomBar = onShowBottomBar,
             )
         }
 
