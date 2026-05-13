@@ -47,12 +47,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,13 +104,16 @@ import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.ProtonDbReport
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamPlayerStats
+import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.PriceTag
 import com.dealhunter.app.core.ui.components.PriceTagType
+import com.dealhunter.app.core.ui.util.BestOffer
 import com.dealhunter.app.core.ui.util.PriceFormatter
 import com.dealhunter.app.core.ui.util.ShareUtil
+import com.dealhunter.app.core.ui.util.resolveBestOffer
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatErrorChip
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSection
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSectionPlaceholder
@@ -127,7 +138,11 @@ fun GameDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var descriptionImageUrl by remember { mutableStateOf<String?>(null) }
 
+    if (descriptionImageUrl != null) {
+        BackHandler { descriptionImageUrl = null }
+    }
 
     // flowWithLifecycle pausa a coleta enquanto a tela está em background — evita
     // disparar navegação quando o NavController ainda não está no estado STARTED
@@ -143,6 +158,7 @@ fun GameDetailScreen(
             }
     }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -161,15 +177,26 @@ fun GameDetailScreen(
                 actions = {
                     val shareContext = LocalContext.current
                     val shareGame = uiState.game
-                    val shareBestPrice = uiState.prices.firstOrNull()
-                    if (shareGame != null && shareBestPrice != null) {
+                    val shareOffer = remember(
+                        uiState.prices,
+                        uiState.keyshopPrice,
+                        uiState.ignoreKeyshopFromBestPrice,
+                        uiState.allTimeLow,
+                    ) {
+                        resolveBestOffer(
+                            prices = uiState.prices,
+                            keyshopPrice = uiState.keyshopPrice,
+                            ignoreKeyshopFromBestPrice = uiState.ignoreKeyshopFromBestPrice,
+                            allTimeLow = uiState.allTimeLow,
+                        )
+                    }
+                    if (shareGame != null && shareOffer != null) {
                         IconButton(
                             onClick = {
                                 ShareUtil.shareGameDeal(
                                     context = shareContext,
                                     game = shareGame,
-                                    bestPrice = shareBestPrice,
-                                    allTimeLow = uiState.allTimeLow,
+                                    offer = shareOffer,
                                 )
                             },
                         ) {
@@ -262,11 +289,21 @@ fun GameDetailScreen(
                         protonDbReport = uiState.protonDbReport,
                         twitchStreams = uiState.twitchStreams,
                         steamPlayerStats = uiState.steamPlayerStats,
+                        steamUserReviews = uiState.steamUserReviews,
+                        onDescriptionImageClick = { descriptionImageUrl = it },
                     )
                 }
             }
         }
     }
+
+    descriptionImageUrl?.let { url ->
+        DescriptionImageOverlay(
+            url = url,
+            onDismiss = { descriptionImageUrl = null },
+        )
+    }
+    } // fecha Box envolvente
 }
 
 @Composable
@@ -298,6 +335,8 @@ private fun GameDetailContent(
     protonDbReport: ProtonDbReport? = null,
     twitchStreams: TwitchStreamsSummary? = null,
     steamPlayerStats: SteamPlayerStats? = null,
+    steamUserReviews: SteamUserReviews? = null,
+    onDescriptionImageClick: (String) -> Unit = {},
 ) {
     Column(
         modifier =
@@ -322,7 +361,9 @@ private fun GameDetailContent(
                         .build(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { onDescriptionImageClick(coverUrl) },
                     placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF080B14)),
                 )
                 Box(
@@ -382,6 +423,15 @@ private fun GameDetailContent(
                 )
             }
 
+            if (!game?.shortDescription.isNullOrEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = game?.shortDescription ?: "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f),
+                )
+            }
+
             if (!game?.genres.isNullOrEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -400,14 +450,11 @@ private fun GameDetailContent(
 
             // ── 3. Reviews (Steam + OpenCritic) ─────────────────────────────
 
-            val hasSteamReview = game?.steamScore != null && (game.steamScore ?: 0) > 0
             val hasOpenCritic = game?.criticScore != null && (game.criticScore ?: 0) > 0
-            if (hasSteamReview || hasOpenCritic) {
+            if (steamUserReviews != null || hasOpenCritic) {
                 Spacer(Modifier.height(16.dp))
                 ReviewsSection(
-                    steamScore = game?.steamScore,
-                    steamText = game?.steamText,
-                    steamCount = game?.steamReviewCount,
+                    steamUserReviews = steamUserReviews,
                     openCriticScore = game?.criticScore,
                     criticTier = game?.criticTier,
                 )
@@ -439,13 +486,6 @@ private fun GameDetailContent(
             if (steamPlayerStats != null) {
                 Spacer(Modifier.height(16.dp))
                 SteamPlayersSection(steamPlayerStats)
-            }
-
-            // ── 4. Description ────────────────────────────────────────────────
-
-            if (!game?.description.isNullOrEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                DescriptionSection(description = game?.description ?: "")
             }
 
             // ── 5. Subscriptions ──────────────────────────────────────────────
@@ -480,16 +520,27 @@ private fun GameDetailContent(
                 )
             }
 
-            // ── 5c. Melhor oferta ─────────────────────────────────────────────
-            val hasOfficialPrices = prices.isNotEmpty()
-            val hasUsableKeyshop = keyshopPrice != null && !ignoreKeyshopFromBestPrice
-            if (hasOfficialPrices || hasUsableKeyshop) {
+            // ── 4. Sobre o jogo ───────────────────────────────────────────────
+            if (!game?.description.isNullOrEmpty()) {
                 Spacer(Modifier.height(16.dp))
-                BestOfferCard(
+                DescriptionSection(
+                    description = game?.description ?: "",
+                    onImageClick = onDescriptionImageClick,
+                )
+            }
+
+            // ── 5c. Melhor oferta ─────────────────────────────────────────────
+            val bestOffer = remember(prices, keyshopPrice, ignoreKeyshopFromBestPrice, allTimeLow) {
+                resolveBestOffer(
                     prices = prices,
                     keyshopPrice = keyshopPrice,
                     ignoreKeyshopFromBestPrice = ignoreKeyshopFromBestPrice,
+                    allTimeLow = allTimeLow,
                 )
+            }
+            if (bestOffer != null) {
+                Spacer(Modifier.height(16.dp))
+                BestOfferCard(offer = bestOffer)
             }
 
             // ── 6. All-time low ───────────────────────────────────────────────
@@ -814,9 +865,7 @@ private fun MediaCarousel(
 
 @Composable
 private fun ReviewsSection(
-    steamScore: Int?,
-    steamText: String?,
-    steamCount: Int?,
+    steamUserReviews: com.dealhunter.app.core.domain.model.SteamUserReviews?,
     openCriticScore: Int?,
     criticTier: CriticTier?,
 ) {
@@ -836,60 +885,25 @@ private fun ReviewsSection(
             color = MaterialTheme.colorScheme.onSurface,
         )
 
-        // Steam score
-        steamScore?.let { score ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        // Steam icon (colored text fallback)
-                        Text(
-                            "Steam",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                        )
-                        Text(
-                            text = steamText ?: "$score%",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = steamScoreColor(score),
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            "$score%",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = steamScoreColor(score),
-                        )
-                        steamCount?.let {
-                            Text(
-                                "(${formatReviewCount(it)})",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                            )
-                        }
-                    }
-                }
-                LinearProgressIndicator(
-                    progress = { score / 100f },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                    color = steamScoreColor(score),
-                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+        // Steam reviews — recentes e totais
+        steamUserReviews?.let { reviews ->
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SteamReviewRow(
+                    label = "Global",
+                    scoreText = steamReviewLabel(reviews.globalReviewScore),
+                    percent = reviews.globalPositivePercent,
+                    count = reviews.globalTotal,
                 )
+                val ptBrScore = reviews.ptBrReviewScore
+                val ptBrPercent = reviews.ptBrPositivePercent
+                if (ptBrScore != null && ptBrPercent != null) {
+                    SteamReviewRow(
+                        label = "Português (BR)",
+                        scoreText = steamReviewLabel(ptBrScore),
+                        percent = ptBrPercent,
+                        count = reviews.ptBrTotal,
+                    )
+                }
             }
         }
 
@@ -946,24 +960,177 @@ private fun ReviewsSection(
     }
 }
 
+@Composable
+private fun SteamReviewRow(
+    label: String,
+    scoreText: String,
+    percent: Int,
+    count: Int?,
+) {
+    val color = steamScoreColor(percent)
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                )
+                Text(
+                    text = scoreText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = color,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "$percent%",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = color,
+                )
+                count?.let {
+                    Text(
+                        text = "(${formatReviewCount(it)})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    )
+                }
+            }
+        }
+        LinearProgressIndicator(
+            progress = { percent / 100f },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+            color = color,
+            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+            strokeCap = StrokeCap.Butt,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
+        )
+    }
+}
+
+// Traduz review_score (escala 1-9 da Steam) para português.
+// Usa o score da API em vez de faixas de percentual — a Steam considera também
+// o volume de reviews ao determinar o label, não só o %.
+private fun steamReviewLabel(reviewScore: Int): String = when (reviewScore) {
+    9 -> "Extremamente Positivas"
+    8 -> "Muito Positivas"
+    7 -> "Principalmente Positivas"
+    6 -> "Positivas"
+    5 -> "Mistas"
+    4 -> "Principalmente Negativas"
+    3 -> "Negativas"
+    2 -> "Muito Negativas"
+    1 -> "Extremamente Negativas"
+    else -> ""
+}
+
 // ── Description Section ───────────────────────────────────────────────────────
 
+private sealed class DescriptionBlock {
+    data class Text(val content: String) : DescriptionBlock()
+    data class Image(val url: String) : DescriptionBlock()
+}
+
+private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
+    val blocks = mutableListOf<DescriptionBlock>()
+    val imgRegex = Regex("""<img[^>]+src=["']([^"']+)["'][^>]*/?>""", RegexOption.IGNORE_CASE)
+    var lastEnd = 0
+    for (match in imgRegex.findAll(html)) {
+        val before = html.substring(lastEnd, match.range.first)
+        if (before.isNotBlank()) {
+            val text = android.text.Html
+                .fromHtml(before, android.text.Html.FROM_HTML_MODE_COMPACT)
+                .toString().trim()
+            if (text.isNotBlank()) blocks.add(DescriptionBlock.Text(text))
+        }
+        blocks.add(DescriptionBlock.Image(match.groupValues[1]))
+        lastEnd = match.range.last + 1
+    }
+    val remaining = html.substring(lastEnd)
+    if (remaining.isNotBlank()) {
+        val text = android.text.Html
+            .fromHtml(remaining, android.text.Html.FROM_HTML_MODE_COMPACT)
+            .toString().trim()
+        if (text.isNotBlank()) blocks.add(DescriptionBlock.Text(text))
+    }
+    return blocks.ifEmpty {
+        val stripped = android.text.Html
+            .fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT)
+            .toString().trim()
+        if (stripped.isNotBlank()) listOf(DescriptionBlock.Text(stripped)) else emptyList()
+    }
+}
+
 @Composable
-private fun DescriptionSection(description: String) {
+private fun DescriptionSection(
+    description: String,
+    onImageClick: (String) -> Unit = {},
+) {
+    val blocks = remember(description) { parseDescriptionBlocks(description) }
+    val firstText = blocks.filterIsInstance<DescriptionBlock.Text>().firstOrNull()
+    val hasImages = blocks.any { it is DescriptionBlock.Image }
+    val isExpandable = hasImages || (firstText?.content?.length ?: 0) > 300
     var expanded by remember { mutableStateOf(false) }
-    val isLong = description.length > 300
 
     Column {
         SectionTitle("Sobre o jogo")
         Spacer(Modifier.height(6.dp))
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
-            maxLines = if (expanded) Int.MAX_VALUE else 4,
-            overflow = if (expanded) TextOverflow.Visible else TextOverflow.Ellipsis,
-        )
-        if (isLong) {
+
+        if (!expanded) {
+            firstText?.let {
+                Text(
+                    text = it.content,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            blocks.forEachIndexed { index, block ->
+                if (index > 0) Spacer(Modifier.height(8.dp))
+                when (block) {
+                    is DescriptionBlock.Text ->
+                        Text(
+                            text = block.content,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
+                        )
+                    is DescriptionBlock.Image ->
+                        AsyncImage(
+                            model = ImageRequest.Builder(LocalContext.current)
+                                .data(block.url)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = null,
+                            contentScale = ContentScale.FillWidth,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable { onImageClick(block.url) },
+                        )
+                }
+            }
+        }
+
+        if (isExpandable) {
             TextButton(
                 onClick = { expanded = !expanded },
                 modifier = Modifier.align(Alignment.End),
@@ -975,6 +1142,88 @@ private fun DescriptionSection(description: String) {
                 )
             }
         }
+    }
+}
+
+// ── Description Image Overlay ────────────────────────────────────────────────
+
+@Composable
+private fun DescriptionImageOverlay(url: String, onDismiss: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        ZoomableDescriptionImage(
+            url = url,
+            modifier = Modifier.fillMaxSize(),
+        )
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 8.dp, top = 40.dp)
+                .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                .size(40.dp),
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Fechar",
+                tint = Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ZoomableDescriptionImage(url: String, modifier: Modifier = Modifier) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+
+    Box(
+        modifier = modifier
+            .pointerInput("zoom_pan") {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        val isMultiTouch = event.changes.size > 1
+                        if (isMultiTouch || scale > 1f) {
+                            val zoomChange = event.calculateZoom()
+                            val panChange = event.calculatePan()
+                            scale = (scale * zoomChange).coerceIn(1f, 5f)
+                            if (scale > 1f) {
+                                offsetX += panChange.x
+                                offsetY += panChange.y
+                            } else {
+                                offsetX = 0f
+                                offsetY = 0f
+                            }
+                            event.changes.forEach { it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = ImageRequest.Builder(LocalContext.current)
+                .data(url)
+                .crossfade(true)
+                .build(),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offsetX
+                    translationY = offsetY
+                },
+        )
     }
 }
 
@@ -1046,36 +1295,7 @@ private fun AllTimeLowCard(atl: AllTimeLow) {
 // ── Best Offer Card ───────────────────────────────────────────────────────────
 
 @Composable
-private fun BestOfferCard(
-    prices: List<Price>,
-    keyshopPrice: KeyshopPrice?,
-    ignoreKeyshopFromBestPrice: Boolean,
-) {
-    val cheapest = prices.minByOrNull { it.current }
-    // Só compara keyshop vs ITAD se as moedas forem compatíveis — comparar USD com BRL
-    // como Double exibiria "Melhor oferta: Keyshop USD 19.99" quando na verdade é mais caro.
-    val keyshopCurrencyCompatible =
-        cheapest == null ||
-            keyshopPrice?.currency == null ||
-            keyshopPrice.currency == cheapest.currency
-    val useKeyshop =
-        keyshopPrice != null &&
-            !ignoreKeyshopFromBestPrice &&
-            keyshopCurrencyCompatible &&
-            (cheapest == null || keyshopPrice.currentPrice < cheapest.current)
-
-    // A guarda externa em GameDetailContent garante que se chegamos aqui,
-    // ou `cheapest != null` ou `useKeyshop == true` — sempre há um preço.
-    val displayPrice = if (useKeyshop) keyshopPrice!!.currentPrice else cheapest!!.current
-    val displayCurrency = if (useKeyshop) keyshopPrice!!.currency else cheapest!!.currency
-    val displayStore = if (useKeyshop) "Keyshop" else cheapest!!.storeName
-    val discount =
-        when {
-            useKeyshop && cheapest != null && cheapest.regular > 0 ->
-                ((1.0 - keyshopPrice!!.currentPrice / cheapest.regular) * 100).toInt().coerceAtLeast(0)
-            else -> cheapest?.cut ?: 0
-        }
-
+private fun BestOfferCard(offer: BestOffer) {
     Row(
         modifier =
             Modifier
@@ -1093,7 +1313,7 @@ private fun BestOfferCard(
                 color = MaterialTheme.colorScheme.secondary,
             )
             Text(
-                text = displayStore,
+                text = offer.storeName,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
             )
@@ -1102,9 +1322,9 @@ private fun BestOfferCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (discount > 0) {
+            if (offer.cut > 0) {
                 Text(
-                    text = "-$discount%",
+                    text = "-${offer.cut}%",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.secondary,
                     fontWeight = FontWeight.Bold,
@@ -1116,7 +1336,7 @@ private fun BestOfferCard(
                 )
             }
             Text(
-                text = formatPrice(displayPrice, displayCurrency),
+                text = formatPrice(offer.currentPrice, offer.currency),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary,

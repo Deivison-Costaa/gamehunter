@@ -18,6 +18,7 @@ import com.dealhunter.app.core.domain.model.ProtonDbReport
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamPlayerStats
+import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.HltbLookupResult
@@ -80,6 +81,7 @@ data class GameDetailUiState(
     val protonDbReport: ProtonDbReport? = null,
     val twitchStreams: TwitchStreamsSummary? = null,
     val steamPlayerStats: SteamPlayerStats? = null,
+    val steamUserReviews: SteamUserReviews? = null,
 )
 
 @HiltViewModel
@@ -197,7 +199,10 @@ class GameDetailViewModel
                                 gameId = gameId,
                                 title = game.title,
                                 developer = game.developer,
-                                description = game.description,
+                                description = android.text.Html
+                                    .fromHtml(game.description, android.text.Html.FROM_HTML_MODE_COMPACT)
+                                    .toString()
+                                    .trim(),
                                 coverUrl = game.coverUrl,
                                 prices = _uiState.value.prices,
                                 allTimeLow = _uiState.value.allTimeLow,
@@ -263,7 +268,10 @@ class GameDetailViewModel
                         loadProtonDbReport(game)
                         loadSteamPlayerStats(game)
                         loadTwitchStreams(game)
-                        game.steamAppId?.let { loadKeyshopPrice(it) }
+                        game.steamAppId?.let {
+                            loadKeyshopPrice(it)
+                            loadSteamUserReviews(it)
+                        }
                     }
                 } catch (e: Exception) {
                     Timber.e(e, "GameDetail load failed for id=$gameId")
@@ -316,6 +324,15 @@ class GameDetailViewModel
             }
         }
 
+        private fun loadSteamUserReviews(steamAppId: Int) {
+            viewModelScope.launch {
+                val reviews = runCatching { gameRepository.getSteamUserReviews(steamAppId) }.getOrNull()
+                if (reviews != null) {
+                    _uiState.update { it.copy(steamUserReviews = reviews) }
+                }
+            }
+        }
+
         private fun loadTwitchStreams(game: Game) {
             viewModelScope.launch {
                 if (game.title.isBlank()) return@launch
@@ -346,12 +363,19 @@ class GameDetailViewModel
                 if (media != null) {
                     _uiState.update { it.copy(screenshots = media.screenshots, trailers = media.trailers) }
                 }
-                // getGameMedia pode ter salvo releaseDate via RAWG fallback —
-                // re-lê do DB para refletir na UI.
-                if (game.releaseDate == null) {
+                // getGameMedia ou getGame podem ter salvo campos no DB que ainda não estão
+                // refletidos no objeto em memória — re-lê para atualizar releaseDate e shortDescription.
+                if (game.releaseDate == null || _uiState.value.game?.shortDescription.isNullOrEmpty()) {
                     val enriched = runCatching { gameRepository.getGameCachedOnly(gameId) }.getOrNull()
-                    enriched?.releaseDate?.let { date ->
-                        _uiState.update { it.copy(game = it.game?.copy(releaseDate = date)) }
+                    if (enriched != null) {
+                        _uiState.update { state ->
+                            state.copy(
+                                game = state.game?.copy(
+                                    releaseDate = state.game.releaseDate ?: enriched.releaseDate,
+                                    shortDescription = state.game.shortDescription.ifEmpty { enriched.shortDescription },
+                                ),
+                            )
+                        }
                     }
                 }
             }
