@@ -92,6 +92,41 @@ object DatabaseModule {
             }
         }
 
+    // v18: limpa description para re-buscar com HTML cru (imagens passam a ser exibidas).
+    private val MIGRATION_17_18 =
+        object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE games SET description = ''")
+            }
+        }
+
+    // v17: adiciona colunas de review Steam e força refetch para popular os novos campos.
+    private val MIGRATION_16_17 =
+        object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN steamScore INTEGER")
+                db.execSQL("ALTER TABLE games ADD COLUMN steamText TEXT")
+                db.execSQL("ALTER TABLE games ADD COLUMN steamReviewCount INTEGER")
+                db.execSQL("UPDATE games SET cachedAt = 0")
+            }
+        }
+
+    // v16: limpa shortDescription para forçar re-fetch com l=brazilian (fix de idioma).
+    private val MIGRATION_15_16 =
+        object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE games SET shortDescription = ''")
+            }
+        }
+
+    // v15: adiciona coluna shortDescription (texto resumido do topo da página Steam).
+    private val MIGRATION_14_15 =
+        object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN shortDescription TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
     // v14: força re-fetch de mídia para jogos Steam (steamAppId != NULL).
     // Limpa screenshotUrls e trailers em cache para que fetchSteamMedia rode novamente
     // com l=english (fix do campo movies[] ausente na resposta brasileira da Steam).
@@ -193,6 +228,10 @@ object DatabaseModule {
             MIGRATION_11_12,
             MIGRATION_12_13,
             MIGRATION_13_14,
+            MIGRATION_14_15,
+            MIGRATION_15_16,
+            MIGRATION_16_17,
+            MIGRATION_17_18,
         )
         // SQLite não habilita FK constraints por padrão — sem isto, ON DELETE CASCADE
         // declarado nas entidades (ex.: deals → games) é silenciosamente ignorado.

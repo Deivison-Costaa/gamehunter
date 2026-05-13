@@ -25,12 +25,14 @@ import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.SteamPackage
+import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.model.StoreCoupons
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.domain.repository.GameMedia
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.network.dto.itad.ItadDealDto
+import com.dealhunter.app.core.network.dto.steam.SteamAppDetailsDataDto
 import com.dealhunter.app.core.network.mapper.EpicMapper
 import com.dealhunter.app.core.network.mapper.FreeToGameMapper
 import com.dealhunter.app.core.network.mapper.GamerPowerMapper
@@ -122,14 +124,34 @@ class GameRepositoryImpl
             // cachedAt=0 marca entidade parcial (inserida por deals enrichment sem dados completos).
             // Só serve o cache se veio de um fetch completo (cachedAt > 0) e ainda não expirou.
             if (cached != null && cached.cachedAt > 0L && !isCacheExpired(cached.cachedAt, GAME_TTL_MS)) {
+                // shortDescription/description podem estar vazios em jogos cacheados antes da feature.
+                // Faz uma chamada pontual ao appdetails para preenchê-los sem expirar o cache.
+                if ((cached.shortDescription.isEmpty() || cached.description.isEmpty()) && cached.steamAppId != null) {
+                    return runCatching {
+                        val data = steamStoreApiService
+                            .getAppDetails(appIds = cached.steamAppId.toString(), language = "brazilian")
+                            .get(cached.steamAppId.toString())
+                            ?.takeIf { it.success }?.data
+                        val shortDesc = data?.shortDescription?.takeIf { it.isNotEmpty() }
+                        val longDesc = data?.detailedDescription
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.trim()
+                        val updated = cached.copy(
+                            shortDescription = shortDesc ?: cached.shortDescription,
+                            description = longDesc ?: cached.description,
+                        )
+                        gameDao.upsert(updated)
+                        updated.toDomain()
+                    }.getOrDefault(cached.toDomain())
+                }
                 return cached.toDomain()
             }
             return try {
                 val info = itadApiService.getGameInfo(gameId)
 
                 // Reviews: flat list keyed by source
-                val steamReview = info.reviews.firstOrNull { it.source == "steam" }
-                val ocReview = info.reviews.firstOrNull { it.source == "opencritic" }
+                val steamReview = info.reviews.firstOrNull { it.source.equals("steam", ignoreCase = true) }
+                val ocReview = info.reviews.firstOrNull { it.source.equals("opencritic", ignoreCase = true) }
                 val openCriticScore = ocReview?.score?.takeIf { it > 0 }
 
                 // Cover: prefer highest-res banner, fallback to boxart, then Steam CDN
@@ -163,14 +185,38 @@ class GameRepositoryImpl
                         trailerUrls = existing?.trailerUrls ?: "[]",
                         trailers = existing?.trailers ?: "[]",
                         rawgId = existing?.rawgId,
+                        shortDescription = existing?.shortDescription ?: "",
+                        description = existing?.description ?: "",
+                        steamScore = steamReview?.score?.takeIf { it > 0 } ?: existing?.steamScore,
+                        steamText = steamReview?.score?.takeIf { it > 0 }?.let { steamScoreText(it) } ?: existing?.steamText,
+                        steamReviewCount = steamReview?.count?.takeIf { it > 0 } ?: existing?.steamReviewCount,
                         cachedAt = System.currentTimeMillis(),
                     )
                 gameDao.upsert(entity)
 
-                entity.toDomain().copy(
-                    steamScore = steamReview?.score?.takeIf { it > 0 },
-                    steamText = steamReview?.text,
-                    steamReviewCount = steamReview?.count?.takeIf { it > 0 },
+                // Busca shortDescription e description via appdetails quando ainda estão vazios.
+                // Feito aqui para que estejam disponíveis na primeira renderização, sem depender
+                // do ciclo de mídia.
+                val finalEntity = if (info.appid != null && (entity.shortDescription.isEmpty() || entity.description.isEmpty())) {
+                    runCatching {
+                        val data = steamStoreApiService
+                            .getAppDetails(appIds = info.appid.toString(), language = "brazilian")
+                            .get(info.appid.toString())
+                            ?.takeIf { it.success }?.data
+                        val shortDesc = data?.shortDescription?.takeIf { it.isNotEmpty() }
+                        val longDesc = data?.detailedDescription
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.trim()
+                        val updated = entity.copy(
+                            shortDescription = shortDesc ?: entity.shortDescription,
+                            description = longDesc ?: entity.description,
+                        )
+                        gameDao.upsert(updated)
+                        updated
+                    }.getOrDefault(entity)
+                } else entity
+
+                finalEntity.toDomain().copy(
                     criticScore = openCriticScore,
                     genres = info.tags,
                 )
@@ -331,6 +377,39 @@ class GameRepositoryImpl
         } catch (e: Exception) {
             Timber.e(e, "getBundles failed for id=$gameId")
             emptyList()
+        }
+
+        override suspend fun getSteamUserReviews(steamAppId: Int): SteamUserReviews? = try {
+            coroutineScope {
+                val globalDeferred = async {
+                    steamStoreApiService.getAppReviews(appId = steamAppId, language = "all")
+                        .takeIf { it.success == 1 }?.querySummary
+                }
+                val ptBrDeferred = async {
+                    steamStoreApiService.getAppReviews(appId = steamAppId, language = "brazilian")
+                        .takeIf { it.success == 1 }?.querySummary
+                }
+                val global = globalDeferred.await()
+                val ptBr = ptBrDeferred.await()
+                if (global == null || global.totalReviews == 0) return@coroutineScope null
+
+                val globalPercent = (global.totalPositive.toFloat() / global.totalReviews * 100).toInt()
+                val ptBrPercent = ptBr
+                    ?.takeIf { it.totalReviews > 0 }
+                    ?.let { (it.totalPositive.toFloat() / it.totalReviews * 100).toInt() }
+
+                SteamUserReviews(
+                    globalReviewScore = global.reviewScore,
+                    globalPositivePercent = globalPercent,
+                    globalTotal = global.totalReviews,
+                    ptBrReviewScore = ptBr?.takeIf { it.totalReviews > 0 }?.reviewScore,
+                    ptBrPositivePercent = ptBrPercent,
+                    ptBrTotal = ptBr?.takeIf { it.totalReviews > 0 }?.totalReviews,
+                )
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "getSteamUserReviews failed for appId=$steamAppId")
+            null
         }
 
         override suspend fun findGameIdBySteamAppId(steamAppId: Int): String? = try {
@@ -621,6 +700,27 @@ class GameRepositoryImpl
         }
 
         private suspend fun fetchSteamMedia(gameId: String, steamAppId: Int): GameMedia? {
+            // Busca appdetails uma vez: shortDescription (sempre) + screenshots (fallback).
+            val appDetailsData: SteamAppDetailsDataDto? = runCatching {
+                steamStoreApiService.getAppDetails(appIds = steamAppId.toString(), language = "brazilian")
+                    .get(steamAppId.toString())?.takeIf { it.success }?.data
+            }.getOrNull()
+
+            appDetailsData?.let { data ->
+                val shortDesc = data.shortDescription?.takeIf { it.isNotEmpty() }
+                val longDesc = data.detailedDescription
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim() }
+                if (shortDesc != null || longDesc != null) {
+                    gameDao.getById(gameId)?.let { entity ->
+                        gameDao.upsert(entity.copy(
+                            shortDescription = shortDesc ?: entity.shortDescription,
+                            description = longDesc ?: entity.description,
+                        ))
+                    }
+                }
+            }
+
             // Estratégia: busca a página da loja primeiro — ela contém trailers DASH/HLS
             // (a API appdetails parou de retornar URLs de vídeo para jogos mais novos)
             val storeMedia = runCatching { fetchSteamStorePage(gameId, steamAppId) }.getOrNull()
@@ -629,7 +729,10 @@ class GameRepositoryImpl
                     steamAppId, storeMedia.screenshots.size, storeMedia.trailers.size)
                 return storeMedia
             }
-            // Fallback: appdetails (screenshots apenas — sem URLs de vídeo no novo formato)
+            // Fallback: screenshots do appdetails já buscado acima (sem nova requisição)
+            if (appDetailsData != null) {
+                return runCatching { fetchSteamAppDetailsScreenshotsFromData(gameId, steamAppId, appDetailsData) }.getOrNull()
+            }
             return runCatching { fetchSteamAppDetailsScreenshots(gameId, steamAppId) }.getOrNull()
         }
 
@@ -698,6 +801,14 @@ class GameRepositoryImpl
         private suspend fun fetchSteamAppDetailsScreenshots(gameId: String, steamAppId: Int): GameMedia? {
             val response = steamStoreApiService.getAppDetails(appIds = steamAppId.toString())
             val data = response[steamAppId.toString()]?.takeIf { it.success }?.data ?: return null
+            return fetchSteamAppDetailsScreenshotsFromData(gameId, steamAppId, data)
+        }
+
+        private suspend fun fetchSteamAppDetailsScreenshotsFromData(
+            gameId: String,
+            steamAppId: Int,
+            data: SteamAppDetailsDataDto,
+        ): GameMedia? {
             val screenshots = data.screenshots.sortedByDescending { it.id }.take(8).map { it.pathFull }
             if (screenshots.isEmpty()) return null
             val entity = gameDao.getById(gameId)
@@ -1370,9 +1481,13 @@ class GameRepositoryImpl
             releaseDate = releaseDate,
             genres = runCatching { json.decodeFromString<List<String>>(genres) }.getOrDefault(emptyList()),
             tags = runCatching { json.decodeFromString<List<String>>(tags) }.getOrDefault(emptyList()),
+            shortDescription = shortDescription,
             description = description,
             criticScore = criticScore,
             criticTier = runCatching { CriticTier.valueOf(criticTier) }.getOrDefault(CriticTier.UNKNOWN),
+            steamScore = steamScore,
+            steamText = steamText,
+            steamReviewCount = steamReviewCount,
             screenshotUrls = runCatching { json.decodeFromString<List<String>>(screenshotUrls) }.getOrDefault(emptyList()),
             trailers = runCatching {
                 json.decodeFromString<List<GameTrailerJson>>(trailers).map { it.toDomain() }
@@ -1380,6 +1495,16 @@ class GameRepositoryImpl
             steamAppId = steamAppId,
             igdbId = igdbId,
         )
+
+        private fun steamScoreText(score: Int): String = when {
+            score >= 95 -> "Extremamente positivas"      // 95–100%
+            score >= 80 -> "Muito positivas"             // 80–94%
+            score >= 70 -> "Ligeiramente positivas"      // 70–79%
+            score >= 40 -> "Mistas"                      // 40–69%
+            score >= 20 -> "Ligeiramente negativas"      // 20–39%
+            score >= 0  -> "Muito negativas"             // 0–19%
+            else -> "Sem avaliações"
+        }
 
         // ITAD entrega releaseDate como ISO-8601 (datetime offset ou date-only).
         // Convertemos para epoch millis em UTC para persistir como INTEGER.

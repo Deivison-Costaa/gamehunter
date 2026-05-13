@@ -10,11 +10,15 @@ data class GameEntity(
     val coverUrl: String?,
     val developer: String = "",
     val publisher: String = "",
+    val shortDescription: String = "",
     val description: String = "",
     val genres: String = "[]", // JSON List<String>
     val tags: String = "[]", // JSON List<String>
     val criticScore: Int? = null,
     val criticTier: String = "UNKNOWN",
+    val steamScore: Int? = null,
+    val steamText: String? = null,
+    val steamReviewCount: Int? = null,
     val rawgId: Int? = null,
     val igdbId: Int? = null,
     val steamAppId: Int? = null,

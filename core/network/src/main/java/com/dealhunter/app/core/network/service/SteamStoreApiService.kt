@@ -1,6 +1,7 @@
 package com.dealhunter.app.core.network.service
 
 import com.dealhunter.app.core.network.dto.steam.SteamAppDetailsEntryDto
+import com.dealhunter.app.core.network.dto.steam.SteamAppReviewsResponseDto
 import com.dealhunter.app.core.network.dto.steam.SteamPackageDetailsEntryDto
 import kotlinx.serialization.json.JsonObject
 import okhttp3.ResponseBody
@@ -33,6 +34,18 @@ interface SteamStoreApiService {
     suspend fun getPackageDetails(
         @Query("packageids") packageIds: String,
     ): Map<String, SteamPackageDetailsEntryDto>
+
+    @GET("appreviews/{appId}")
+    suspend fun getAppReviews(
+        @Path("appId") appId: Int,
+        @Query("json") json: Int = 1,
+        @Query("filter") filter: String = "all",
+        @Query("purchase_type") purchaseType: String = "steam",
+        @Query("language") language: String = "all",
+        @Query("review_type") reviewType: String = "all",
+        @Query("num_per_page") numPerPage: Int = 0,
+        @Query("filter_offtopic_activity") filterOfftopicActivity: Int = 1,
+    ): SteamAppReviewsResponseDto
 
     // Página da loja do jogo — contém trailers DASH/HLS e screenshots em data-props
     @GET("app/{appId}/")

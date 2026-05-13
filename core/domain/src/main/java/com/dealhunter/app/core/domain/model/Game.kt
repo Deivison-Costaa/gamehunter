@@ -12,6 +12,7 @@ data class Game(
     val releaseDate: Long? = null,
     val genres: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
+    val shortDescription: String = "",
     val description: String = "",
     val criticScore: Int? = null,
     val criticTier: CriticTier = CriticTier.UNKNOWN,

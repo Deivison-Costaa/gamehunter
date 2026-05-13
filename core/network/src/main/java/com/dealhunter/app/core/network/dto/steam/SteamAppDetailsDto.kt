@@ -18,6 +18,8 @@ data class SteamAppDetailsDataDto(
     val type: String = "",
     val name: String = "",
     @SerialName("steam_appid") val steamAppId: Int = 0,
+    @SerialName("short_description") val shortDescription: String? = null,
+    @SerialName("detailed_description") val detailedDescription: String? = null,
     val dlc: List<Int> = emptyList(),
     @SerialName("header_image") val headerImage: String? = null,
     @SerialName("package_groups") val packageGroups: List<SteamPackageGroupDto> = emptyList(),

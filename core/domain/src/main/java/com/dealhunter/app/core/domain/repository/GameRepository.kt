@@ -12,6 +12,7 @@ import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.SteamPackage
+import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.model.StoreCoupons
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +48,8 @@ interface GameRepository {
     suspend fun getSteamPackages(gameId: String): List<SteamPackage>
 
     suspend fun findGameIdBySteamAppId(steamAppId: Int): String?
+
+    suspend fun getSteamUserReviews(steamAppId: Int): SteamUserReviews?
 
     fun getDeals(filter: DealsFilter = DealsFilter()): Flow<PagingData<Deal>>
 
