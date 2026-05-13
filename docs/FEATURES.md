@@ -2,8 +2,8 @@
 
 > Visão de produto: tudo que o usuário consegue fazer no app, organizado por contexto. Use este documento como referência rápida ao escrever release notes ou descrição da Play Store.
 
-**Versão coberta:** `v1.20.0`
-**Última atualização:** 11/05/2026
+**Versão coberta:** `v1.23.0`
+**Última atualização:** 13/05/2026
 
 ---
 
@@ -93,14 +93,18 @@
 | DLCs com preço e desconto | ✅ | Steam Store `appdetails` + ITAD `lookup/id/shop/61/v1` |
 | Edições/pacotes Steam | ✅ | Steam Store `packagedetails` + ITAD lookup |
 | Score OpenCritic + tier visual | ✅ | OpenCritic `game/search` + `game/{id}` |
-| Reviews Steam (% positivo + total) | ✅ | ITAD `games/info/v2` |
+| **Short description** — tagline curto do topo da página Steam | ✅ v1.23.0 | Steam `api/appdetails` (`short_description`, `l=brazilian`) |
+| **Avaliações Steam** — Global e Português (BR), label + % + barra de progresso + total | ✅ v1.23.0 | Steam `appreviews/{appId}` (`purchase_type=steam`, `filter_offtopic_activity=1`) |
+| **"Sobre o jogo"** — seção expansível com HTML parseado (texto + imagens) | ✅ v1.23.0 | Steam `api/appdetails` (`detailed_description`) |
+| **Zoom em imagens do "Sobre o jogo"** — overlay fullscreen com pinch-to-zoom 5× | ✅ v1.23.0 | `DescriptionImageOverlay` + `ZoomableDescriptionImage` |
+| **Zoom na imagem de capa** — toque no banner abre o mesmo overlay com zoom | ✅ v1.23.0 | Reutiliza `DescriptionImageOverlay` |
 | **Tempo de jogo (HowLongToBeat) — Main / Main+Sides / 100%** | ✅ opt-in beta (v1.9.0) | HLTB `api/find/init` + `api/find` (cache Room 30d) |
 | Vouchers/cupons | ✅ | ITAD `games/prices/v3` (com `vouchers=true`) |
 | Preço keyshop (GG.deals) com toggle global e por jogo | ✅ | GG.deals `v1/prices/by-steam-app-id/` |
-| **Melhor Oferta** (loja mais barata + keyshop, com % desconto) | ✅ v1.17.0 | Calculado localmente a partir de `prices` + `keyshopPrice` |
+| **Melhor Oferta** (loja mais barata + keyshop, com % desconto) | ✅ v1.17.0 | `resolveBestOffer()` em `BestOfferResolver.kt` — fonte única para card e share |
 | **Compatibilidade Steam Deck (ProtonDB)** — tier Platinum/Gold/Silver/Bronze/Borked + contagem de reports | ✅ v1.13.0 | ProtonDB `api/v1/reports/entry/{appId}` (cache in-memory 24h) |
 | **Streams ao vivo no Twitch** — contagem de canais e viewers + link ao diretório do jogo | ✅ v1.16.0 | Twitch Helix `/helix/streams` (cache 10 min) |
-| **Compartilhar deal** (Share Sheet nativa do Android) | ✅ v1.12.0 | `Intent.ACTION_SEND` via `ShareUtil` |
+| **Compartilhar deal** (Share Sheet nativa do Android) — detecta keyshop corretamente | ✅ v1.12.0 / fix v1.23.0 | `ShareUtil` via `BestOffer` |
 | Botão Salvar/Bookmark → My List | ✅ | `saved_games` |
 | Abrir loja externa (deep link) | ✅ | `Intent.ACTION_VIEW` |
 | Snapshot offline (preços do momento do salvamento) | ✅ | `saved_games.prices` (JSON) |

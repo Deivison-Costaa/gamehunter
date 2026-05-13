@@ -2,10 +2,10 @@
 
 **SGBD:** SQLite via Room 2.6.1  
 **Arquivo do banco:** `dealhunter.db` (diretório privado do app)  
-**Versão atual:** 14  
+**Versão atual:** 18  
 **exportSchema:** `true` — JSONs em `core/data/schemas/`  
 **FK constraints:** habilitados via `PRAGMA foreign_keys=ON` em `RoomDatabase.Callback.onOpen`  
-**Última atualização:** 11/05/2026
+**Última atualização:** 13/05/2026
 
 ---
 
@@ -30,6 +30,7 @@ erDiagram
         string coverUrl
         string developer
         string publisher
+        string shortDescription
         string description
         string genres
         string tags
@@ -38,6 +39,9 @@ erDiagram
         int steamAppId
         float criticScore
         string criticTier
+        int steamScore
+        string steamText
+        int steamReviewCount
         string screenshotUrls
         string trailerUrls
         string trailers
@@ -146,13 +150,17 @@ erDiagram
 | `coverUrl` | `TEXT` | Sim | URL da imagem de capa |
 | `developer` | `TEXT` | Sim | Nome do desenvolvedor |
 | `publisher` | `TEXT` | Sim | Nome da publicadora |
-| `description` | `TEXT` | Sim | Descrição do jogo |
+| `shortDescription` | `TEXT` | Não | Tagline curto da página Steam (`short_description` do `api/appdetails`, `l=brazilian`) |
+| `description` | `TEXT` | Não | HTML cru do `detailed_description` Steam — parseado em blocos texto+imagem na UI |
 | `rawgId` | `INTEGER` | Sim | ID no RAWG (para buscar screenshots) |
 | `igdbId` | `INTEGER` | Sim | ID no IGDB (para buscar trailers) |
 | `steamAppId` | `INTEGER` | Sim | App ID no Steam (para DLCs/pacotes) |
 | `criticScore` | `REAL` | Sim | Nota média (OpenCritic) |
-| `criticTier` | `TEXT` | Sim | Tier: MIGHTY/STRONG/FAIR/WEAK/UNKNOWN |
-| `screenshotUrls` | `TEXT` | Sim | JSON de lista de URLs de screenshots |
+| `criticTier` | `TEXT` | Não | Tier: MIGHTY/STRONG/FAIR/WEAK/UNKNOWN |
+| `steamScore` | `INTEGER` | Sim | % de reviews positivas (ITAD) — complementado por `SteamUserReviews` efêmero |
+| `steamText` | `TEXT` | Sim | Label textual derivado do score (ex: "Muito Positivo") |
+| `steamReviewCount` | `INTEGER` | Sim | Total de reviews (ITAD) |
+| `screenshotUrls` | `TEXT` | Não | JSON de lista de URLs de screenshots |
 | `releaseDate` | `TEXT` | Sim | Data de lançamento (ISO 8601) |
 | `cachedAt` | `INTEGER` | Não | Epoch ms — usado para invalidar cache (TTL 30 min) |
 
@@ -352,6 +360,10 @@ Room cria índices automaticamente para PKs. Índices adicionais relevantes:
 | v11 → v12 | 2026-05-12 | `games`: `UPDATE games SET cachedAt = 0 WHERE developer = ''` — marca entidades parciais (inseridas por deal-enrichment sem dados completos) como expiradas |
 | v12 → v13 | 2026-05-12 | `games`: `ALTER TABLE games ADD COLUMN trailers TEXT NOT NULL DEFAULT '[]'` |
 | v13 → v14 | 2026-05-12 | `games`: `UPDATE games SET screenshotUrls = '[]', trailers = '[]' WHERE steamAppId IS NOT NULL` — força refetch de mídia via página da loja Steam com `l=english` (fix do campo `movies[]` ausente na resposta `l=brazilian`) |
+| v14 → v15 | 2026-05-13 | `games`: `ALTER TABLE games ADD COLUMN shortDescription TEXT NOT NULL DEFAULT ''` |
+| v15 → v16 | 2026-05-13 | `games`: `UPDATE games SET shortDescription = ''` — força re-fetch com `l=brazilian` (fix de idioma) |
+| v16 → v17 | 2026-05-13 | `games`: adiciona `steamScore INTEGER`, `steamText TEXT`, `steamReviewCount INTEGER`; `UPDATE games SET cachedAt = 0` para popular novos campos via refetch ITAD |
+| v17 → v18 | 2026-05-13 | `games`: `UPDATE games SET description = ''` — re-fetch como HTML cru para permitir renderização de imagens no "Sobre o jogo" |
 
 ---
 
