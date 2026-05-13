@@ -18,8 +18,8 @@
 ### Adicionado
 - **Short description:** tagline curto do topo da página Steam (`short_description` do `api/appdetails`, `l=brazilian`) exibido na aba do jogo acima das tags de gênero; persistido em `GameEntity.shortDescription`
 - **"Sobre o jogo":** seção expansível com `detailed_description` da Steam (HTML parseado em blocos texto + imagem); imagens renderizadas com Coil e clicáveis; reposicionada para depois do carrossel de mídia
-- **Zoom em imagens do "Sobre o jogo":** toque em qualquer imagem abre overlay fullscreen com zoom/pan até 5× (mesmo comportamento do MediaViewer)
-- **Zoom na imagem de capa:** banner principal da aba também é clicável e abre o mesmo overlay
+- **Zoom em imagens do "Sobre o jogo":** toque em qualquer imagem abre overlay fullscreen com zoom/pan até 5×, rotação livre (portrait/landscape), barras do sistema escondidas em landscape e BottomNavBar oculta durante a inspeção
+- **Zoom na imagem de capa:** banner principal da aba também é clicável e abre o mesmo overlay com o mesmo comportamento
 - **Avaliações Steam:** nova seção "Avaliações" com duas linhas — Global e Português (BR) — cada uma com label ("Extremamente Positivas", "Mistas" etc.), percentual, barra de progresso e contagem; dados do endpoint `appreviews/{appId}` (`purchase_type=steam`, `filter_offtopic_activity=1`); label derivado do `review_score` (1-9) da Steam para match exato com a página oficial
 - **`BestOffer` + `BestOfferResolver`:** modelo unificado de melhor oferta (loja oficial ou keyshop) em `core/ui/util/BestOfferResolver.kt`; `resolveBestOffer()` elimina duplicação de lógica entre `BestOfferCard` e botão de compartilhar
 - **`SteamUserReviews`** — novo domain model efêmero (não persistido) para avaliações Steam com split global/pt-BR
