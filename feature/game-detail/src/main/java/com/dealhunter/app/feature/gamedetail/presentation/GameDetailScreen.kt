@@ -29,10 +29,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,6 +57,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
@@ -67,9 +69,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
@@ -545,6 +548,17 @@ private fun GameDetailContent(
                 DescriptionSection(
                     description = game?.description ?: "",
                     onImageClick = onDescriptionImageClick,
+                )
+            }
+
+            // ── 4b. Requisitos do sistema ─────────────────────────────────────
+            val minReqs = game?.minimumRequirements
+            val recReqs = game?.recommendedRequirements
+            if (!minReqs.isNullOrEmpty() || !recReqs.isNullOrEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                SystemRequirementsSection(
+                    minimum = minReqs.orEmpty(),
+                    recommended = recReqs.orEmpty(),
                 )
             }
 
@@ -1068,29 +1082,31 @@ private sealed class DescriptionBlock {
     data class Video(val mp4Url: String, val posterUrl: String?) : DescriptionBlock()
 }
 
+// Regex compilados uma única vez — não recriados a cada parseDescriptionBlocks()
+private val descImgRegex = Regex("""<img[^>]+src=["']([^"']+)["'][^>]*/?>""", RegexOption.IGNORE_CASE)
+private val descVideoRegex = Regex("""<video[^>]*>.*?</video>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+private val descPosterRegex = Regex("""poster=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+private val descSrcRegex = Regex("""src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+private val descMp4SourceRegex = Regex("""<source[^>]+type=["']video/mp4["'][^>]*>""", RegexOption.IGNORE_CASE)
+private val descMp4FallbackRegex = Regex("""src=["']([^"']+\.mp4[^"']*)["']""", RegexOption.IGNORE_CASE)
+
 private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
     data class MediaMatch(val start: Int, val end: Int, val block: DescriptionBlock)
 
     val matches = mutableListOf<MediaMatch>()
 
     // <img> tags
-    val imgRegex = Regex("""<img[^>]+src=["']([^"']+)["'][^>]*/?>""", RegexOption.IGNORE_CASE)
-    imgRegex.findAll(html).forEach { m ->
+    descImgRegex.findAll(html).forEach { m ->
         matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Image(m.groupValues[1])))
     }
 
     // <video> tags — extrai poster e URL do source MP4
-    val videoRegex = Regex("""<video[^>]*>.*?</video>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-    val posterRegex = Regex("""poster=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-    val srcRegex = Regex("""src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-    videoRegex.findAll(html).forEach { m ->
+    descVideoRegex.findAll(html).forEach { m ->
         val videoHtml = m.value
-        val poster = posterRegex.find(videoHtml)?.groupValues?.get(1)
-        // Prefere source com type video/mp4; fallback para qualquer .mp4
-        val mp4Source = Regex("""<source[^>]+type=["']video/mp4["'][^>]*>""", RegexOption.IGNORE_CASE)
-            .find(videoHtml)?.let { srcRegex.find(it.value)?.groupValues?.get(1) }
-            ?: Regex("""src=["']([^"']+\.mp4[^"']*)["']""", RegexOption.IGNORE_CASE)
-                .find(videoHtml)?.groupValues?.get(1)
+        val poster = descPosterRegex.find(videoHtml)?.groupValues?.get(1)
+        val mp4Source = descMp4SourceRegex
+            .find(videoHtml)?.let { descSrcRegex.find(it.value)?.groupValues?.get(1) }
+            ?: descMp4FallbackRegex.find(videoHtml)?.groupValues?.get(1)
         if (mp4Source != null) {
             matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Video(mp4Source, poster)))
         }
@@ -1127,11 +1143,13 @@ private fun DescriptionSection(
 ) {
     val blocks = remember(description) { parseDescriptionBlocks(description) }
     val firstText = blocks.filterIsInstance<DescriptionBlock.Text>().firstOrNull()
-    val hasImages = blocks.any { it is DescriptionBlock.Image }
-    val isExpandable = hasImages || (firstText?.content?.length ?: 0) > 300
+    val hasMedia = blocks.any { it is DescriptionBlock.Image || it is DescriptionBlock.Video }
+    val isExpandable = hasMedia || (firstText?.content?.length ?: 0) > 300
     var expanded by remember { mutableStateOf(false) }
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val coroutineScope = rememberCoroutineScope()
 
-    Column {
+    Column(modifier = Modifier.bringIntoViewRequester(bringIntoViewRequester)) {
         SectionTitle("Sobre o jogo")
         Spacer(Modifier.height(6.dp))
 
@@ -1179,7 +1197,16 @@ private fun DescriptionSection(
 
         if (isExpandable) {
             TextButton(
-                onClick = { expanded = !expanded },
+                onClick = {
+                    if (expanded) {
+                        expanded = false
+                        coroutineScope.launch {
+                            bringIntoViewRequester.bringIntoView()
+                        }
+                    } else {
+                        expanded = true
+                    }
+                },
                 modifier = Modifier.align(Alignment.End),
             ) {
                 Text(
@@ -1192,103 +1219,101 @@ private fun DescriptionSection(
     }
 }
 
+// ── System Requirements Section ──────────────────────────────────────────────
+
+@Composable
+private fun SystemRequirementsSection(minimum: String, recommended: String) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionTitle("Requisitos do Sistema")
+            IconButton(
+                onClick = { expanded = !expanded },
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Recolher" else "Expandir",
+                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                )
+            }
+        }
+        if (expanded) {
+            Spacer(Modifier.height(8.dp))
+            if (minimum.isNotEmpty()) {
+                RequirementsBlock(title = "Mínimos", content = minimum)
+            }
+            if (recommended.isNotEmpty()) {
+                if (minimum.isNotEmpty()) Spacer(Modifier.height(10.dp))
+                RequirementsBlock(title = "Recomendados", content = recommended)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RequirementsBlock(title: String, content: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = content,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+        )
+    }
+}
+
 // ── Description Video Player ─────────────────────────────────────────────────
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun DescriptionVideoPlayer(mp4Url: String, posterUrl: String?) {
-    var isPlaying by remember { mutableStateOf(false) }
-    var isMuted by remember { mutableStateOf(true) }
     val context = LocalContext.current
-
     val exoPlayer = remember(mp4Url) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(androidx.media3.common.MediaItem.fromUri(mp4Url))
             repeatMode = ExoPlayer.REPEAT_MODE_ONE
             volume = 0f
             prepare()
+            play()
         }
     }
-
-    LaunchedEffect(isPlaying) {
-        if (isPlaying) exoPlayer.play() else exoPlayer.pause()
-    }
-
-    LaunchedEffect(isMuted) {
-        exoPlayer.volume = if (isMuted) 0f else 1f
-    }
-
     DisposableEffect(mp4Url) {
         onDispose { exoPlayer.release() }
     }
-
-    Box(
+    AndroidView(
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                player = exoPlayer
+                useController = false
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            }
+        },
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color.Black),
-    ) {
-        if (isPlaying) {
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        player = exoPlayer
-                        useController = false
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-            // Botão mute/unmute
-            IconButton(
-                onClick = { isMuted = !isMuted },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-                    .size(32.dp)
-                    .background(Color.Black.copy(alpha = 0.55f), CircleShape),
-            ) {
-                Icon(
-                    imageVector = if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
-                    contentDescription = if (isMuted) "Ativar som" else "Silenciar",
-                    tint = Color.White,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        } else {
-            // Thumbnail / poster
-            if (posterUrl != null) {
-                AsyncImage(
-                    model = ImageRequest.Builder(context).data(posterUrl).crossfade(true).build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            // Overlay com botão play
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = if (posterUrl != null) 0.25f else 0.6f))
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() },
-                    ) { isPlaying = true },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PlayCircle,
-                    contentDescription = "Reproduzir vídeo",
-                    tint = Color.White,
-                    modifier = Modifier.size(56.dp),
-                )
-            }
-        }
-    }
+            .clip(RoundedCornerShape(4.dp)),
+    )
 }
 
 // ── Description Image Overlay ────────────────────────────────────────────────
