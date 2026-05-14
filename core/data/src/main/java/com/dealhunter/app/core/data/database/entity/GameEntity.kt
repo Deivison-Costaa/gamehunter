@@ -12,6 +12,8 @@ data class GameEntity(
     val publisher: String = "",
     val shortDescription: String = "",
     val description: String = "",
+    val minimumRequirements: String = "",
+    val recommendedRequirements: String = "",
     val genres: String = "[]", // JSON List<String>
     val tags: String = "[]", // JSON List<String>
     val criticScore: Int? = null,

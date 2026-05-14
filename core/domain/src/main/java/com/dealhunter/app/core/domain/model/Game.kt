@@ -14,6 +14,8 @@ data class Game(
     val tags: List<String> = emptyList(),
     val shortDescription: String = "",
     val description: String = "",
+    val minimumRequirements: String = "",
+    val recommendedRequirements: String = "",
     val criticScore: Int? = null,
     val criticTier: CriticTier = CriticTier.UNKNOWN,
     val steamScore: Int? = null, // 0-100 % positive reviews

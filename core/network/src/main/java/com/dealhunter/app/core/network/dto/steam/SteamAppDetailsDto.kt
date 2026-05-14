@@ -3,6 +3,9 @@ package com.dealhunter.app.core.network.dto.steam
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /** Top-level response from store.steampowered.com/api/appdetails — keyed by appid string */
 typealias SteamAppDetailsResponseDto = Map<String, SteamAppDetailsEntryDto>
@@ -20,6 +23,9 @@ data class SteamAppDetailsDataDto(
     @SerialName("steam_appid") val steamAppId: Int = 0,
     @SerialName("short_description") val shortDescription: String? = null,
     @SerialName("detailed_description") val detailedDescription: String? = null,
+    // Steam retorna [] (array) quando não há requisitos, e {"minimum":...,"recommended":...} quando há.
+    // JsonElement? tolera ambos sem quebrar a desserialização.
+    @SerialName("pc_requirements") val pcRequirements: JsonElement? = null,
     val dlc: List<Int> = emptyList(),
     @SerialName("header_image") val headerImage: String? = null,
     @SerialName("package_groups") val packageGroups: List<SteamPackageGroupDto> = emptyList(),
@@ -85,3 +91,13 @@ data class SteamPackageAppDto(
     val id: Int = 0,
     val name: String = "",
 )
+
+/** Extrai o texto de "minimum" ou "recommended" de pc_requirements, tolerando o caso [] da Steam. */
+fun JsonElement?.extractRequirementString(key: String): String? {
+    if (this == null) return null
+    return try {
+        this.jsonObject[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() }
+    } catch (_: Exception) {
+        null
+    }
+}
