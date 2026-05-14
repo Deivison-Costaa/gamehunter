@@ -701,7 +701,7 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "Powered by IsThereAnyDeal & GG.Deals",
+                text = "Powered by IsThereAnyDeal, Steam & GG.Deals",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
