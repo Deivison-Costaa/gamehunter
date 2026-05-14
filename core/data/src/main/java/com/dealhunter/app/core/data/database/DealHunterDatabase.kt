@@ -38,7 +38,7 @@ import com.dealhunter.app.core.data.database.entity.WishlistEntity
         HltbCacheEntity::class,
         EventCalendarCacheEntity::class,
     ],
-    version = 18,
+    version = 20,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

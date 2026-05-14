@@ -230,7 +230,19 @@ class GameDetailViewModel
 
         private fun loadAll() {
             loadAllJob = viewModelScope.launch {
-                _uiState.update { it.copy(isLoading = true, error = null) }
+                _uiState.update {
+                    it.copy(
+                        isLoading = true,
+                        error = null,
+                        steamUserReviews = null,
+                        hltbTimes = null,
+                        hltbError = false,
+                        protonDbReport = null,
+                        twitchStreams = null,
+                        steamPlayerStats = null,
+                        keyshopPrice = null,
+                    )
+                }
                 try {
                     val gameDeferred = async { gameRepository.getGame(gameId) }
                     val pricesDeferred = async { runCatching { gameRepository.getGamePrices(gameId) } }
@@ -364,8 +376,11 @@ class GameDetailViewModel
                     _uiState.update { it.copy(screenshots = media.screenshots, trailers = media.trailers) }
                 }
                 // getGameMedia ou getGame podem ter salvo campos no DB que ainda não estão
-                // refletidos no objeto em memória — re-lê para atualizar releaseDate e shortDescription.
-                if (game.releaseDate == null || _uiState.value.game?.shortDescription.isNullOrEmpty()) {
+                // refletidos no objeto em memória — re-lê para atualizar releaseDate, shortDescription e description.
+                val needsEnrichment = game.releaseDate == null ||
+                    _uiState.value.game?.shortDescription.isNullOrEmpty() ||
+                    _uiState.value.game?.description.isNullOrEmpty()
+                if (needsEnrichment) {
                     val enriched = runCatching { gameRepository.getGameCachedOnly(gameId) }.getOrNull()
                     if (enriched != null) {
                         _uiState.update { state ->
@@ -373,6 +388,7 @@ class GameDetailViewModel
                                 game = state.game?.copy(
                                     releaseDate = state.game.releaseDate ?: enriched.releaseDate,
                                     shortDescription = state.game.shortDescription.ifEmpty { enriched.shortDescription },
+                                    description = state.game.description.ifEmpty { enriched.description },
                                 ),
                             )
                         }

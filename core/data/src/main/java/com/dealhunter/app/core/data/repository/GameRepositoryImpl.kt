@@ -33,6 +33,7 @@ import com.dealhunter.app.core.domain.repository.GameMedia
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.network.dto.itad.ItadDealDto
 import com.dealhunter.app.core.network.dto.steam.SteamAppDetailsDataDto
+import com.dealhunter.app.core.network.dto.steam.extractRequirementString
 import com.dealhunter.app.core.network.mapper.EpicMapper
 import com.dealhunter.app.core.network.mapper.FreeToGameMapper
 import com.dealhunter.app.core.network.mapper.GamerPowerMapper
@@ -51,6 +52,7 @@ import com.dealhunter.app.core.network.service.SteamStoreApiService
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -126,19 +128,22 @@ class GameRepositoryImpl
             if (cached != null && cached.cachedAt > 0L && !isCacheExpired(cached.cachedAt, GAME_TTL_MS)) {
                 // shortDescription/description podem estar vazios em jogos cacheados antes da feature.
                 // Faz uma chamada pontual ao appdetails para preenchê-los sem expirar o cache.
-                if ((cached.shortDescription.isEmpty() || cached.description.isEmpty()) && cached.steamAppId != null) {
+                if ((cached.shortDescription.isEmpty() || cached.description.isEmpty()
+                        || cached.minimumRequirements.isEmpty()) && cached.steamAppId != null) {
                     return runCatching {
                         val data = steamStoreApiService
                             .getAppDetails(appIds = cached.steamAppId.toString(), language = "brazilian")
                             .get(cached.steamAppId.toString())
                             ?.takeIf { it.success }?.data
                         val shortDesc = data?.shortDescription?.takeIf { it.isNotEmpty() }
-                        val longDesc = data?.detailedDescription
-                            ?.takeIf { it.isNotEmpty() }
-                            ?.trim()
+                        val longDesc = data?.detailedDescription?.takeIf { it.isNotEmpty() }?.trim()
+                        val minReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("minimum"))
+                        val recReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("recommended"))
                         val updated = cached.copy(
                             shortDescription = shortDesc ?: cached.shortDescription,
                             description = longDesc ?: cached.description,
+                            minimumRequirements = minReqs ?: cached.minimumRequirements,
+                            recommendedRequirements = recReqs ?: cached.recommendedRequirements,
                         )
                         gameDao.upsert(updated)
                         updated.toDomain()
@@ -187,6 +192,8 @@ class GameRepositoryImpl
                         rawgId = existing?.rawgId,
                         shortDescription = existing?.shortDescription ?: "",
                         description = existing?.description ?: "",
+                        minimumRequirements = existing?.minimumRequirements ?: "",
+                        recommendedRequirements = existing?.recommendedRequirements ?: "",
                         steamScore = steamReview?.score?.takeIf { it > 0 } ?: existing?.steamScore,
                         steamText = steamReview?.score?.takeIf { it > 0 }?.let { steamScoreText(it) } ?: existing?.steamText,
                         steamReviewCount = steamReview?.count?.takeIf { it > 0 } ?: existing?.steamReviewCount,
@@ -197,19 +204,22 @@ class GameRepositoryImpl
                 // Busca shortDescription e description via appdetails quando ainda estão vazios.
                 // Feito aqui para que estejam disponíveis na primeira renderização, sem depender
                 // do ciclo de mídia.
-                val finalEntity = if (info.appid != null && (entity.shortDescription.isEmpty() || entity.description.isEmpty())) {
+                val finalEntity = if (info.appid != null &&
+                    (entity.shortDescription.isEmpty() || entity.description.isEmpty() || entity.minimumRequirements.isEmpty())) {
                     runCatching {
                         val data = steamStoreApiService
                             .getAppDetails(appIds = info.appid.toString(), language = "brazilian")
                             .get(info.appid.toString())
                             ?.takeIf { it.success }?.data
                         val shortDesc = data?.shortDescription?.takeIf { it.isNotEmpty() }
-                        val longDesc = data?.detailedDescription
-                            ?.takeIf { it.isNotEmpty() }
-                            ?.trim()
+                        val longDesc = data?.detailedDescription?.takeIf { it.isNotEmpty() }?.trim()
+                        val minReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("minimum"))
+                        val recReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("recommended"))
                         val updated = entity.copy(
                             shortDescription = shortDesc ?: entity.shortDescription,
                             description = longDesc ?: entity.description,
+                            minimumRequirements = minReqs ?: entity.minimumRequirements,
+                            recommendedRequirements = recReqs ?: entity.recommendedRequirements,
                         )
                         gameDao.upsert(updated)
                         updated
@@ -379,19 +389,24 @@ class GameRepositoryImpl
             emptyList()
         }
 
-        override suspend fun getSteamUserReviews(steamAppId: Int): SteamUserReviews? = try {
-            coroutineScope {
+        override suspend fun getSteamUserReviews(steamAppId: Int): SteamUserReviews? =
+            supervisorScope {
+                // supervisorScope isola as duas chamadas: falha de uma não cancela a outra.
                 val globalDeferred = async {
-                    steamStoreApiService.getAppReviews(appId = steamAppId, language = "all")
-                        .takeIf { it.success == 1 }?.querySummary
+                    runCatching {
+                        steamStoreApiService.getAppReviews(appId = steamAppId, language = "all")
+                            .takeIf { it.success == 1 }?.querySummary
+                    }.getOrNull()
                 }
                 val ptBrDeferred = async {
-                    steamStoreApiService.getAppReviews(appId = steamAppId, language = "brazilian")
-                        .takeIf { it.success == 1 }?.querySummary
+                    runCatching {
+                        steamStoreApiService.getAppReviews(appId = steamAppId, language = "brazilian")
+                            .takeIf { it.success == 1 }?.querySummary
+                    }.getOrNull()
                 }
                 val global = globalDeferred.await()
                 val ptBr = ptBrDeferred.await()
-                if (global == null || global.totalReviews == 0) return@coroutineScope null
+                if (global == null || global.totalReviews == 0) return@supervisorScope null
 
                 val globalPercent = (global.totalPositive.toFloat() / global.totalReviews * 100).toInt()
                 val ptBrPercent = ptBr
@@ -407,10 +422,6 @@ class GameRepositoryImpl
                     ptBrTotal = ptBr?.takeIf { it.totalReviews > 0 }?.totalReviews,
                 )
             }
-        } catch (e: Exception) {
-            Timber.e(e, "getSteamUserReviews failed for appId=$steamAppId")
-            null
-        }
 
         override suspend fun findGameIdBySteamAppId(steamAppId: Int): String? = try {
             val result = itadApiService.lookupGameByAppId(steamAppId)
@@ -708,14 +719,23 @@ class GameRepositoryImpl
 
             appDetailsData?.let { data ->
                 val shortDesc = data.shortDescription?.takeIf { it.isNotEmpty() }
-                val longDesc = data.detailedDescription
-                    ?.takeIf { it.isNotEmpty() }
-                    ?.let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim() }
-                if (shortDesc != null || longDesc != null) {
-                    gameDao.getById(gameId)?.let { entity ->
+                val longDesc = data.detailedDescription?.takeIf { it.isNotEmpty() }?.trim()
+                val minReqs = extractRequirementText(data.pcRequirements.extractRequirementString("minimum"))
+                val recReqs = extractRequirementText(data.pcRequirements.extractRequirementString("recommended"))
+                // Só faz a query Room e o upsert se houver algo novo a salvar.
+                // Evita query desnecessária quando getGame() já populou esses campos.
+                val entity = gameDao.getById(gameId)
+                if (entity != null) {
+                    val needsShortDesc = shortDesc != null && entity.shortDescription.isEmpty()
+                    val needsLongDesc = longDesc != null && entity.description.isEmpty()
+                    val needsMinReqs = minReqs != null && entity.minimumRequirements.isEmpty()
+                    val needsRecReqs = recReqs != null && entity.recommendedRequirements.isEmpty()
+                    if (needsShortDesc || needsLongDesc || needsMinReqs || needsRecReqs) {
                         gameDao.upsert(entity.copy(
-                            shortDescription = shortDesc ?: entity.shortDescription,
-                            description = longDesc ?: entity.description,
+                            shortDescription = if (needsShortDesc) shortDesc!! else entity.shortDescription,
+                            description = if (needsLongDesc) longDesc!! else entity.description,
+                            minimumRequirements = if (needsMinReqs) minReqs!! else entity.minimumRequirements,
+                            recommendedRequirements = if (needsRecReqs) recReqs!! else entity.recommendedRequirements,
                         ))
                     }
                 }
@@ -1483,6 +1503,8 @@ class GameRepositoryImpl
             tags = runCatching { json.decodeFromString<List<String>>(tags) }.getOrDefault(emptyList()),
             shortDescription = shortDescription,
             description = description,
+            minimumRequirements = minimumRequirements,
+            recommendedRequirements = recommendedRequirements,
             criticScore = criticScore,
             criticTier = runCatching { CriticTier.valueOf(criticTier) }.getOrDefault(CriticTier.UNKNOWN),
             steamScore = steamScore,
@@ -1495,6 +1517,20 @@ class GameRepositoryImpl
             steamAppId = steamAppId,
             igdbId = igdbId,
         )
+
+        private fun extractRequirementText(raw: String?): String? =
+            raw?.takeIf { it.isNotEmpty() }
+                ?.let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim() }
+                // Steam inclui o nome da seção como primeira linha (ex: "Mínimos:" / "Recomendados:").
+                // Remove-a para evitar repetição com o título do bloco na UI.
+                ?.let { text ->
+                    val lines = text.lines()
+                    val firstLine = lines.firstOrNull()?.trim() ?: return@let text
+                    if (firstLine.endsWith(":") && firstLine.length < 30) {
+                        lines.drop(1).joinToString("\n").trim()
+                    } else text
+                }
+                ?.takeIf { it.isNotEmpty() }
 
         private fun steamScoreText(score: Int): String = when {
             score >= 95 -> "Extremamente positivas"      // 95–100%

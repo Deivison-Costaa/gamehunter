@@ -92,6 +92,24 @@ object DatabaseModule {
             }
         }
 
+    // v20: adiciona colunas minimumRequirements e recommendedRequirements; força refetch em jogos Steam.
+    private val MIGRATION_19_20 =
+        object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN minimumRequirements TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE games ADD COLUMN recommendedRequirements TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE games SET cachedAt = 0 WHERE steamAppId IS NOT NULL")
+            }
+        }
+
+    // v19: limpa description de jogos Steam corrompida por fetchSteamMedia que stripava HTML.
+    private val MIGRATION_18_19 =
+        object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE games SET description = '' WHERE steamAppId IS NOT NULL")
+            }
+        }
+
     // v18: limpa description para re-buscar com HTML cru (imagens passam a ser exibidas).
     private val MIGRATION_17_18 =
         object : Migration(17, 18) {
@@ -232,6 +250,8 @@ object DatabaseModule {
             MIGRATION_15_16,
             MIGRATION_16_17,
             MIGRATION_17_18,
+            MIGRATION_18_19,
+            MIGRATION_19_20,
         )
         // SQLite não habilita FK constraints por padrão — sem isto, ON DELETE CASCADE
         // declarado nas entidades (ex.: deals → games) é silenciosamente ignorado.
