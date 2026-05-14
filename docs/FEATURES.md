@@ -95,7 +95,8 @@
 | Score OpenCritic + tier visual | ✅ | OpenCritic `game/search` + `game/{id}` |
 | **Short description** — tagline curto do topo da página Steam | ✅ v1.23.0 | Steam `api/appdetails` (`short_description`, `l=brazilian`) |
 | **Avaliações Steam** — Global e Português (BR), label + % + barra de progresso + total | ✅ v1.23.0 | Steam `appreviews/{appId}` (`purchase_type=steam`, `filter_offtopic_activity=1`) |
-| **"Sobre o jogo"** — seção expansível com HTML parseado (texto + imagens) | ✅ v1.23.0 | Steam `api/appdetails` (`detailed_description`) |
+| **"Sobre o jogo"** — seção expansível com HTML parseado (texto + imagens + vídeos inline com ExoPlayer, auto-play muted loop); "Mostrar menos" rola de volta ao início da seção | ✅ v1.23.0 | Steam `api/appdetails` (`detailed_description`) |
+| **Requisitos do Sistema** — seção colapsável com blocos "Mínimos" e "Recomendados" | ✅ v1.23.0 | Steam `api/appdetails` (`pc_requirements`) |
 | **Zoom em imagens do "Sobre o jogo"** — overlay fullscreen com pinch-to-zoom 5×, rotação livre, barras do sistema e BottomNavBar ocultadas | ✅ v1.23.0 | `DescriptionImageOverlay` + `ZoomableDescriptionImage`; callbacks `onHideBottomBar/onShowBottomBar` via MainActivity → NavGraph → GameDetailScreen |
 | **Zoom na imagem de capa** — toque no banner abre o mesmo overlay | ✅ v1.23.0 | Reutiliza `DescriptionImageOverlay` |
 | **Tempo de jogo (HowLongToBeat) — Main / Main+Sides / 100%** | ✅ opt-in beta (v1.9.0) | HLTB `api/find/init` + `api/find` (cache Room 30d) |

@@ -16,25 +16,30 @@
 ## [v1.23.0] — 2026-05-13
 
 ### Adicionado
-- **Short description:** tagline curto do topo da página Steam (`short_description` do `api/appdetails`, `l=brazilian`) exibido na aba do jogo acima das tags de gênero; persistido em `GameEntity.shortDescription`
-- **"Sobre o jogo":** seção expansível com `detailed_description` da Steam (HTML parseado em blocos texto + imagem); imagens renderizadas com Coil e clicáveis; reposicionada para depois do carrossel de mídia
-- **Zoom em imagens do "Sobre o jogo":** toque em qualquer imagem abre overlay fullscreen com zoom/pan até 5×, rotação livre (portrait/landscape), barras do sistema escondidas em landscape e BottomNavBar oculta durante a inspeção
-- **Zoom na imagem de capa:** banner principal da aba também é clicável e abre o mesmo overlay com o mesmo comportamento
-- **Avaliações Steam:** nova seção "Avaliações" com duas linhas — Global e Português (BR) — cada uma com label ("Extremamente Positivas", "Mistas" etc.), percentual, barra de progresso e contagem; dados do endpoint `appreviews/{appId}` (`purchase_type=steam`, `filter_offtopic_activity=1`); label derivado do `review_score` (1-9) da Steam para match exato com a página oficial
-- **`BestOffer` + `BestOfferResolver`:** modelo unificado de melhor oferta (loja oficial ou keyshop) em `core/ui/util/BestOfferResolver.kt`; `resolveBestOffer()` elimina duplicação de lógica entre `BestOfferCard` e botão de compartilhar
-- **`SteamUserReviews`** — novo domain model efêmero (não persistido) para avaliações Steam com split global/pt-BR
+- **Short description:** tagline curto do topo da página Steam (`short_description` do `api/appdetails`, `l=brazilian`) exibido na aba do jogo acima das tags de gênero
+- **"Sobre o jogo":** seção expansível com `detailed_description` da Steam; HTML parseado em blocos texto + imagem + vídeo; imagens clicáveis com zoom; vídeos (`<video>` tags) reproduzidos inline com ExoPlayer (auto-play, muted, loop); "Mostrar menos" rola de volta ao início da seção
+- **Requisitos do Sistema:** nova seção colapsável abaixo de "Sobre o jogo" com blocos "Mínimos" e "Recomendados" extraídos de `pc_requirements` do `api/appdetails`
+- **Zoom em imagens do "Sobre o jogo" e na capa:** toque abre overlay fullscreen com zoom/pan até 5×, rotação livre, barras do sistema escondidas em landscape e BottomNavBar oculta
+- **Avaliações Steam:** nova seção com duas linhas — Global e Português (BR) — com label, percentual, barra de progresso e contagem; endpoint `appreviews/{appId}` (`purchase_type=steam`, `filter_offtopic_activity=1`); label derivado do `review_score` (1-9) da Steam
+- **`BestOffer` + `BestOfferResolver`:** modelo unificado de melhor oferta (loja oficial ou keyshop); elimina duplicação entre `BestOfferCard` e botão de compartilhar
+- **`SteamUserReviews`** — domain model efêmero para avaliações Steam com split global/pt-BR
 - **`SteamAppReviewsDto`** — novo DTO para o endpoint `appreviews`
+- **Créditos atualizados:** Steam adicionada ao "Powered by" na tela de configurações
 
 ### Corrigido
-- **Compartilhar oferta não detectava keyshop:** `ShareUtil` agora recebe `BestOffer` — se keyshop for mais barato, compartilha URL e preço do keyshop em vez da loja oficial
-- **Reviews nunca apareciam:** fonte migrada do ITAD (que nem sempre retorna reviews) para o endpoint `appreviews` da própria Steam; comparação de `source` agora é case-insensitive (`"Steam"` vs `"steam"`)
-- **Seção "Sobre o jogo" nunca aparecia:** `description` era stripped e o campo ficava vazio; agora HTML cru é preservado e parseado na UI
+- **Compartilhar oferta não detectava keyshop:** `ShareUtil` agora recebe `BestOffer` — compartilha URL e preço do keyshop quando é a melhor oferta
+- **Reviews nunca apareciam:** fonte migrada do ITAD para o endpoint `appreviews` da própria Steam; comparação de `source` case-insensitive; `getSteamUserReviews` usa `supervisorScope` para isolar falhas das chamadas paralelas
+- **Seção "Sobre o jogo" sumia intermitentemente:** `fetchSteamMedia` aplicava `Html.fromHtml()` na description antes de salvar, destruindo as tags `<img>` e `<video>`; corrigido para salvar HTML cru (migration 18→19 limpa registros corrompidos)
+- **"Mostrar mais" não aparecia em descrições com apenas vídeos:** `isExpandable` agora considera `DescriptionBlock.Video`
+- **Description em memória não atualizava:** `loadMedia()` agora re-lê e propaga `description` do DB após enriquecimento
+- **Retry não limpava estados async:** `loadAll()` reseta `steamUserReviews`, `hltbTimes`, `protonDbReport`, `twitchStreams`, `steamPlayerStats` e `keyshopPrice` ao iniciar
 
 ### Alterado
-- `GameEntity` ganhou `shortDescription`, `description` (HTML), `steamScore`, `steamText`, `steamReviewCount`
-- `SteamStoreApiService` adicionou endpoint `appreviews/{appId}` com parâmetros `purchase_type=steam`, `filter_offtopic_activity=1`
-- `SteamAppDetailsDto` adicionou campos `shortDescription` e `detailedDescription`
-- Banco de dados: versão 14 → 18 (migrations 14→15→16→17→18)
+- `GameEntity` ganhou `shortDescription`, `description` (HTML cru), `steamScore`, `steamText`, `steamReviewCount`, `minimumRequirements`, `recommendedRequirements`
+- `SteamStoreApiService` adicionou `appreviews/{appId}` e `pc_requirements` em `appdetails`
+- `SteamAppDetailsDto` adicionou `shortDescription`, `detailedDescription`, `pcRequirements`
+- Regex de `parseDescriptionBlocks` movidos para `val` top-level (compilados uma vez)
+- Banco de dados: versão 14 → 20 (migrations 14→15→16→17→18→19→20)
 
 ---
 

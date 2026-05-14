@@ -99,7 +99,7 @@
 | Método | Endpoint | Parâmetros relevantes | Uso no app |
 |---|---|---|---|
 | `GET` | `/` | `cc="br"`, `l="brazilian"` | HTML da página inicial da Steam Store — scraping via regex para obter banner do evento principal (`clusters/frontpage/page_bg_mobile`) |
-| `GET` | `api/appdetails` | `appids` (único), `cc="br"`, `l="english"` (mídia) / `l="brazilian"` (descrições) | Detalhes de um app: DLCs, package_groups, `short_description`, `detailed_description`, screenshots. `l=english` garante campo `movies[]`; `l=brazilian` retorna descrições localizadas |
+| `GET` | `api/appdetails` | `appids` (único), `cc="br"`, `l="english"` (mídia) / `l="brazilian"` (descrições) | Detalhes de um app: DLCs, package_groups, `short_description`, `detailed_description`, `pc_requirements` (mínimos/recomendados — retorna `[]` quando não há, `{minimum, recommended}` quando há), screenshots. `l=english` garante `movies[]`; `l=brazilian` retorna descrições e requisitos localizados |
 | `GET` | `api/packagedetails` | `packageids` (único), `cc="br"` | Detalhes de um pacote/edição Steam |
 | `GET` | `app/{appId}/` | `cc="br"`, `l="english"` | HTML da página da loja — scraping para trailers DASH/HLS via `gamehighlight_desktopcarousel[data-props]` |
 | `GET` | `appreviews/{appId}` | `json=1`, `filter=all`, `purchase_type=steam`, `language=all`\|`brazilian`, `filter_offtopic_activity=1`, `num_per_page=0` | Avaliações de usuários — retorna `query_summary` com `review_score` (1-9), `total_positive`, `total_reviews`. Chamadas paralelas para `language=all` (global) e `language=brazilian` (pt-BR). `purchase_type=steam` exclui chaves de terceiros; `filter_offtopic_activity=1` exclui review bombs. Resultado mapeado para `SteamUserReviews` (efêmero, não persistido no Room) |

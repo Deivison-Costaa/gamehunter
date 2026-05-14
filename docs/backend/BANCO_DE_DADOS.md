@@ -2,7 +2,7 @@
 
 **SGBD:** SQLite via Room 2.6.1  
 **Arquivo do banco:** `dealhunter.db` (diretório privado do app)  
-**Versão atual:** 18  
+**Versão atual:** 20  
 **exportSchema:** `true` — JSONs em `core/data/schemas/`  
 **FK constraints:** habilitados via `PRAGMA foreign_keys=ON` em `RoomDatabase.Callback.onOpen`  
 **Última atualização:** 13/05/2026
@@ -41,6 +41,8 @@ erDiagram
         string criticTier
         int steamScore
         string steamText
+        string minimumRequirements
+        string recommendedRequirements
         int steamReviewCount
         string screenshotUrls
         string trailerUrls
@@ -159,6 +161,8 @@ erDiagram
 | `criticTier` | `TEXT` | Não | Tier: MIGHTY/STRONG/FAIR/WEAK/UNKNOWN |
 | `steamScore` | `INTEGER` | Sim | % de reviews positivas (ITAD) — complementado por `SteamUserReviews` efêmero |
 | `steamText` | `TEXT` | Sim | Label textual derivado do score (ex: "Muito Positivo") |
+| `minimumRequirements` | `TEXT` | Não | Texto dos requisitos mínimos extraído de `pc_requirements.minimum` do `api/appdetails` (HTML strippado) |
+| `recommendedRequirements` | `TEXT` | Não | Texto dos requisitos recomendados extraído de `pc_requirements.recommended` (HTML strippado) |
 | `steamReviewCount` | `INTEGER` | Sim | Total de reviews (ITAD) |
 | `screenshotUrls` | `TEXT` | Não | JSON de lista de URLs de screenshots |
 | `releaseDate` | `TEXT` | Sim | Data de lançamento (ISO 8601) |
@@ -364,6 +368,8 @@ Room cria índices automaticamente para PKs. Índices adicionais relevantes:
 | v15 → v16 | 2026-05-13 | `games`: `UPDATE games SET shortDescription = ''` — força re-fetch com `l=brazilian` (fix de idioma) |
 | v16 → v17 | 2026-05-13 | `games`: adiciona `steamScore INTEGER`, `steamText TEXT`, `steamReviewCount INTEGER`; `UPDATE games SET cachedAt = 0` para popular novos campos via refetch ITAD |
 | v17 → v18 | 2026-05-13 | `games`: `UPDATE games SET description = ''` — re-fetch como HTML cru para permitir renderização de imagens no "Sobre o jogo" |
+| v18 → v19 | 2026-05-13 | `games`: `UPDATE games SET description = '' WHERE steamAppId IS NOT NULL` — corrige description corrompida por `fetchSteamMedia` que stripava HTML |
+| v19 → v20 | 2026-05-13 | `games`: adiciona `minimumRequirements TEXT`, `recommendedRequirements TEXT`; `UPDATE games SET cachedAt = 0 WHERE steamAppId IS NOT NULL` para popular novos campos |
 
 ---
 
