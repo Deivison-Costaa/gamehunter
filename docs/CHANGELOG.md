@@ -13,6 +13,13 @@
 
 ---
 
+## [v1.23.1] — 2026-05-15
+
+### Corrigido
+- **Vídeos WebM na descrição "Sobre o jogo":** o parser aceitava apenas `<source type="video/mp4">`, descartando clipes servidos pela Steam como WebM/VP9 (ex: The First Berserker: Khazan); agora seleciona qualquer `<source>` com preferência por MP4, com fallback para o poster quando nenhum source é extraível
+
+---
+
 ## [v1.23.0] — 2026-05-13
 
 ### Adicionado
