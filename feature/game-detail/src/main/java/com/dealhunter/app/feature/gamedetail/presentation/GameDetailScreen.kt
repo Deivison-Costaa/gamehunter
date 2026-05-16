@@ -1118,7 +1118,10 @@ private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
     // Intervalos dos elementos compostos (<video>, <picture>) para excluir <img> internas
     val containerRanges = mutableListOf<IntRange>()
 
-    // <video> tags — extrai poster, URL do source MP4 e dimensões da tag.
+    // <video> tags — extrai poster, URL do source e dimensões da tag.
+    // Preferimos WebM/VP9: não tem moov-at-end e não exige alinhamento de bloco
+    // (H.264 com dimensões não-múltiplas de 16 pode produzir frames pretos no
+    // hardware decoder Samsung via crop rectangle mal aplicado).
     descVideoRegex.findAll(html).forEach { m ->
         containerRanges.add(m.range)
         val videoHtml = m.value
@@ -1126,8 +1129,10 @@ private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
             ?.let { normalizeDescMediaUrl(it) }
         val sources = descVideoSourceRegex.findAll(videoHtml).toList()
         val videoSource = sources
-            .firstOrNull { it.value.contains("video/mp4", ignoreCase = true) }
+            .firstOrNull { it.value.contains("video/webm", ignoreCase = true) }
             ?.let { descSrcRegex.find(it.value)?.groupValues?.get(1)?.let { url -> normalizeDescMediaUrl(url) } }
+            ?: sources.firstOrNull { it.value.contains("video/mp4", ignoreCase = true) }
+                ?.let { descSrcRegex.find(it.value)?.groupValues?.get(1)?.let { url -> normalizeDescMediaUrl(url) } }
             ?: sources.firstOrNull()
                 ?.let { descSrcRegex.find(it.value)?.groupValues?.get(1)?.let { url -> normalizeDescMediaUrl(url) } }
             ?: descVideoFallbackRegex.find(videoHtml)?.groupValues?.get(1)
