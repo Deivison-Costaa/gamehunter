@@ -2,8 +2,8 @@
 
 > Visão de produto: tudo que o usuário consegue fazer no app, organizado por contexto. Use este documento como referência rápida ao escrever release notes ou descrição da Play Store.
 
-**Versão coberta:** `v1.23.0`
-**Última atualização:** 13/05/2026
+**Versão coberta:** `v1.23.2`
+**Última atualização:** 16/05/2026
 
 ---
 
@@ -95,7 +95,7 @@
 | Score OpenCritic + tier visual | ✅ | OpenCritic `game/search` + `game/{id}` |
 | **Short description** — tagline curto do topo da página Steam | ✅ v1.23.0 | Steam `api/appdetails` (`short_description`, `l=brazilian`) |
 | **Avaliações Steam** — Global e Português (BR), label + % + barra de progresso + total | ✅ v1.23.0 | Steam `appreviews/{appId}` (`purchase_type=steam`, `filter_offtopic_activity=1`) |
-| **"Sobre o jogo"** — seção expansível com HTML parseado (texto + imagens + vídeos inline com ExoPlayer, auto-play muted loop); "Mostrar menos" rola de volta ao início da seção | ✅ v1.23.0 | Steam `api/appdetails` (`detailed_description`) |
+| **"Sobre o jogo"** — seção expansível com HTML parseado (texto + imagens + vídeos inline com ExoPlayer, auto-play muted loop); parser prefere WebM/VP9 sobre MP4; poster cobre o SurfaceView até o primeiro frame, permanece como fallback se o vídeo falhar; `setEnableDecoderFallback(true)` garante fallback para software decoder; "Mostrar menos" rola de volta ao início da seção | ✅ v1.23.0 / fix v1.23.1 | Steam `api/appdetails` (`detailed_description`) |
 | **Requisitos do Sistema** — seção colapsável com blocos "Mínimos" e "Recomendados" | ✅ v1.23.0 | Steam `api/appdetails` (`pc_requirements`) |
 | **Zoom em imagens do "Sobre o jogo"** — overlay fullscreen com pinch-to-zoom 5×, rotação livre, barras do sistema e BottomNavBar ocultadas | ✅ v1.23.0 | `DescriptionImageOverlay` + `ZoomableDescriptionImage`; callbacks `onHideBottomBar/onShowBottomBar` via MainActivity → NavGraph → GameDetailScreen |
 | **Zoom na imagem de capa** — toque no banner abre o mesmo overlay | ✅ v1.23.0 | Reutiliza `DescriptionImageOverlay` |
@@ -132,7 +132,7 @@
 | **Alerta por jogo** (long-click ou ícone) | ✅ | Tabela `price_alerts` |
 | Tipos de alerta: percentual (%) ou preço máximo (R$) | ✅ | Enum `AlertType` |
 | Filtrar lojas no alerta (ou "todas") | ✅ | Coluna `storeIds` |
-| Notificação push quando alerta dispara | ✅ | `PriceAlertNotifier` |
+| Notificação push quando alerta dispara — respeita toggle keyshop global e por jogo | ✅ / fix v1.23.2 | `PriceAlertNotifier`; `PriceAlertWorker` aplica `keyshopEnabled` + `ignoreKeyshopFromBestPrice` antes de avaliar preços |
 | E-mail (SMTP via JavaMail) | ✅ | `PriceAlertNotifier` |
 | WhatsApp (intent compartilhado) | ✅ | `PriceAlertNotifier` |
 | Dedup de alertas (janela de 22h por jogo) | ✅ | Tabela `alert_log` |

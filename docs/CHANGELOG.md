@@ -13,10 +13,23 @@
 
 ---
 
+## [v1.23.2] — 2026-05-16
+
+### Corrigido
+- **Alertas disparavam em keyshop mesmo com opção desativada no jogo:** `PriceAlertWorker` adicionava o preço da keyshop à comparação sem checar `keyshopEnabled` (global) nem `ignoreKeyshopFromBestPrice` (por jogo); o Worker agora aplica o mesmo gate que `BestOfferResolver` e `MyListViewModel` já faziam
+
+---
+
 ## [v1.23.1] — 2026-05-15
 
 ### Corrigido
-- **Vídeos WebM na descrição "Sobre o jogo":** o parser aceitava apenas `<source type="video/mp4">`, descartando clipes servidos pela Steam como WebM/VP9 (ex: The First Berserker: Khazan); agora seleciona qualquer `<source>` com preferência por MP4, com fallback para o poster quando nenhum source é extraível
+- **Vídeo preto antes do primeiro frame ("Sobre o jogo"):** poster posicionado sobre o `AndroidView` (SurfaceView renderiza abaixo da janela, poster atrás nunca seria visível); shutter do `PlayerView` configurado como transparente; `isVideoReady` ligado em `onRenderedFirstFrame` — poster some ao primeiro frame, permanece como fallback se o vídeo falhar; `Player.Listener` adicionado para log de erros via Timber
+- **Vídeos MP4 com dimensões não-múltiplas de 16 produziam frames pretos no Samsung:** hardware decoder Samsung aplica crop rectangle incorretamente em H.264 (ex.: 616×250 codificado como 624×256); parser agora prefere **WebM/VP9** sobre MP4 (`<source type="video/webm">` tem prioridade); VP9 não exige alinhamento de bloco e não tem moov-at-end
+- **Fallback para software decoder em vídeos MP4:** `setEnableDecoderFallback(true)` no `DefaultRenderersFactory` do player inline — vídeos que falham no decodificador de hardware fazem fallback automático para software decoder
+- **Parser descartava clipes WebM/VP9:** o seletor de `<source>` aceitava apenas `video/mp4`; agora tenta WebM → MP4 → qualquer source → fallback regex, com poster como placeholder quando nenhum source é extraível
+
+### Adicionado
+- `coil-gif` adicionado como dependência em `core/ui` (suporte a imagens GIF animadas via Coil)
 
 ---
 

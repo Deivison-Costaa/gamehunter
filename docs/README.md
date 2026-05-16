@@ -2,8 +2,8 @@
 
 > App Android para monitoramento de preços de jogos PC. Agrega ofertas de múltiplas lojas (Steam, GOG, Humble, Nuuvem, etc.) via API do IsThereAnyDeal, com alertas de preço, lista pessoal, wishlist e descoberta de jogos gratuitos.
 
-**Desenvolvido por:** Deivison Costa  
-**Versão atual:** `v1.23.1`  
+**Desenvolvido por:** Giancarlo Cavalcante e Deivison Costa  
+**Versão atual:** `v1.23.2`  
 **Status:** `Em desenvolvimento`
 
 ---
