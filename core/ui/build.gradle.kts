@@ -49,6 +49,7 @@ dependencies {
 
     api(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.coil.gif)
     implementation(libs.lottie.compose)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
