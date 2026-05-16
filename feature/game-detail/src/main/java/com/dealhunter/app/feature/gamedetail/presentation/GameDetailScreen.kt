@@ -1078,37 +1078,85 @@ private fun steamReviewLabel(reviewScore: Int): String = when (reviewScore) {
 
 private sealed class DescriptionBlock {
     data class Text(val content: String) : DescriptionBlock()
-    data class Image(val url: String) : DescriptionBlock()
-    data class Video(val mp4Url: String, val posterUrl: String?) : DescriptionBlock()
+    data class Image(val url: String, val widthPx: Int = 0, val heightPx: Int = 0) : DescriptionBlock()
+    data class Video(val mp4Url: String, val posterUrl: String?, val widthPx: Int = 0, val heightPx: Int = 0) : DescriptionBlock()
 }
 
 // Regex compilados uma única vez — não recriados a cada parseDescriptionBlocks()
 private val descImgRegex = Regex("""<img[^>]+src=["']([^"']+)["'][^>]*/?>""", RegexOption.IGNORE_CASE)
 private val descVideoRegex = Regex("""<video[^>]*>.*?</video>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+// Steam usa <picture><source srcset="...webp"><img src="...poster.avif"></picture> para clipes animados
+private val descPictureRegex = Regex("""<picture[^>]*>.*?</picture>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+private val descSrcsetRegex = Regex("""srcset=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
 private val descPosterRegex = Regex("""poster=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
 private val descSrcRegex = Regex("""src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
 private val descMp4SourceRegex = Regex("""<source[^>]+type=["']video/mp4["'][^>]*>""", RegexOption.IGNORE_CASE)
 private val descMp4FallbackRegex = Regex("""src=["']([^"']+\.mp4[^"']*)["']""", RegexOption.IGNORE_CASE)
+private val descWidthRegex = Regex("""\bwidth=["']?(\d+)["']?""", RegexOption.IGNORE_CASE)
+private val descHeightRegex = Regex("""\bheight=["']?(\d+)["']?""", RegexOption.IGNORE_CASE)
+
+// Normaliza URLs de mídia: protocol-relative → https, entidades HTML decodificadas.
+private fun normalizeDescMediaUrl(url: String): String =
+    url.trim()
+        .let { if (it.startsWith("//")) "https:$it" else it }
+        .replace("&amp;", "&")
+
+// Extrai a primeira URL de um valor srcset (ex: "url1 1x, url2 2x" → "url1").
+private fun firstSrcsetUrl(srcset: String): String =
+    srcset.split(",").firstOrNull()?.trim()
+        ?.split("\\s+".toRegex())?.firstOrNull()
+        ?.trim() ?: srcset.trim()
 
 private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
     data class MediaMatch(val start: Int, val end: Int, val block: DescriptionBlock)
 
     val matches = mutableListOf<MediaMatch>()
+    // Intervalos dos elementos compostos (<video>, <picture>) para excluir <img> internas
+    val containerRanges = mutableListOf<IntRange>()
 
-    // <img> tags
-    descImgRegex.findAll(html).forEach { m ->
-        matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Image(m.groupValues[1])))
-    }
-
-    // <video> tags — extrai poster e URL do source MP4
+    // <video> tags — extrai poster, URL do source MP4 e dimensões da tag.
     descVideoRegex.findAll(html).forEach { m ->
+        containerRanges.add(m.range)
         val videoHtml = m.value
         val poster = descPosterRegex.find(videoHtml)?.groupValues?.get(1)
+            ?.let { normalizeDescMediaUrl(it) }
         val mp4Source = descMp4SourceRegex
             .find(videoHtml)?.let { descSrcRegex.find(it.value)?.groupValues?.get(1) }
+            ?.let { normalizeDescMediaUrl(it) }
             ?: descMp4FallbackRegex.find(videoHtml)?.groupValues?.get(1)
+                ?.let { normalizeDescMediaUrl(it) }
+        val w = descWidthRegex.find(videoHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val h = descHeightRegex.find(videoHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         if (mp4Source != null) {
-            matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Video(mp4Source, poster)))
+            matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Video(mp4Source, poster, w, h)))
+        }
+    }
+
+    // <picture> tags — Steam usa esse padrão para WebP animada com poster AVIF estático.
+    // Preferimos o srcset (WebP animada) sobre o <img src> (poster estático AVIF).
+    descPictureRegex.findAll(html).forEach { m ->
+        containerRanges.add(m.range)
+        val pictureHtml = m.value
+        val url = descSrcsetRegex.find(pictureHtml)?.groupValues?.get(1)
+            ?.let { firstSrcsetUrl(it) }
+            ?.let { normalizeDescMediaUrl(it) }
+            ?: descSrcRegex.find(pictureHtml)?.groupValues?.get(1)
+                ?.let { normalizeDescMediaUrl(it) }
+        val w = descWidthRegex.find(pictureHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val h = descHeightRegex.find(pictureHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        if (url != null) {
+            matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Image(url, w, h)))
+        }
+    }
+
+    // <img> standalone — exclui as que estão dentro de <video> ou <picture>
+    descImgRegex.findAll(html).forEach { m ->
+        if (containerRanges.none { range -> m.range.first in range }) {
+            val url = normalizeDescMediaUrl(m.groupValues[1])
+            val tagHtml = m.value
+            val w = descWidthRegex.find(tagHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            val h = descHeightRegex.find(tagHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Image(url, w, h)))
         }
     }
 
@@ -1173,7 +1221,11 @@ private fun DescriptionSection(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
                         )
-                    is DescriptionBlock.Image ->
+                    is DescriptionBlock.Image -> {
+                        val imgPlaceholder = androidx.compose.ui.graphics.painter.ColorPainter(Color(0xFF1A1F2E))
+                        val aspectMod = if (block.widthPx > 0 && block.heightPx > 0)
+                            Modifier.aspectRatio(block.widthPx.toFloat() / block.heightPx.toFloat())
+                        else Modifier
                         AsyncImage(
                             model = ImageRequest.Builder(LocalContext.current)
                                 .data(block.url)
@@ -1181,15 +1233,21 @@ private fun DescriptionSection(
                                 .build(),
                             contentDescription = null,
                             contentScale = ContentScale.FillWidth,
+                            placeholder = imgPlaceholder,
+                            error = imgPlaceholder,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(aspectMod)
                                 .clip(RoundedCornerShape(4.dp))
                                 .clickable { onImageClick(block.url) },
                         )
+                    }
                     is DescriptionBlock.Video ->
                         DescriptionVideoPlayer(
                             mp4Url = block.mp4Url,
                             posterUrl = block.posterUrl,
+                            widthPx = block.widthPx,
+                            heightPx = block.heightPx,
                         )
                 }
             }
@@ -1284,8 +1342,14 @@ private fun RequirementsBlock(title: String, content: String) {
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun DescriptionVideoPlayer(mp4Url: String, posterUrl: String?) {
+private fun DescriptionVideoPlayer(
+    mp4Url: String,
+    posterUrl: String?,
+    widthPx: Int = 0,
+    heightPx: Int = 0,
+) {
     val context = LocalContext.current
+    val aspectRatio = if (widthPx > 0 && heightPx > 0) widthPx.toFloat() / heightPx else 16f / 9f
     val exoPlayer = remember(mp4Url) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(androidx.media3.common.MediaItem.fromUri(mp4Url))
@@ -1311,7 +1375,7 @@ private fun DescriptionVideoPlayer(mp4Url: String, posterUrl: String?) {
         },
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(16f / 9f)
+            .aspectRatio(aspectRatio)
             .clip(RoundedCornerShape(4.dp)),
     )
 }
