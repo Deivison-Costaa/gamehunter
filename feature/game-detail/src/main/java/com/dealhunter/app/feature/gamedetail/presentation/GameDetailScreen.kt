@@ -1359,7 +1359,8 @@ private fun DescriptionVideoPlayer(
 ) {
     val context = LocalContext.current
     val aspectRatio = if (widthPx > 0 && heightPx > 0) widthPx.toFloat() / heightPx else 16f / 9f
-    val hasError = remember(videoUrl) { mutableStateOf(false) }
+    // true quando o primeiro frame for renderizado; até lá o poster cobre o SurfaceView preto
+    val isVideoReady = remember(videoUrl) { mutableStateOf(false) }
     val exoPlayer = remember(videoUrl) {
         val renderersFactory = DefaultRenderersFactory(context)
             .setEnableDecoderFallback(true)
@@ -1367,7 +1368,10 @@ private fun DescriptionVideoPlayer(
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     Timber.w(error, "DescriptionVideoPlayer falhou: $videoUrl")
-                    hasError.value = true
+                    // Não esconder o player — o poster acima cobre o SurfaceView preto
+                }
+                override fun onRenderedFirstFrame() {
+                    isVideoReady.value = true
                 }
             })
             setMediaItem(androidx.media3.common.MediaItem.fromUri(videoUrl))
@@ -1386,29 +1390,28 @@ private fun DescriptionVideoPlayer(
             .aspectRatio(aspectRatio)
             .clip(RoundedCornerShape(4.dp)),
     ) {
-        // Poster visível antes do primeiro frame e como fallback em caso de erro
-        if (posterUrl != null) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    player = exoPlayer
+                    useController = false
+                    setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Poster em cima do AndroidView: cobre o SurfaceView preto antes do primeiro frame.
+        // SurfaceView renderiza abaixo da janela, então o poster precisa ficar na frente.
+        // Some quando onRenderedFirstFrame dispara; fica permanente se o vídeo falhar.
+        if (!isVideoReady.value && posterUrl != null) {
             AsyncImage(
                 model = posterUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        if (!hasError.value) {
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        player = exoPlayer
-                        useController = false
-                        // Shutter transparente para o poster ser visível antes do primeiro frame
-                        setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                        )
-                    }
-                },
                 modifier = Modifier.fillMaxSize(),
             )
         }
