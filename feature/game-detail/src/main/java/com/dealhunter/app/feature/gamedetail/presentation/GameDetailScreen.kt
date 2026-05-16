@@ -1079,7 +1079,7 @@ private fun steamReviewLabel(reviewScore: Int): String = when (reviewScore) {
 private sealed class DescriptionBlock {
     data class Text(val content: String) : DescriptionBlock()
     data class Image(val url: String, val widthPx: Int = 0, val heightPx: Int = 0) : DescriptionBlock()
-    data class Video(val mp4Url: String, val posterUrl: String?, val widthPx: Int = 0, val heightPx: Int = 0) : DescriptionBlock()
+    data class Video(val videoUrl: String, val posterUrl: String?, val widthPx: Int = 0, val heightPx: Int = 0) : DescriptionBlock()
 }
 
 // Regex compilados uma única vez — não recriados a cada parseDescriptionBlocks()
@@ -1090,8 +1090,8 @@ private val descPictureRegex = Regex("""<picture[^>]*>.*?</picture>""", setOf(Re
 private val descSrcsetRegex = Regex("""srcset=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
 private val descPosterRegex = Regex("""poster=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
 private val descSrcRegex = Regex("""src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-private val descMp4SourceRegex = Regex("""<source[^>]+type=["']video/mp4["'][^>]*>""", RegexOption.IGNORE_CASE)
-private val descMp4FallbackRegex = Regex("""src=["']([^"']+\.mp4[^"']*)["']""", RegexOption.IGNORE_CASE)
+private val descVideoSourceRegex = Regex("""<source[^>]*>""", RegexOption.IGNORE_CASE)
+private val descVideoFallbackRegex = Regex("""src=["']([^"']+\.(?:mp4|webm|mov|m4v)[^"']*)["']""", RegexOption.IGNORE_CASE)
 private val descWidthRegex = Regex("""\bwidth=["']?(\d+)["']?""", RegexOption.IGNORE_CASE)
 private val descHeightRegex = Regex("""\bheight=["']?(\d+)["']?""", RegexOption.IGNORE_CASE)
 
@@ -1120,15 +1120,20 @@ private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
         val videoHtml = m.value
         val poster = descPosterRegex.find(videoHtml)?.groupValues?.get(1)
             ?.let { normalizeDescMediaUrl(it) }
-        val mp4Source = descMp4SourceRegex
-            .find(videoHtml)?.let { descSrcRegex.find(it.value)?.groupValues?.get(1) }
-            ?.let { normalizeDescMediaUrl(it) }
-            ?: descMp4FallbackRegex.find(videoHtml)?.groupValues?.get(1)
+        val sources = descVideoSourceRegex.findAll(videoHtml).toList()
+        val videoSource = sources
+            .firstOrNull { it.value.contains("video/mp4", ignoreCase = true) }
+            ?.let { descSrcRegex.find(it.value)?.groupValues?.get(1)?.let { url -> normalizeDescMediaUrl(url) } }
+            ?: sources.firstOrNull()
+                ?.let { descSrcRegex.find(it.value)?.groupValues?.get(1)?.let { url -> normalizeDescMediaUrl(url) } }
+            ?: descVideoFallbackRegex.find(videoHtml)?.groupValues?.get(1)
                 ?.let { normalizeDescMediaUrl(it) }
         val w = descWidthRegex.find(videoHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         val h = descHeightRegex.find(videoHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-        if (mp4Source != null) {
-            matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Video(mp4Source, poster, w, h)))
+        if (videoSource != null) {
+            matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Video(videoSource, poster, w, h)))
+        } else if (poster != null) {
+            matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Image(poster, w, h)))
         }
     }
 
@@ -1244,7 +1249,7 @@ private fun DescriptionSection(
                     }
                     is DescriptionBlock.Video ->
                         DescriptionVideoPlayer(
-                            mp4Url = block.mp4Url,
+                            videoUrl = block.videoUrl,
                             posterUrl = block.posterUrl,
                             widthPx = block.widthPx,
                             heightPx = block.heightPx,
@@ -1343,23 +1348,23 @@ private fun RequirementsBlock(title: String, content: String) {
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun DescriptionVideoPlayer(
-    mp4Url: String,
+    videoUrl: String,
     posterUrl: String?,
     widthPx: Int = 0,
     heightPx: Int = 0,
 ) {
     val context = LocalContext.current
     val aspectRatio = if (widthPx > 0 && heightPx > 0) widthPx.toFloat() / heightPx else 16f / 9f
-    val exoPlayer = remember(mp4Url) {
+    val exoPlayer = remember(videoUrl) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(androidx.media3.common.MediaItem.fromUri(mp4Url))
+            setMediaItem(androidx.media3.common.MediaItem.fromUri(videoUrl))
             repeatMode = ExoPlayer.REPEAT_MODE_ONE
             volume = 0f
             prepare()
             play()
         }
     }
-    DisposableEffect(mp4Url) {
+    DisposableEffect(videoUrl) {
         onDispose { exoPlayer.release() }
     }
     AndroidView(
