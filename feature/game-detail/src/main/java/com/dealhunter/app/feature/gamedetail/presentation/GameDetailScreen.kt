@@ -55,6 +55,7 @@ import android.content.res.Configuration
 import android.view.ViewGroup
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import timber.log.Timber
@@ -1360,7 +1361,9 @@ private fun DescriptionVideoPlayer(
     val aspectRatio = if (widthPx > 0 && heightPx > 0) widthPx.toFloat() / heightPx else 16f / 9f
     val hasError = remember(videoUrl) { mutableStateOf(false) }
     val exoPlayer = remember(videoUrl) {
-        ExoPlayer.Builder(context).build().apply {
+        val renderersFactory = DefaultRenderersFactory(context)
+            .setEnableDecoderFallback(true)
+        ExoPlayer.Builder(context, renderersFactory).build().apply {
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     Timber.w(error, "DescriptionVideoPlayer falhou: $videoUrl")
