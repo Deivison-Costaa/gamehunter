@@ -97,6 +97,7 @@ class PriceAlertWorker
             setForeground(getForegroundInfo())
             // Lê preferências de lojas habilitadas uma única vez por execução do worker.
             val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+            val keyshopEnabled = runCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
             val bypassDedup = inputData.getBoolean(KEY_BYPASS_DEDUP, false)
             val allGames = savedGameDao.getAllOnce()
             if (allGames.isEmpty()) {
@@ -172,7 +173,12 @@ class PriceAlertWorker
                                 if (priceDto.id in recentlyNotified) continue
 
                                 val game = allGames.find { it.gameId == priceDto.id } ?: continue
-                                val pricesForAlert = freshPrices.withKeyshop(game.keyshopPrice, game.keyshopCurrency)
+                                val pricesForAlert =
+                                    if (keyshopEnabled && !game.ignoreKeyshopFromBestPrice) {
+                                        freshPrices.withKeyshop(game.keyshopPrice, game.keyshopCurrency)
+                                    } else {
+                                        freshPrices
+                                    }
                                 val matching = checkPriceAlertsUseCase(pricesForAlert, alert)
                                 if (matching.isEmpty()) continue
 
