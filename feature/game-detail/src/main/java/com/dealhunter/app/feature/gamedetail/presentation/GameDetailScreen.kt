@@ -53,8 +53,11 @@ import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.view.ViewGroup
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import timber.log.Timber
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -1355,8 +1358,15 @@ private fun DescriptionVideoPlayer(
 ) {
     val context = LocalContext.current
     val aspectRatio = if (widthPx > 0 && heightPx > 0) widthPx.toFloat() / heightPx else 16f / 9f
+    val hasError = remember(videoUrl) { mutableStateOf(false) }
     val exoPlayer = remember(videoUrl) {
         ExoPlayer.Builder(context).build().apply {
+            addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    Timber.w(error, "DescriptionVideoPlayer falhou: $videoUrl")
+                    hasError.value = true
+                }
+            })
             setMediaItem(androidx.media3.common.MediaItem.fromUri(videoUrl))
             repeatMode = ExoPlayer.REPEAT_MODE_ONE
             volume = 0f
@@ -1367,22 +1377,39 @@ private fun DescriptionVideoPlayer(
     DisposableEffect(videoUrl) {
         onDispose { exoPlayer.release() }
     }
-    AndroidView(
-        factory = { ctx ->
-            PlayerView(ctx).apply {
-                player = exoPlayer
-                useController = false
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-            }
-        },
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(aspectRatio)
             .clip(RoundedCornerShape(4.dp)),
-    )
+    ) {
+        // Poster visível antes do primeiro frame e como fallback em caso de erro
+        if (posterUrl != null) {
+            AsyncImage(
+                model = posterUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (!hasError.value) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        player = exoPlayer
+                        useController = false
+                        // Shutter transparente para o poster ser visível antes do primeiro frame
+                        setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
 }
 
 // ── Description Image Overlay ────────────────────────────────────────────────

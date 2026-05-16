@@ -52,8 +52,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import timber.log.Timber
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -297,6 +300,11 @@ private fun TrailerPlayer(
     val context = LocalContext.current
     val exoPlayer = remember(mp4Url) {
         ExoPlayer.Builder(context).build().apply {
+            addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    Timber.w(error, "TrailerPlayer falhou: $mp4Url")
+                }
+            })
             setMediaItem(MediaItem.fromUri(mp4Url))
             prepare()
             playWhenReady = false
