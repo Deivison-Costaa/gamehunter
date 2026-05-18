@@ -13,6 +13,40 @@
 
 ---
 
+## [v1.25.0] — 2026-05-17
+
+### Adicionado
+- **Conquistas Steam — lista completa no detalhe do jogo:** botão "Conquistas (N)" abre um `ModalBottomSheet` com a lista completa de conquistas do jogo, ordenada por percentagem de desbloqueio global (maior → menor); exibe nome localizado em PT-BR, descrição e ícone
+- **Descrições de conquistas ocultas incluídas:** dados carregados via `IPlayerService/GetGameAchievements/v1/` — endpoint público da Steam que retorna a descrição mesmo de conquistas marcadas como `hidden: true`, sem necessidade de qualquer chave de API
+- **Percentagem de desbloqueio global** exibida à direita de cada conquista
+- **Shimmer de loading** enquanto as conquistas são buscadas; fallback para destaques do `appdetails` (até 10 itens com ícone e nome) se a requisição falhar
+
+### Alterado
+- **Botão de conquistas reposicionado:** exibido acima da seção "Sobre o jogo" em vez de abaixo dos requisitos do sistema
+
+### Removido
+- **Steam Web API key removida do sistema:** key, card de configurações, `ApiKeyDataStore`, `ApiKeyRepository` e `ApiKeyProviderImpl` relacionados excluídos — não é mais necessária para nenhuma funcionalidade
+- **Card RAWG removido de Configurações:** a RAWG key não estava sendo usada para conquistas; o uso residual para screenshots de jogos não-Steam é mantido internamente sem exposição ao usuário
+
+### Corrigido
+- **Ícones das conquistas não carregavam:** URL de ícone construída com CDN incorreto (`steamcommunity.akamai.steamstatic.com`); corrigido para `steamcdn-a.akamaihd.net`
+- **DTO de percentagens retornava sempre vazio:** `GetGlobalAchievementPercentagesForApp/v0001/` retorna `{ achievementpercentages: { achievements: { achievement: [...] } } }` com `percent` como String — DTO assumia array direto e Float, causando falha silenciosa de desserialização
+
+---
+
+## [v1.24.0] — 2026-05-17
+
+### Adicionado
+- **Steam categories no detalhe do jogo:** chips de recursos (`AssistChip` com ícones Material) exibidos em `FlowRow` colapsável logo abaixo dos chips de gênero; cabeçalho "Recursos (N)" com ícone `Extension` clicável em toda a linha, recolhido por padrão
+- **Ícones Material mapeados por ID Steam:** 18 categorias mapeadas (Single-player, Multijogador, Cooperativo, JxJ on-line, Remote Play Together, Tela dividida, HDR Disponível, Compartilhamento em família, Steam Cloud, Cartas Colecionáveis, Suporte a controle, Remote Play no celular/tablet/TV, etc.); fallback por correspondência de texto em PT-BR para IDs desconhecidos
+- **Filtro automático de acessibilidade:** categorias de acessibilidade Steam removidas da exibição, filtrando por ID (64, 66, 68, 69, 70, 74, 79) e por palavras-chave na descrição ("legenda", "daltônico", "contraste", "narrador", "acessibilidade", etc.)
+- **Separador visual** (linha fina) entre chips de gênero e a seção de categorias Steam
+
+### Banco de dados
+- **Room versão 20 → 21:** migration `MIGRATION_20_21` adiciona colunas `steamCategories` (TEXT JSON), `achievementsTotal` (INTEGER) e `achievementsHighlighted` (TEXT JSON) à tabela `games`; força refetch de jogos Steam (`UPDATE games SET cachedAt = 0 WHERE steamAppId IS NOT NULL`)
+
+---
+
 ## [v1.23.2] — 2026-05-16
 
 ### Corrigido

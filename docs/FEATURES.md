@@ -2,8 +2,8 @@
 
 > Visão de produto: tudo que o usuário consegue fazer no app, organizado por contexto. Use este documento como referência rápida ao escrever release notes ou descrição da Play Store.
 
-**Versão coberta:** `v1.23.2`
-**Última atualização:** 16/05/2026
+**Versão coberta:** `v1.25.0`
+**Última atualização:** 17/05/2026
 
 ---
 
@@ -99,6 +99,8 @@
 | **Requisitos do Sistema** — seção colapsável com blocos "Mínimos" e "Recomendados" | ✅ v1.23.0 | Steam `api/appdetails` (`pc_requirements`) |
 | **Zoom em imagens do "Sobre o jogo"** — overlay fullscreen com pinch-to-zoom 5×, rotação livre, barras do sistema e BottomNavBar ocultadas | ✅ v1.23.0 | `DescriptionImageOverlay` + `ZoomableDescriptionImage`; callbacks `onHideBottomBar/onShowBottomBar` via MainActivity → NavGraph → GameDetailScreen |
 | **Zoom na imagem de capa** — toque no banner abre o mesmo overlay | ✅ v1.23.0 | Reutiliza `DescriptionImageOverlay` |
+| **Steam categories** — chips `AssistChip` com ícones Material (18 categorias mapeadas) em seção colapsável "Recursos (N)"; filtro automático de acessibilidade por ID e palavras-chave | ✅ v1.24.0 | Steam `api/appdetails` (`categories[]`); `CategoryChip.kt`; `isAccessibilityCategory()` por ID + keywords |
+| **Conquistas Steam** — botão "Conquistas (N)" abre BottomSheet com lista completa, descrições (incluindo ocultas), ícones e % de desbloqueio global, ordenadas por % decrescente | ✅ v1.25.0 | `IPlayerService/GetGameAchievements/v1/` (sem API key); `AchievementsBottomSheet.kt`; fallback para destaques do `appdetails` |
 | **Tempo de jogo (HowLongToBeat) — Main / Main+Sides / 100%** | ✅ opt-in beta (v1.9.0) | HLTB `api/find/init` + `api/find` (cache Room 30d) |
 | Vouchers/cupons | ✅ | ITAD `games/prices/v3` (com `vouchers=true`) |
 | Preço keyshop (GG.deals) com toggle global e por jogo | ✅ | GG.deals `v1/prices/by-steam-app-id/` |
@@ -144,7 +146,7 @@
 | Feature | Status | Detalhes |
 |---|---|---|
 | API Keys: ITAD (obrigatória) | ✅ | `ApiKeyCard` com Salvar + Testar |
-| API Keys: GG.deals, RAWG, IGDB, Steam (opcionais) | ✅ | — |
+| API Keys: GG.deals, IGDB (opcionais) | ✅ | — |
 | Validação de chave (test request antes de salvar) | ✅ | `validateItadKey()` |
 | Toggle global de preços keyshop | ✅ | DataStore `keyshop_enabled` |
 | Toggle "Tempo de jogo (HowLongToBeat)" | ✅ opt-in default OFF (v1.9.0) | DataStore `hltb_enabled` |
@@ -212,7 +214,7 @@
 | Banner de evento Steam | Steam Store (sem auth) | Banner não aparece |
 | Screenshots de jogos | RAWG (opcional) | Sem screenshots — só capa |
 | Trailers em vídeo + Streams ao vivo Twitch + Melhor Oferta Keyshop | IGDB / Twitch (opcional — mesmo Client ID + Token) | Sem trailers; card Twitch e keyshop não aparecem |
-| Achievements / news Steam | Steam Web API (opcional) | Funcionalidade indisponível |
+| Conquistas Steam (lista completa, descrições, ícones) | Steam (sem auth — `IPlayerService/GetGameAchievements/v1/`) | Fallback para até 10 destaques do `appdetails` |
 | Compatibilidade Steam Deck | ProtonDB (sem auth) | Card ProtonDB não aparece |
 | Preço keyshop | GG.deals (opcional) | Apenas preços oficiais |
 | Free games Epic | Epic (sem auth) | Seção vazia |
