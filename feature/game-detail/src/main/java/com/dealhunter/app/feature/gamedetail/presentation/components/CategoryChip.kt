@@ -2,13 +2,22 @@ package com.dealhunter.app.feature.gamedetail.presentation.components
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.StarRate
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.ConnectedTv
+import androidx.compose.material.icons.filled.Lan
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FamilyRestroom
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.HdrOn
 import androidx.compose.material.icons.filled.Person
@@ -51,7 +60,8 @@ private val ACCESSIBILITY_KEYWORDS = listOf(
     "opções de dificuldade", "pausa a qualquer momento",
     "texto de tamanho", "alternativas de cores", "volume independente",
     "reação rápida", "som estéreo", "som surround", "salvamento a qualquer",
-    "conforto de câmera",
+    "conforto de câmera", "apenas com teclado", "narração da conversa",
+    "narração de menus",
 )
 
 fun isAccessibilityCategory(category: SteamCategory): Boolean {
@@ -106,11 +116,20 @@ private fun categoryIconByDescription(description: String): ImageVector? {
         d.contains("jxj on-line") || d.contains("pvp on-line")     -> Icons.Default.SportsMma
         d.contains("jxj") || d.contains("pvp")                     -> Icons.Default.SportsMma
         d.contains("cooperativo on-line") || d.contains("co-op on-line") -> Icons.Default.Handshake
+        d.contains("rede local") || d.contains("lan")               -> Icons.Default.Lan
         d.contains("cooperativo") || d.contains("co-op")           -> Icons.Default.Groups
         d.contains("tela dividida") || d.contains("split")         -> Icons.Default.Splitscreen
         d.contains("hdr")                                           -> Icons.Default.HdrOn
+        d.contains("mmo")                                           -> Icons.Default.Public
         d.contains("multijogador") || d.contains("multiplayer")    -> Icons.Default.Group
         d.contains("jogador único") || d.contains("single")        -> Icons.Default.Person
+        d.contains("conteúdo adicional") || d.contains("additional content") -> Icons.Default.Extension
+        d.contains("classificações steam") || d.contains("steam ratings") -> Icons.Default.StarRate
+        d.contains("linha do tempo")                                    -> Icons.Default.Timeline
+        d.contains("estatísticas") || d.contains("statistics")         -> Icons.Default.BarChart
+        d.contains("antitrapaça") || d.contains("anti-cheat")          -> Icons.Default.Security
+        d.contains("oficina") || d.contains("workshop")                -> Icons.Default.Build
+        d.contains("compras em aplicativo") || d.contains("in-app")    -> Icons.Default.ShoppingCart
         d.contains("conquistas")                                    -> Icons.Default.EmojiEvents
         d.contains("família")                                       -> Icons.Default.FamilyRestroom
         d.contains("nuvem")                                         -> Icons.Default.Cloud
