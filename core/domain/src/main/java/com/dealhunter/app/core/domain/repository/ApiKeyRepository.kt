@@ -27,8 +27,6 @@ interface ApiKeyRepository {
         token: String,
     ): Boolean
 
-    suspend fun saveSteamKey(key: String)
-
     fun getItadKey(): Flow<String?>
 
     fun getRawgKey(): Flow<String?>

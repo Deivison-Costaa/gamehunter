@@ -34,4 +34,5 @@ interface RawgApiService {
         @Path("id") id: Int,
         @Query("key") key: String,
     ): RawgPagedResponseDto<RawgMovieDto>
+
 }

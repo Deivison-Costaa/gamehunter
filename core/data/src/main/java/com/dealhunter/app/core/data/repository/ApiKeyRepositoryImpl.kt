@@ -82,8 +82,6 @@ class ApiKeyRepositoryImpl
             }
         }
 
-        override suspend fun saveSteamKey(key: String) = apiKeyDataStore.saveSteamKey(key)
-
         override fun getItadKey(): Flow<String?> = apiKeyDataStore.getItadKey()
 
         override fun getRawgKey(): Flow<String?> = apiKeyDataStore.getRawgKey()

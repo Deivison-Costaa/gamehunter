@@ -100,6 +100,8 @@ class SettingsViewModel
                     )
                 }
             }
+
+
             combine(
                 apiKeyRepository.getIgdbClientId(),
                 apiKeyRepository.getIgdbToken(),
@@ -189,6 +191,7 @@ class SettingsViewModel
                 _uiState.update { it.copy(itadKeyStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
             }
         }
+
 
         fun onSaveGgDealsKey(key: String) {
             viewModelScope.launch {

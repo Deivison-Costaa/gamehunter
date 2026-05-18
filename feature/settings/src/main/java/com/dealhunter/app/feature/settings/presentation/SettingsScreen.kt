@@ -185,7 +185,9 @@ fun SettingsScreen(
                 onTest = viewModel::onTestIgdbCredentials,
             )
 
+
             Spacer(Modifier.height(8.dp))
+
 
             // ── Preços section ─────────────────────────────────────────────────
             Text(

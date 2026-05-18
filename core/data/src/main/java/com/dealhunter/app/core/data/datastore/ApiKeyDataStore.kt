@@ -33,7 +33,6 @@ class ApiKeyDataStore
         private val _igdbClientId = MutableStateFlow<String?>(null)
         private val _igdbClientSecret = MutableStateFlow<String?>(null)
         private val _igdbToken = MutableStateFlow<String?>(null)
-        private val _steamKey = MutableStateFlow<String?>(null)
         private val _ggDealsKey = MutableStateFlow<String?>(null)
 
         /**
@@ -49,7 +48,6 @@ class ApiKeyDataStore
                 _igdbClientId.value = prefs.getString(KEY_IGDB_CLIENT_ID, null)
                 _igdbClientSecret.value = prefs.getString(KEY_IGDB_CLIENT_SECRET, null)
                 _igdbToken.value = prefs.getString(KEY_IGDB_TOKEN, null)
-                _steamKey.value = prefs.getString(KEY_STEAM, null)
                 _ggDealsKey.value = prefs.getString(KEY_GG_DEALS, null)
                 warmedUp = true
             }.onFailure { Timber.e(it, "ApiKeyDataStore.warmup falhou") }
@@ -64,8 +62,6 @@ class ApiKeyDataStore
         fun getIgdbClientSecret(): Flow<String?> = _igdbClientSecret.asStateFlow()
 
         fun getIgdbToken(): Flow<String?> = _igdbToken.asStateFlow()
-
-        fun getSteamKey(): Flow<String?> = _steamKey.asStateFlow()
 
         fun getGgDealsKey(): Flow<String?> = _ggDealsKey.asStateFlow()
 
@@ -82,8 +78,6 @@ class ApiKeyDataStore
         fun getIgdbClientSecretSync(): String? = _igdbClientSecret.value ?: prefs.getString(KEY_IGDB_CLIENT_SECRET, null)
 
         fun getIgdbTokenSync(): String? = _igdbToken.value ?: prefs.getString(KEY_IGDB_TOKEN, null)
-
-        fun getSteamKeySync(): String? = _steamKey.value ?: prefs.getString(KEY_STEAM, null)
 
         fun getGgDealsKeySync(): String? = _ggDealsKey.value ?: prefs.getString(KEY_GG_DEALS, null)
 
@@ -123,11 +117,6 @@ class ApiKeyDataStore
         suspend fun updateIgdbToken(token: String) = withContext(Dispatchers.IO) {
             prefs.edit().putString(KEY_IGDB_TOKEN, token).apply()
             _igdbToken.value = token
-        }
-
-        suspend fun saveSteamKey(key: String) = withContext(Dispatchers.IO) {
-            prefs.edit().putString(KEY_STEAM, key).apply()
-            _steamKey.value = key
         }
 
         suspend fun saveGgDealsKey(key: String) = withContext(Dispatchers.IO) {
@@ -184,7 +173,6 @@ class ApiKeyDataStore
             const val KEY_IGDB_CLIENT_ID = "igdb_client_id"
             const val KEY_IGDB_CLIENT_SECRET = "igdb_client_secret"
             const val KEY_IGDB_TOKEN = "igdb_token"
-            const val KEY_STEAM = "steam_key"
             const val KEY_GG_DEALS = "gg_deals_key"
         }
     }

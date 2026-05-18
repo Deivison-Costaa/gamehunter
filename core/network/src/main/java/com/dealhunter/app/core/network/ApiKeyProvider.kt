@@ -11,8 +11,6 @@ interface ApiKeyProvider {
 
     suspend fun getIgdbToken(): String?
 
-    suspend fun getSteamApiKey(): String?
-
     suspend fun getGgDealsKey(): String?
 
     // Snapshots em memória — não suspendem, não bloqueiam. Para uso em interceptors HTTP.
