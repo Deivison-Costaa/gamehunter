@@ -28,5 +28,8 @@ data class GameEntity(
     val trailerUrls: String = "[]",    // obsoleto — mantido para compatibilidade de schema
     val releaseDate: Long? = null,     // epoch millis (UTC start of day quando origem é date-only)
     val trailers: String = "[]",       // JSON List<GameTrailer> (name, thumbnailUrl, mp4Url)
+    val steamCategories: String = "[]",      // JSON List<SteamCategoryJson>
+    val achievementsTotal: Int = 0,
+    val achievementsHighlighted: String = "[]", // JSON List<AchievementHighlightedJson>
     val cachedAt: Long = System.currentTimeMillis(),
 )

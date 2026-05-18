@@ -31,6 +31,26 @@ data class SteamAppDetailsDataDto(
     @SerialName("package_groups") val packageGroups: List<SteamPackageGroupDto> = emptyList(),
     val screenshots: List<SteamScreenshotDto> = emptyList(),
     val movies: List<SteamMovieDto> = emptyList(),
+    val categories: List<SteamCategoryDto> = emptyList(),
+    val achievements: SteamAppAchievementsDto? = null,
+)
+
+@Serializable
+data class SteamCategoryDto(
+    val id: Int = 0,
+    val description: String = "",
+)
+
+@Serializable
+data class SteamAppAchievementsDto(
+    val total: Int = 0,
+    val highlighted: List<SteamHighlightedAchievementDto> = emptyList(),
+)
+
+@Serializable
+data class SteamHighlightedAchievementDto(
+    val name: String = "",
+    val path: String = "",
 )
 
 @Serializable

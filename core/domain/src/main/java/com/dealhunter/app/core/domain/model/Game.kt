@@ -21,6 +21,8 @@ data class Game(
     val steamScore: Int? = null, // 0-100 % positive reviews
     val steamText: String? = null, // "Very Positive", etc.
     val steamReviewCount: Int? = null, // total review count
+    val steamCategories: List<SteamCategory> = emptyList(),
+    val achievementsHighlight: AchievementsHighlight? = null,
     val screenshotUrls: List<String> = emptyList(),
     val trailers: List<GameTrailer> = emptyList(),
     val prices: List<Price> = emptyList(),

@@ -92,6 +92,17 @@ object DatabaseModule {
             }
         }
 
+    // v21: adiciona steamCategories, achievementsTotal, achievementsHighlighted; força refetch em jogos Steam.
+    private val MIGRATION_20_21 =
+        object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE games ADD COLUMN steamCategories TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE games ADD COLUMN achievementsTotal INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE games ADD COLUMN achievementsHighlighted TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("UPDATE games SET cachedAt = 0 WHERE steamAppId IS NOT NULL")
+            }
+        }
+
     // v20: adiciona colunas minimumRequirements e recommendedRequirements; força refetch em jogos Steam.
     private val MIGRATION_19_20 =
         object : Migration(19, 20) {
@@ -252,6 +263,7 @@ object DatabaseModule {
             MIGRATION_17_18,
             MIGRATION_18_19,
             MIGRATION_19_20,
+            MIGRATION_20_21,
         )
         // SQLite não habilita FK constraints por padrão — sem isto, ON DELETE CASCADE
         // declarado nas entidades (ex.: deals → games) é silenciosamente ignorado.
