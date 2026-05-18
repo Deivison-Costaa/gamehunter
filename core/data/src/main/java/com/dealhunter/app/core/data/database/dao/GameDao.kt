@@ -28,6 +28,9 @@ interface GameDao {
     @Query("DELETE FROM games")
     suspend fun deleteAll()
 
+    @Query("SELECT * FROM games WHERE steamAppId = :steamAppId LIMIT 1")
+    suspend fun getBySteamAppId(steamAppId: Int): GameEntity?
+
     @Query("UPDATE games SET steamAppId = :steamAppId WHERE id = :gameId AND steamAppId IS NULL")
     suspend fun updateSteamAppIdIfMissing(
         gameId: String,

@@ -29,11 +29,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,6 +77,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.ui.viewinterop.AndroidView
@@ -124,6 +128,7 @@ import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.ProtonDbReport
+import com.dealhunter.app.core.domain.model.SteamAchievements
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamPlayerStats
 import com.dealhunter.app.core.domain.model.SteamUserReviews
@@ -136,6 +141,9 @@ import com.dealhunter.app.core.ui.util.BestOffer
 import com.dealhunter.app.core.ui.util.PriceFormatter
 import com.dealhunter.app.core.ui.util.ShareUtil
 import com.dealhunter.app.core.ui.util.resolveBestOffer
+import com.dealhunter.app.feature.gamedetail.presentation.components.AchievementsBottomSheet
+import com.dealhunter.app.feature.gamedetail.presentation.components.CategoryChip
+import com.dealhunter.app.feature.gamedetail.presentation.components.isAccessibilityCategory
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatErrorChip
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSection
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSectionPlaceholder
@@ -314,6 +322,9 @@ fun GameDetailScreen(
                         twitchStreams = uiState.twitchStreams,
                         steamPlayerStats = uiState.steamPlayerStats,
                         steamUserReviews = uiState.steamUserReviews,
+                        steamAchievements = uiState.steamAchievements,
+                        isLoadingAchievements = uiState.isLoadingAchievements,
+                        onLoadAchievements = viewModel::loadSteamAchievements,
                         onDescriptionImageClick = { descriptionImageUrl = it },
                     )
                 }
@@ -362,8 +373,12 @@ private fun GameDetailContent(
     twitchStreams: TwitchStreamsSummary? = null,
     steamPlayerStats: SteamPlayerStats? = null,
     steamUserReviews: SteamUserReviews? = null,
+    steamAchievements: SteamAchievements? = null,
+    isLoadingAchievements: Boolean = false,
+    onLoadAchievements: () -> Unit = {},
     onDescriptionImageClick: (String) -> Unit = {},
 ) {
+    var showAchievementsSheet by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier =
             Modifier
@@ -474,6 +489,64 @@ private fun GameDetailContent(
                 }
             }
 
+            // ── 2b. Steam categories ──────────────────────────────────────────
+            // Remove recursos de acessibilidade: filtro por ID (> 76) + palavras-chave na descrição.
+            val steamCategories = game?.steamCategories
+                ?.filter { it.id <= 76 }
+                ?.filterNot { isAccessibilityCategory(it) }
+            if (!steamCategories.isNullOrEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.10f),
+                    thickness = 0.5.dp,
+                )
+                Spacer(Modifier.height(4.dp))
+                var categoriesExpanded by rememberSaveable { mutableStateOf(false) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { categoriesExpanded = !categoriesExpanded },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Extension,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = "Recursos (${steamCategories.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                    Icon(
+                        imageVector = if (categoriesExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (categoriesExpanded) "Recolher" else "Expandir",
+                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                if (categoriesExpanded) {
+                    Spacer(Modifier.height(4.dp))
+                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        steamCategories.forEach { category ->
+                            CategoryChip(category)
+                        }
+                    }
+                }
+            }
+
             // ── 3. Reviews (Steam + OpenCritic) ─────────────────────────────
 
             val hasOpenCritic = game?.criticScore != null && (game.criticScore ?: 0) > 0
@@ -546,7 +619,28 @@ private fun GameDetailContent(
                 )
             }
 
-            // ── 4. Sobre o jogo ───────────────────────────────────────────────
+            // ── 4. Conquistas Steam ───────────────────────────────────────────
+            val achTotal = game?.achievementsHighlight?.total ?: 0
+            if (achTotal > 0 && game?.steamAppId != null) {
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = {
+                        onLoadAchievements()
+                        showAchievementsSheet = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.EmojiEvents,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Conquistas ($achTotal)")
+                }
+            }
+
+            // ── 4b. Sobre o jogo ──────────────────────────────────────────────
             if (!game?.description.isNullOrEmpty()) {
                 Spacer(Modifier.height(16.dp))
                 DescriptionSection(
@@ -555,7 +649,7 @@ private fun GameDetailContent(
                 )
             }
 
-            // ── 4b. Requisitos do sistema ─────────────────────────────────────
+            // ── 4c. Requisitos do sistema ─────────────────────────────────────
             val minReqs = game?.minimumRequirements
             val recReqs = game?.recommendedRequirements
             if (!minReqs.isNullOrEmpty() || !recReqs.isNullOrEmpty()) {
@@ -688,6 +782,15 @@ private fun GameDetailContent(
 
             Spacer(Modifier.height(32.dp))
         }
+    }
+
+    if (showAchievementsSheet) {
+        AchievementsBottomSheet(
+            highlight = game?.achievementsHighlight,
+            fullList = steamAchievements,
+            isLoading = isLoadingAchievements,
+            onDismiss = { showAchievementsSheet = false },
+        )
     }
 }
 
@@ -1298,21 +1401,19 @@ private fun SystemRequirementsSection(minimum: String, recommended: String) {
     var expanded by remember { mutableStateOf(false) }
     Column {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SectionTitle("Requisitos do Sistema")
-            IconButton(
-                onClick = { expanded = !expanded },
-                modifier = Modifier.size(32.dp),
-            ) {
-                Icon(
-                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Recolher" else "Expandir",
-                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                )
-            }
+            Icon(
+                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = if (expanded) "Recolher" else "Expandir",
+                tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp),
+            )
         }
         if (expanded) {
             Spacer(Modifier.height(8.dp))

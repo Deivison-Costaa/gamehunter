@@ -12,6 +12,7 @@ import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.SteamPackage
+import com.dealhunter.app.core.domain.model.SteamAchievements
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.model.StoreCoupons
@@ -50,6 +51,8 @@ interface GameRepository {
     suspend fun findGameIdBySteamAppId(steamAppId: Int): String?
 
     suspend fun getSteamUserReviews(steamAppId: Int): SteamUserReviews?
+
+    suspend fun getSteamAchievements(steamAppId: Int): SteamAchievements?
 
     fun getDeals(filter: DealsFilter = DealsFilter()): Flow<PagingData<Deal>>
 

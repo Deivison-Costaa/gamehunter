@@ -12,6 +12,7 @@ import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.repository.paging.DealsPagingSource
 import com.dealhunter.app.core.data.repository.paging.GameSearchPagingSource
 import com.dealhunter.app.core.data.repository.paging.PopularDealsPagingSource
+import com.dealhunter.app.core.domain.model.AchievementsHighlight
 import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.Coupon
 import com.dealhunter.app.core.domain.model.CriticTier
@@ -21,9 +22,13 @@ import com.dealhunter.app.core.domain.model.GameBundle
 import com.dealhunter.app.core.domain.model.GameDlc
 import com.dealhunter.app.core.domain.model.GameSubscription
 import com.dealhunter.app.core.domain.model.GameTrailer
+import com.dealhunter.app.core.domain.model.HighlightedAchievement
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
+import com.dealhunter.app.core.domain.model.SteamAchievement
+import com.dealhunter.app.core.domain.model.SteamAchievements
+import com.dealhunter.app.core.domain.model.SteamCategory
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.Store
@@ -48,6 +53,7 @@ import com.dealhunter.app.core.network.service.GamerPowerApiService
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.RawgApiService
+import com.dealhunter.app.core.network.service.SteamApiService
 import com.dealhunter.app.core.network.service.SteamStoreApiService
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -76,8 +82,8 @@ import javax.inject.Singleton
 
 private val json = Json { ignoreUnknownKeys = true }
 
-// DTO interno para serializar GameTrailer como JSON no campo TEXT do Room.
-// O modelo de domínio (GameTrailer) é puro Kotlin sem dependência de serialization.
+// DTOs internos para serializar modelos de domínio como JSON em colunas TEXT do Room.
+
 @kotlinx.serialization.Serializable
 private data class GameTrailerJson(
     val name: String,
@@ -88,6 +94,12 @@ private data class GameTrailerJson(
 private fun GameTrailer.toJson() = GameTrailerJson(name, thumbnailUrl, mp4Url)
 private fun GameTrailerJson.toDomain() = GameTrailer(name, thumbnailUrl, mp4Url)
 
+@kotlinx.serialization.Serializable
+private data class SteamCategoryJson(val id: Int, val description: String)
+
+@kotlinx.serialization.Serializable
+private data class AchievementHighlightedJson(val name: String, val iconUrl: String)
+
 @Singleton
 class GameRepositoryImpl
     @Inject
@@ -95,6 +107,7 @@ class GameRepositoryImpl
         private val itadApiService: ItadApiService,
         private val rawgApiService: RawgApiService,
         private val steamStoreApiService: SteamStoreApiService,
+        private val steamApiService: SteamApiService,
         private val epicService: EpicFreeGamesApiService,
         private val f2pService: FreeToGameApiService,
         private val gamerPowerService: GamerPowerApiService,
@@ -129,7 +142,8 @@ class GameRepositoryImpl
                 // shortDescription/description podem estar vazios em jogos cacheados antes da feature.
                 // Faz uma chamada pontual ao appdetails para preenchê-los sem expirar o cache.
                 if ((cached.shortDescription.isEmpty() || cached.description.isEmpty()
-                        || cached.minimumRequirements.isEmpty()) && cached.steamAppId != null) {
+                        || cached.minimumRequirements.isEmpty()
+                        || cached.steamCategories == "[]") && cached.steamAppId != null) {
                     return runCatching {
                         val data = steamStoreApiService
                             .getAppDetails(appIds = cached.steamAppId.toString(), language = "brazilian")
@@ -139,11 +153,19 @@ class GameRepositoryImpl
                         val longDesc = data?.detailedDescription?.takeIf { it.isNotEmpty() }?.trim()
                         val minReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("minimum"))
                         val recReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("recommended"))
+                        val cats = data?.categories?.takeIf { it.isNotEmpty() }
+                            ?.let { json.encodeToString(it.map { c -> SteamCategoryJson(c.id, c.description) }) }
+                        val achTotal = data?.achievements?.total ?: 0
+                        val achHighlighted = data?.achievements?.highlighted
+                            ?.let { json.encodeToString(it.map { a -> AchievementHighlightedJson(a.name, a.path) }) }
                         val updated = cached.copy(
                             shortDescription = shortDesc ?: cached.shortDescription,
                             description = longDesc ?: cached.description,
                             minimumRequirements = minReqs ?: cached.minimumRequirements,
                             recommendedRequirements = recReqs ?: cached.recommendedRequirements,
+                            steamCategories = cats ?: cached.steamCategories,
+                            achievementsTotal = if (achTotal > 0) achTotal else cached.achievementsTotal,
+                            achievementsHighlighted = achHighlighted ?: cached.achievementsHighlighted,
                         )
                         gameDao.upsert(updated)
                         updated.toDomain()
@@ -194,6 +216,9 @@ class GameRepositoryImpl
                         description = existing?.description ?: "",
                         minimumRequirements = existing?.minimumRequirements ?: "",
                         recommendedRequirements = existing?.recommendedRequirements ?: "",
+                        steamCategories = existing?.steamCategories ?: "[]",
+                        achievementsTotal = existing?.achievementsTotal ?: 0,
+                        achievementsHighlighted = existing?.achievementsHighlighted ?: "[]",
                         steamScore = steamReview?.score?.takeIf { it > 0 } ?: existing?.steamScore,
                         steamText = steamReview?.score?.takeIf { it > 0 }?.let { steamScoreText(it) } ?: existing?.steamText,
                         steamReviewCount = steamReview?.count?.takeIf { it > 0 } ?: existing?.steamReviewCount,
@@ -201,11 +226,12 @@ class GameRepositoryImpl
                     )
                 gameDao.upsert(entity)
 
-                // Busca shortDescription e description via appdetails quando ainda estão vazios.
+                // Busca shortDescription, description e campos Steam quando ainda estão vazios.
                 // Feito aqui para que estejam disponíveis na primeira renderização, sem depender
                 // do ciclo de mídia.
                 val finalEntity = if (info.appid != null &&
-                    (entity.shortDescription.isEmpty() || entity.description.isEmpty() || entity.minimumRequirements.isEmpty())) {
+                    (entity.shortDescription.isEmpty() || entity.description.isEmpty()
+                        || entity.minimumRequirements.isEmpty() || entity.steamCategories == "[]")) {
                     runCatching {
                         val data = steamStoreApiService
                             .getAppDetails(appIds = info.appid.toString(), language = "brazilian")
@@ -215,11 +241,19 @@ class GameRepositoryImpl
                         val longDesc = data?.detailedDescription?.takeIf { it.isNotEmpty() }?.trim()
                         val minReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("minimum"))
                         val recReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("recommended"))
+                        val cats = data?.categories?.takeIf { it.isNotEmpty() }
+                            ?.let { json.encodeToString(it.map { c -> SteamCategoryJson(c.id, c.description) }) }
+                        val achTotal = data?.achievements?.total ?: 0
+                        val achHighlighted = data?.achievements?.highlighted
+                            ?.let { json.encodeToString(it.map { a -> AchievementHighlightedJson(a.name, a.path) }) }
                         val updated = entity.copy(
                             shortDescription = shortDesc ?: entity.shortDescription,
                             description = longDesc ?: entity.description,
                             minimumRequirements = minReqs ?: entity.minimumRequirements,
                             recommendedRequirements = recReqs ?: entity.recommendedRequirements,
+                            steamCategories = cats ?: entity.steamCategories,
+                            achievementsTotal = if (achTotal > 0) achTotal else entity.achievementsTotal,
+                            achievementsHighlighted = achHighlighted ?: entity.achievementsHighlighted,
                         )
                         gameDao.upsert(updated)
                         updated
@@ -422,6 +456,35 @@ class GameRepositoryImpl
                     ptBrTotal = ptBr?.takeIf { it.totalReviews > 0 }?.totalReviews,
                 )
             }
+
+        override suspend fun getSteamAchievements(steamAppId: Int): SteamAchievements? {
+            // Primário: IPlayerService/GetGameAchievements/v1/ — sem API key, inclui
+            // descrições de conquistas ocultas, nomes localizados, ícones e percentagem.
+            val primary = runCatching {
+                steamApiService.getGameAchievements(appId = steamAppId)
+            }.getOrNull()
+
+            val primaryItems = primary?.response?.achievements.orEmpty()
+            if (primaryItems.isNotEmpty()) {
+                return SteamAchievements(
+                    primaryItems
+                        .map { a ->
+                            SteamAchievement(
+                                apiName = a.internalName,
+                                displayName = a.localizedName.ifEmpty { a.internalName },
+                                description = a.localizedDesc,
+                                iconUrl = "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/$steamAppId/${a.icon}",
+                                iconGrayUrl = "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/$steamAppId/${a.iconGray}",
+                                hidden = a.hidden,
+                                globalPercent = a.playerPercentUnlocked.toFloatOrNull(),
+                            )
+                        }
+                        .sortedByDescending { it.globalPercent ?: -1f }
+                )
+            }
+
+            return null
+        }
 
         override suspend fun findGameIdBySteamAppId(steamAppId: Int): String? = try {
             val result = itadApiService.lookupGameByAppId(steamAppId)
@@ -722,6 +785,11 @@ class GameRepositoryImpl
                 val longDesc = data.detailedDescription?.takeIf { it.isNotEmpty() }?.trim()
                 val minReqs = extractRequirementText(data.pcRequirements.extractRequirementString("minimum"))
                 val recReqs = extractRequirementText(data.pcRequirements.extractRequirementString("recommended"))
+                val cats = data.categories.takeIf { it.isNotEmpty() }
+                    ?.let { json.encodeToString(it.map { c -> SteamCategoryJson(c.id, c.description) }) }
+                val achTotal = data.achievements?.total ?: 0
+                val achHighlighted = data.achievements?.highlighted
+                    ?.let { json.encodeToString(it.map { a -> AchievementHighlightedJson(a.name, a.path) }) }
                 // Só faz a query Room e o upsert se houver algo novo a salvar.
                 // Evita query desnecessária quando getGame() já populou esses campos.
                 val entity = gameDao.getById(gameId)
@@ -730,12 +798,17 @@ class GameRepositoryImpl
                     val needsLongDesc = longDesc != null && entity.description.isEmpty()
                     val needsMinReqs = minReqs != null && entity.minimumRequirements.isEmpty()
                     val needsRecReqs = recReqs != null && entity.recommendedRequirements.isEmpty()
-                    if (needsShortDesc || needsLongDesc || needsMinReqs || needsRecReqs) {
+                    val needsCats = cats != null && entity.steamCategories == "[]"
+                    val needsAch = achTotal > 0 && entity.achievementsTotal == 0
+                    if (needsShortDesc || needsLongDesc || needsMinReqs || needsRecReqs || needsCats || needsAch) {
                         gameDao.upsert(entity.copy(
                             shortDescription = if (needsShortDesc) shortDesc!! else entity.shortDescription,
                             description = if (needsLongDesc) longDesc!! else entity.description,
                             minimumRequirements = if (needsMinReqs) minReqs!! else entity.minimumRequirements,
                             recommendedRequirements = if (needsRecReqs) recReqs!! else entity.recommendedRequirements,
+                            steamCategories = if (needsCats) cats!! else entity.steamCategories,
+                            achievementsTotal = if (needsAch) achTotal else entity.achievementsTotal,
+                            achievementsHighlighted = if (needsAch && achHighlighted != null) achHighlighted else entity.achievementsHighlighted,
                         ))
                     }
                 }
@@ -1510,6 +1583,19 @@ class GameRepositoryImpl
             steamScore = steamScore,
             steamText = steamText,
             steamReviewCount = steamReviewCount,
+            steamCategories = runCatching {
+                json.decodeFromString<List<SteamCategoryJson>>(steamCategories)
+                    .map { SteamCategory(it.id, it.description) }
+            }.getOrDefault(emptyList()),
+            achievementsHighlight = if (achievementsTotal > 0) {
+                AchievementsHighlight(
+                    total = achievementsTotal,
+                    highlighted = runCatching {
+                        json.decodeFromString<List<AchievementHighlightedJson>>(achievementsHighlighted)
+                            .map { HighlightedAchievement(it.name, it.iconUrl) }
+                    }.getOrDefault(emptyList()),
+                )
+            } else null,
             screenshotUrls = runCatching { json.decodeFromString<List<String>>(screenshotUrls) }.getOrDefault(emptyList()),
             trailers = runCatching {
                 json.decodeFromString<List<GameTrailerJson>>(trailers).map { it.toDomain() }

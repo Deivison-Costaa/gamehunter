@@ -18,6 +18,7 @@ import com.dealhunter.app.core.domain.model.ProtonDbReport
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamPlayerStats
+import com.dealhunter.app.core.domain.model.SteamAchievements
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.domain.repository.GameRepository
@@ -82,6 +83,8 @@ data class GameDetailUiState(
     val twitchStreams: TwitchStreamsSummary? = null,
     val steamPlayerStats: SteamPlayerStats? = null,
     val steamUserReviews: SteamUserReviews? = null,
+    val steamAchievements: SteamAchievements? = null,
+    val isLoadingAchievements: Boolean = false,
 )
 
 @HiltViewModel
@@ -235,6 +238,8 @@ class GameDetailViewModel
                         isLoading = true,
                         error = null,
                         steamUserReviews = null,
+                        steamAchievements = null,
+                        isLoadingAchievements = false,
                         hltbTimes = null,
                         hltbError = false,
                         protonDbReport = null,
@@ -342,6 +347,16 @@ class GameDetailViewModel
                 if (reviews != null) {
                     _uiState.update { it.copy(steamUserReviews = reviews) }
                 }
+            }
+        }
+
+        fun loadSteamAchievements() {
+            val steamAppId = _uiState.value.game?.steamAppId ?: return
+            if (_uiState.value.steamAchievements != null || _uiState.value.isLoadingAchievements) return
+            viewModelScope.launch {
+                _uiState.update { it.copy(isLoadingAchievements = true) }
+                val achievements = runCatching { gameRepository.getSteamAchievements(steamAppId) }.getOrNull()
+                _uiState.update { it.copy(steamAchievements = achievements, isLoadingAchievements = false) }
             }
         }
 
