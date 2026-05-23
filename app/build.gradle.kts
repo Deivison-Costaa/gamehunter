@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +7,16 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
 }
+
+// Reads keystore credentials from local.properties (gitignored).
+// Required keys: keystore.file, keystore.password, keystore.alias, keystore.keyPassword
+// See local.properties.example for the expected format.
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+}
+val keystoreFilePath = localProps.getProperty("keystore.file")
+val keystoreFile = keystoreFilePath?.let { file(it) }
+val hasKeystore = keystoreFile?.exists() == true
 
 android {
     namespace = "com.dealhunter.app"
@@ -20,10 +32,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    if (hasKeystore) {
+        signingConfigs {
+            create("app") {
+                storeFile = keystoreFile
+                storePassword = localProps.getProperty("keystore.password") ?: ""
+                keyAlias = localProps.getProperty("keystore.alias") ?: ""
+                keyPassword = localProps.getProperty("keystore.keyPassword") ?: ""
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isDebuggable = true
-            applicationIdSuffix = ".debug"
+            // Sem applicationIdSuffix: mesmo package ID em debug e release, permitindo
+            // instalar qualquer build como update sem conflito de pacote ou certificado.
+            if (hasKeystore) signingConfig = signingConfigs.getByName("app")
         }
         release {
             isMinifyEnabled = true
@@ -32,6 +57,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            if (hasKeystore) signingConfig = signingConfigs.getByName("app")
         }
     }
 

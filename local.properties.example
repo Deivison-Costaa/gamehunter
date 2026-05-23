@@ -1,0 +1,14 @@
+# Copia este arquivo para local.properties e preencha com seus valores reais.
+# local.properties esta no .gitignore -- nunca commite o arquivo real.
+
+## SDK
+sdk.dir=C\:\\Users\\SEU_USUARIO\\AppData\\Local\\Android\\Sdk
+
+## Keystore do projeto (mesmo certificado para debug e release)
+# Gere uma vez com:
+#   keytool -genkey -v -keystore dealhunter.jks -alias dealhunter -keyalg RSA -keysize 2048 -validity 10000
+# Salve o arquivo .jks fora do repositorio (ex: C:\Keys\dealhunter.jks)
+keystore.file=C\:\\Keys\\dealhunter.jks
+keystore.password=SENHA_DO_KEYSTORE
+keystore.alias=dealhunter
+keystore.keyPassword=SENHA_DA_CHAVE
