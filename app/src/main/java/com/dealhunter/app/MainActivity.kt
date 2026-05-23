@@ -31,6 +31,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
@@ -39,7 +40,6 @@ import com.dealhunter.app.core.ui.theme.DealHunterTheme
 import com.dealhunter.app.navigation.BottomNavBar
 import com.dealhunter.app.navigation.DealHunterNavGraph
 import com.dealhunter.app.navigation.Screen
-import androidx.navigation.compose.currentBackStackEntryAsState
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
@@ -54,6 +54,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var userPreferences: UserPreferencesDataStore
+
     @Inject lateinit var notificationConfigDataStore: NotificationConfigDataStore
 
     // Exposto para que o Composable registre o NavController — necessário para
@@ -93,7 +94,7 @@ class MainActivity : ComponentActivity() {
         // chamariam startForegroundService simultaneamente.
         onStartJob?.cancel()
         onStartJob = lifecycleScope.launch {
-            val pushEnabled = notificationConfigDataStore.isPushEnabled().first()
+            val pushEnabled = runCatching { notificationConfigDataStore.isPushEnabled().first() }.getOrDefault(false)
             if (pushEnabled) PriceMonitorService.start(this@MainActivity)
         }
     }
@@ -150,7 +151,11 @@ private fun AppContent(
         }
 
         // Esconde a BottomNavBar em rotas fullscreen de mídia ou durante overlay de imagem
-        val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+        val currentRoute = navController
+            .currentBackStackEntryAsState()
+            .value
+            ?.destination
+            ?.route
         var bottomBarHiddenByOverlay by remember { mutableStateOf(false) }
         val showBottomBar = currentRoute != Screen.MediaViewer.route && !bottomBarHiddenByOverlay
 

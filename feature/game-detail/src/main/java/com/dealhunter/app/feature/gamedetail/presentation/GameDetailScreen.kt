@@ -1,8 +1,17 @@
 package com.dealhunter.app.feature.gamedetail.presentation
 
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +29,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,14 +40,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,23 +62,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import android.app.Activity
-import android.content.pm.ActivityInfo
-import android.content.res.Configuration
-import android.view.ViewGroup
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
-import timber.log.Timber
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,10 +72,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,24 +84,32 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.flowWithLifecycle
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -143,13 +140,16 @@ import com.dealhunter.app.core.ui.util.ShareUtil
 import com.dealhunter.app.core.ui.util.resolveBestOffer
 import com.dealhunter.app.feature.gamedetail.presentation.components.AchievementsBottomSheet
 import com.dealhunter.app.feature.gamedetail.presentation.components.CategoryChip
-import com.dealhunter.app.feature.gamedetail.presentation.components.isAccessibilityCategory
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatErrorChip
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSection
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatSectionPlaceholder
 import com.dealhunter.app.feature.gamedetail.presentation.components.ProtonDbSection
 import com.dealhunter.app.feature.gamedetail.presentation.components.SteamPlayersSection
 import com.dealhunter.app.feature.gamedetail.presentation.components.TwitchStreamsSection
+import com.dealhunter.app.feature.gamedetail.presentation.components.isAccessibilityCategory
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -182,164 +182,167 @@ fun GameDetailScreen(
     LaunchedEffect(lifecycle) {
         viewModel.dlcNavEvent
             .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
+            .catch { Timber.e(it, "dlcNavEvent flow falhou") }
             .collect { event ->
-                when (event) {
-                    is DlcNavEvent.InApp -> onGameClick(event.gameId)
-                    is DlcNavEvent.External -> runCatching { uriHandler.openUri(event.url) }
-                }
+                runCatching {
+                    when (event) {
+                        is DlcNavEvent.InApp -> onGameClick(event.gameId)
+                        is DlcNavEvent.External -> uriHandler.openUri(event.url)
+                    }
+                }.onFailure { Timber.e(it, "dlcNavEvent handler falhou") }
             }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        uiState.game?.title ?: if (uiState.isLoading) "Carregando..." else "Detalhes",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
-                    }
-                },
-                actions = {
-                    val shareContext = LocalContext.current
-                    val shareGame = uiState.game
-                    val shareOffer = remember(
-                        uiState.prices,
-                        uiState.keyshopPrice,
-                        uiState.ignoreKeyshopFromBestPrice,
-                        uiState.allTimeLow,
-                    ) {
-                        resolveBestOffer(
-                            prices = uiState.prices,
-                            keyshopPrice = uiState.keyshopPrice,
-                            ignoreKeyshopFromBestPrice = uiState.ignoreKeyshopFromBestPrice,
-                            allTimeLow = uiState.allTimeLow,
-                        )
-                    }
-                    if (shareGame != null && shareOffer != null) {
-                        IconButton(
-                            onClick = {
-                                ShareUtil.shareGameDeal(
-                                    context = shareContext,
-                                    game = shareGame,
-                                    offer = shareOffer,
-                                )
-                            },
-                        ) {
-                            Icon(
-                                Icons.Default.Share,
-                                contentDescription = "Compartilhar oferta",
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                    }
-                    if (uiState.isSaving) {
-                        CircularProgressIndicator(modifier = Modifier.padding(12.dp).size(24.dp))
-                    } else {
-                        IconButton(onClick = viewModel::toggleSave) {
-                            Icon(
-                                if (uiState.isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                contentDescription = if (uiState.isSaved) "Remover da lista" else "Salvar na lista",
-                                tint =
-                                    if (uiState.isSaved) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onBackground
-                                    },
-                            )
-                        }
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    ),
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-        modifier = modifier,
-    ) { paddingValues ->
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-        ) {
-            when {
-                uiState.isLoading -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
-
-                uiState.error != null && uiState.game == null -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center).padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
                         Text(
-                            text = uiState.error ?: "Erro ao carregar",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
+                            uiState.game?.title ?: if (uiState.isLoading) "Carregando..." else "Detalhes",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Button(onClick = viewModel::retry) { Text("Tentar novamente") }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBackClick) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                        }
+                    },
+                    actions = {
+                        val shareContext = LocalContext.current
+                        val shareGame = uiState.game
+                        val shareOffer = remember(
+                            uiState.prices,
+                            uiState.keyshopPrice,
+                            uiState.ignoreKeyshopFromBestPrice,
+                            uiState.allTimeLow,
+                        ) {
+                            resolveBestOffer(
+                                prices = uiState.prices,
+                                keyshopPrice = uiState.keyshopPrice,
+                                ignoreKeyshopFromBestPrice = uiState.ignoreKeyshopFromBestPrice,
+                                allTimeLow = uiState.allTimeLow,
+                            )
+                        }
+                        if (shareGame != null && shareOffer != null) {
+                            IconButton(
+                                onClick = {
+                                    ShareUtil.shareGameDeal(
+                                        context = shareContext,
+                                        game = shareGame,
+                                        offer = shareOffer,
+                                    )
+                                },
+                            ) {
+                                Icon(
+                                    Icons.Default.Share,
+                                    contentDescription = "Compartilhar oferta",
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                )
+                            }
+                        }
+                        if (uiState.isSaving) {
+                            CircularProgressIndicator(modifier = Modifier.padding(12.dp).size(24.dp))
+                        } else {
+                            IconButton(onClick = viewModel::toggleSave) {
+                                Icon(
+                                    if (uiState.isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                    contentDescription = if (uiState.isSaved) "Remover da lista" else "Salvar na lista",
+                                    tint =
+                                        if (uiState.isSaved) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onBackground
+                                        },
+                                )
+                            }
+                        }
+                    },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            titleContentColor = MaterialTheme.colorScheme.onBackground,
+                        ),
+                )
+            },
+            containerColor = MaterialTheme.colorScheme.background,
+            modifier = modifier,
+        ) { paddingValues ->
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+            ) {
+                when {
+                    uiState.isLoading -> {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                     }
-                }
 
-                else -> {
-                    GameDetailContent(
-                        game = uiState.game,
-                        prices = uiState.prices,
-                        pricesError = uiState.pricesError,
-                        allTimeLow = uiState.allTimeLow,
-                        priceHistory = uiState.priceHistory,
-                        screenshots = uiState.screenshots,
-                        trailers = uiState.trailers,
-                        onMediaClick = onMediaClick,
-                        subscriptions = uiState.subscriptions,
-                        bundles = uiState.bundles,
-                        steamPackages = uiState.steamPackages,
-                        isPackagesLoading = uiState.isPackagesLoading,
-                        dlcs = uiState.dlcs,
-                        isDlcsLoading = uiState.isDlcsLoading,
-                        onDlcClick = viewModel::onDlcClick,
-                        onPackageClick = viewModel::onPackageClick,
-                        keyshopPrice = uiState.keyshopPrice,
-                        isKeyshopLoading = uiState.isKeyshopLoading,
-                        isSaved = uiState.isSaved,
-                        ignoreKeyshopFromBestPrice = uiState.ignoreKeyshopFromBestPrice,
-                        onToggleIgnoreKeyshop = viewModel::toggleIgnoreKeyshop,
-                        hltbTimes = uiState.hltbTimes,
-                        hltbLoading = uiState.hltbLoading,
-                        hltbError = uiState.hltbError,
-                        protonDbReport = uiState.protonDbReport,
-                        twitchStreams = uiState.twitchStreams,
-                        steamPlayerStats = uiState.steamPlayerStats,
-                        steamUserReviews = uiState.steamUserReviews,
-                        steamAchievements = uiState.steamAchievements,
-                        isLoadingAchievements = uiState.isLoadingAchievements,
-                        onLoadAchievements = viewModel::loadSteamAchievements,
-                        onDescriptionImageClick = { descriptionImageUrl = it },
-                    )
+                    uiState.error != null && uiState.game == null -> {
+                        Column(
+                            modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = uiState.error ?: "Erro ao carregar",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Button(onClick = viewModel::retry) { Text("Tentar novamente") }
+                        }
+                    }
+
+                    else -> {
+                        GameDetailContent(
+                            game = uiState.game,
+                            prices = uiState.prices,
+                            pricesError = uiState.pricesError,
+                            allTimeLow = uiState.allTimeLow,
+                            priceHistory = uiState.priceHistory,
+                            screenshots = uiState.screenshots,
+                            trailers = uiState.trailers,
+                            onMediaClick = onMediaClick,
+                            subscriptions = uiState.subscriptions,
+                            bundles = uiState.bundles,
+                            steamPackages = uiState.steamPackages,
+                            isPackagesLoading = uiState.isPackagesLoading,
+                            dlcs = uiState.dlcs,
+                            isDlcsLoading = uiState.isDlcsLoading,
+                            onDlcClick = viewModel::onDlcClick,
+                            onPackageClick = viewModel::onPackageClick,
+                            keyshopPrice = uiState.keyshopPrice,
+                            isKeyshopLoading = uiState.isKeyshopLoading,
+                            isSaved = uiState.isSaved,
+                            ignoreKeyshopFromBestPrice = uiState.ignoreKeyshopFromBestPrice,
+                            onToggleIgnoreKeyshop = viewModel::toggleIgnoreKeyshop,
+                            hltbTimes = uiState.hltbTimes,
+                            hltbLoading = uiState.hltbLoading,
+                            hltbError = uiState.hltbError,
+                            protonDbReport = uiState.protonDbReport,
+                            twitchStreams = uiState.twitchStreams,
+                            steamPlayerStats = uiState.steamPlayerStats,
+                            steamUserReviews = uiState.steamUserReviews,
+                            steamAchievements = uiState.steamAchievements,
+                            isLoadingAchievements = uiState.isLoadingAchievements,
+                            onLoadAchievements = viewModel::loadSteamAchievements,
+                            onDescriptionImageClick = { descriptionImageUrl = it },
+                        )
+                    }
                 }
             }
         }
-    }
 
-    descriptionImageUrl?.let { url ->
-        DescriptionImageOverlay(
-            url = url,
-            onDismiss = { descriptionImageUrl = null },
-            onHideBottomBar = onHideBottomBar,
-            onShowBottomBar = onShowBottomBar,
-        )
-    }
+        descriptionImageUrl?.let { url ->
+            DescriptionImageOverlay(
+                url = url,
+                onDismiss = { descriptionImageUrl = null },
+                onHideBottomBar = onHideBottomBar,
+                onShowBottomBar = onShowBottomBar,
+            )
+        }
     } // fecha Box envolvente
 }
 
@@ -396,7 +399,8 @@ private fun GameDetailContent(
                     .aspectRatio(16f / 9f),
             ) {
                 AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
+                    model = ImageRequest
+                        .Builder(LocalContext.current)
                         .data(coverUrl)
                         .crossfade(true)
                         .build(),
@@ -405,7 +409,11 @@ private fun GameDetailContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .clickable { onDescriptionImageClick(coverUrl) },
-                    placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF080B14)),
+                    placeholder = androidx.compose.ui.graphics.painter
+                        .ColorPainter(
+                            androidx.compose.ui.graphics
+                                .Color(0xFF080B14),
+                        ),
                 )
                 Box(
                     modifier = Modifier
@@ -491,7 +499,8 @@ private fun GameDetailContent(
 
             // ── 2b. Steam categories ──────────────────────────────────────────
             // Remove recursos de acessibilidade: filtro por ID (> 76) + palavras-chave na descrição.
-            val steamCategories = game?.steamCategories
+            val steamCategories = game
+                ?.steamCategories
                 ?.filter { it.id <= 76 }
                 ?.filterNot { isAccessibilityCategory(it) }
             if (!steamCategories.isNullOrEmpty()) {
@@ -884,8 +893,13 @@ private fun KeyshopPriceSection(
 // ── Media Carousel ─────────────────────────────────────────────────────────────
 
 private sealed interface MediaItem {
-    data class Image(val url: String) : MediaItem
-    data class Trailer(val trailer: GameTrailer) : MediaItem
+    data class Image(
+        val url: String,
+    ) : MediaItem
+
+    data class Trailer(
+        val trailer: GameTrailer,
+    ) : MediaItem
 }
 
 @Composable
@@ -924,8 +938,16 @@ private fun MediaCarousel(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
-                    error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF080B14)),
-                    placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF080B14)),
+                    error = androidx.compose.ui.graphics.painter
+                        .ColorPainter(
+                            androidx.compose.ui.graphics
+                                .Color(0xFF080B14),
+                        ),
+                    placeholder = androidx.compose.ui.graphics.painter
+                        .ColorPainter(
+                            androidx.compose.ui.graphics
+                                .Color(0xFF080B14),
+                        ),
                 )
                 if (item is MediaItem.Trailer) {
                     Icon(
@@ -1184,14 +1206,28 @@ private fun steamReviewLabel(reviewScore: Int): String = when (reviewScore) {
 // ── Description Section ───────────────────────────────────────────────────────
 
 private sealed class DescriptionBlock {
-    data class Text(val content: String) : DescriptionBlock()
-    data class Image(val url: String, val widthPx: Int = 0, val heightPx: Int = 0) : DescriptionBlock()
-    data class Video(val videoUrl: String, val posterUrl: String?, val widthPx: Int = 0, val heightPx: Int = 0) : DescriptionBlock()
+    data class Text(
+        val content: String,
+    ) : DescriptionBlock()
+
+    data class Image(
+        val url: String,
+        val widthPx: Int = 0,
+        val heightPx: Int = 0,
+    ) : DescriptionBlock()
+
+    data class Video(
+        val videoUrl: String,
+        val posterUrl: String?,
+        val widthPx: Int = 0,
+        val heightPx: Int = 0,
+    ) : DescriptionBlock()
 }
 
 // Regex compilados uma única vez — não recriados a cada parseDescriptionBlocks()
 private val descImgRegex = Regex("""<img[^>]+src=["']([^"']+)["'][^>]*/?>""", RegexOption.IGNORE_CASE)
 private val descVideoRegex = Regex("""<video[^>]*>.*?</video>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
 // Steam usa <picture><source srcset="...webp"><img src="...poster.avif"></picture> para clipes animados
 private val descPictureRegex = Regex("""<picture[^>]*>.*?</picture>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 private val descSrcsetRegex = Regex("""srcset=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
@@ -1203,19 +1239,26 @@ private val descWidthRegex = Regex("""\bwidth=["']?(\d+)["']?""", RegexOption.IG
 private val descHeightRegex = Regex("""\bheight=["']?(\d+)["']?""", RegexOption.IGNORE_CASE)
 
 // Normaliza URLs de mídia: protocol-relative → https, entidades HTML decodificadas.
-private fun normalizeDescMediaUrl(url: String): String =
-    url.trim()
-        .let { if (it.startsWith("//")) "https:$it" else it }
-        .replace("&amp;", "&")
+private fun normalizeDescMediaUrl(url: String): String = url
+    .trim()
+    .let { if (it.startsWith("//")) "https:$it" else it }
+    .replace("&amp;", "&")
 
 // Extrai a primeira URL de um valor srcset (ex: "url1 1x, url2 2x" → "url1").
-private fun firstSrcsetUrl(srcset: String): String =
-    srcset.split(",").firstOrNull()?.trim()
-        ?.split("\\s+".toRegex())?.firstOrNull()
-        ?.trim() ?: srcset.trim()
+private fun firstSrcsetUrl(srcset: String): String = srcset
+    .split(",")
+    .firstOrNull()
+    ?.trim()
+    ?.split("\\s+".toRegex())
+    ?.firstOrNull()
+    ?.trim() ?: srcset.trim()
 
 private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
-    data class MediaMatch(val start: Int, val end: Int, val block: DescriptionBlock)
+    data class MediaMatch(
+        val start: Int,
+        val end: Int,
+        val block: DescriptionBlock,
+    )
 
     val matches = mutableListOf<MediaMatch>()
     // Intervalos dos elementos compostos (<video>, <picture>) para excluir <img> internas
@@ -1228,20 +1271,54 @@ private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
     descVideoRegex.findAll(html).forEach { m ->
         containerRanges.add(m.range)
         val videoHtml = m.value
-        val poster = descPosterRegex.find(videoHtml)?.groupValues?.get(1)
+        val poster = descPosterRegex
+            .find(videoHtml)
+            ?.groupValues
+            ?.get(1)
             ?.let { normalizeDescMediaUrl(it) }
         val sources = descVideoSourceRegex.findAll(videoHtml).toList()
         val videoSource = sources
             .firstOrNull { it.value.contains("video/webm", ignoreCase = true) }
-            ?.let { descSrcRegex.find(it.value)?.groupValues?.get(1)?.let { url -> normalizeDescMediaUrl(url) } }
-            ?: sources.firstOrNull { it.value.contains("video/mp4", ignoreCase = true) }
-                ?.let { descSrcRegex.find(it.value)?.groupValues?.get(1)?.let { url -> normalizeDescMediaUrl(url) } }
-            ?: sources.firstOrNull()
-                ?.let { descSrcRegex.find(it.value)?.groupValues?.get(1)?.let { url -> normalizeDescMediaUrl(url) } }
-            ?: descVideoFallbackRegex.find(videoHtml)?.groupValues?.get(1)
+            ?.let {
+                descSrcRegex
+                    .find(it.value)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.let { url -> normalizeDescMediaUrl(url) }
+            }
+            ?: sources
+                .firstOrNull { it.value.contains("video/mp4", ignoreCase = true) }
+                ?.let {
+                    descSrcRegex
+                        .find(it.value)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.let { url -> normalizeDescMediaUrl(url) }
+                }
+            ?: sources
+                .firstOrNull()
+                ?.let {
+                    descSrcRegex
+                        .find(it.value)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.let { url -> normalizeDescMediaUrl(url) }
+                }
+            ?: descVideoFallbackRegex
+                .find(videoHtml)
+                ?.groupValues
+                ?.get(1)
                 ?.let { normalizeDescMediaUrl(it) }
-        val w = descWidthRegex.find(videoHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-        val h = descHeightRegex.find(videoHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val w = descWidthRegex
+            .find(videoHtml)
+            ?.groupValues
+            ?.get(1)
+            ?.toIntOrNull() ?: 0
+        val h = descHeightRegex
+            .find(videoHtml)
+            ?.groupValues
+            ?.get(1)
+            ?.toIntOrNull() ?: 0
         if (videoSource != null) {
             matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Video(videoSource, poster, w, h)))
         } else if (poster != null) {
@@ -1254,13 +1331,27 @@ private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
     descPictureRegex.findAll(html).forEach { m ->
         containerRanges.add(m.range)
         val pictureHtml = m.value
-        val url = descSrcsetRegex.find(pictureHtml)?.groupValues?.get(1)
+        val url = descSrcsetRegex
+            .find(pictureHtml)
+            ?.groupValues
+            ?.get(1)
             ?.let { firstSrcsetUrl(it) }
             ?.let { normalizeDescMediaUrl(it) }
-            ?: descSrcRegex.find(pictureHtml)?.groupValues?.get(1)
+            ?: descSrcRegex
+                .find(pictureHtml)
+                ?.groupValues
+                ?.get(1)
                 ?.let { normalizeDescMediaUrl(it) }
-        val w = descWidthRegex.find(pictureHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-        val h = descHeightRegex.find(pictureHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val w = descWidthRegex
+            .find(pictureHtml)
+            ?.groupValues
+            ?.get(1)
+            ?.toIntOrNull() ?: 0
+        val h = descHeightRegex
+            .find(pictureHtml)
+            ?.groupValues
+            ?.get(1)
+            ?.toIntOrNull() ?: 0
         if (url != null) {
             matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Image(url, w, h)))
         }
@@ -1271,8 +1362,16 @@ private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
         if (containerRanges.none { range -> m.range.first in range }) {
             val url = normalizeDescMediaUrl(m.groupValues[1])
             val tagHtml = m.value
-            val w = descWidthRegex.find(tagHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            val h = descHeightRegex.find(tagHtml)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            val w = descWidthRegex
+                .find(tagHtml)
+                ?.groupValues
+                ?.get(1)
+                ?.toIntOrNull() ?: 0
+            val h = descHeightRegex
+                .find(tagHtml)
+                ?.groupValues
+                ?.get(1)
+                ?.toIntOrNull() ?: 0
             matches.add(MediaMatch(m.range.first, m.range.last, DescriptionBlock.Image(url, w, h)))
         }
     }
@@ -1284,7 +1383,10 @@ private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
     for (media in matches) {
         val before = html.substring(lastEnd, media.start)
         if (before.isNotBlank()) {
-            val text = android.text.Html.fromHtml(before, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
+            val text = android.text.Html
+                .fromHtml(before, android.text.Html.FROM_HTML_MODE_COMPACT)
+                .toString()
+                .trim()
             if (text.isNotBlank()) blocks.add(DescriptionBlock.Text(text))
         }
         blocks.add(media.block)
@@ -1292,11 +1394,17 @@ private fun parseDescriptionBlocks(html: String): List<DescriptionBlock> {
     }
     val remaining = html.substring(lastEnd)
     if (remaining.isNotBlank()) {
-        val text = android.text.Html.fromHtml(remaining, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
+        val text = android.text.Html
+            .fromHtml(remaining, android.text.Html.FROM_HTML_MODE_COMPACT)
+            .toString()
+            .trim()
         if (text.isNotBlank()) blocks.add(DescriptionBlock.Text(text))
     }
     return blocks.ifEmpty {
-        val stripped = android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
+        val stripped = android.text.Html
+            .fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT)
+            .toString()
+            .trim()
         if (stripped.isNotBlank()) listOf(DescriptionBlock.Text(stripped)) else emptyList()
     }
 }
@@ -1339,12 +1447,16 @@ private fun DescriptionSection(
                             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
                         )
                     is DescriptionBlock.Image -> {
-                        val imgPlaceholder = androidx.compose.ui.graphics.painter.ColorPainter(Color(0xFF1A1F2E))
-                        val aspectMod = if (block.widthPx > 0 && block.heightPx > 0)
+                        val imgPlaceholder = androidx.compose.ui.graphics.painter
+                            .ColorPainter(Color(0xFF1A1F2E))
+                        val aspectMod = if (block.widthPx > 0 && block.heightPx > 0) {
                             Modifier.aspectRatio(block.widthPx.toFloat() / block.heightPx.toFloat())
-                        else Modifier
+                        } else {
+                            Modifier
+                        }
                         AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
+                            model = ImageRequest
+                                .Builder(LocalContext.current)
                                 .data(block.url)
                                 .crossfade(true)
                                 .build(),
@@ -1397,7 +1509,10 @@ private fun DescriptionSection(
 // ── System Requirements Section ──────────────────────────────────────────────
 
 @Composable
-private fun SystemRequirementsSection(minimum: String, recommended: String) {
+private fun SystemRequirementsSection(
+    minimum: String,
+    recommended: String,
+) {
     var expanded by remember { mutableStateOf(false) }
     Column {
         Row(
@@ -1429,7 +1544,10 @@ private fun SystemRequirementsSection(minimum: String, recommended: String) {
 }
 
 @Composable
-private fun RequirementsBlock(title: String, content: String) {
+private fun RequirementsBlock(
+    title: String,
+    content: String,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1476,11 +1594,15 @@ private fun DescriptionVideoPlayer(
                     Timber.w(error, "DescriptionVideoPlayer falhou: $videoUrl")
                     // Não esconder o player — o poster acima cobre o SurfaceView preto
                 }
+
                 override fun onRenderedFirstFrame() {
                     isVideoReady.value = true
                 }
             })
-            setMediaItem(androidx.media3.common.MediaItem.fromUri(videoUrl))
+            setMediaItem(
+                androidx.media3.common.MediaItem
+                    .fromUri(videoUrl),
+            )
             repeatMode = ExoPlayer.REPEAT_MODE_ONE
             volume = 0f
             prepare()
@@ -1591,7 +1713,10 @@ private fun DescriptionImageOverlay(
 }
 
 @Composable
-private fun ZoomableDescriptionImage(url: String, modifier: Modifier = Modifier) {
+private fun ZoomableDescriptionImage(
+    url: String,
+    modifier: Modifier = Modifier,
+) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
@@ -1623,9 +1748,11 @@ private fun ZoomableDescriptionImage(url: String, modifier: Modifier = Modifier)
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
+            model = ImageRequest
+                .Builder(LocalContext.current)
                 .data(url)
                 .crossfade(true)
+                .size(2400, 2400)
                 .build(),
             contentDescription = null,
             contentScale = ContentScale.Fit,
@@ -2041,7 +2168,7 @@ private fun PriceRow(price: Price) {
                     fontWeight = FontWeight.Bold,
                 )
                 IconButton(
-                    onClick = { clipboard.setText(AnnotatedString(price.voucher!!)) },
+                    onClick = { clipboard.setText(AnnotatedString(price.voucher.orEmpty())) },
                     modifier = Modifier.size(28.dp),
                 ) {
                     Icon(
@@ -2347,8 +2474,16 @@ private fun DlcCard(
             contentDescription = name,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
-            placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF080B14)),
-            error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF1A1F2E)),
+            placeholder = androidx.compose.ui.graphics.painter
+                .ColorPainter(
+                    androidx.compose.ui.graphics
+                        .Color(0xFF080B14),
+                ),
+            error = androidx.compose.ui.graphics.painter
+                .ColorPainter(
+                    androidx.compose.ui.graphics
+                        .Color(0xFF1A1F2E),
+                ),
         )
         // Gradiente escuro
         Box(

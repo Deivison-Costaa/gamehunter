@@ -36,11 +36,11 @@ fun resolveBestOffer(
             val regular = cheapest?.regular
             val cut =
                 if (regular != null && regular > 0) {
-                    ((1.0 - keyshopPrice!!.currentPrice / regular) * 100).toInt().coerceAtLeast(0)
+                    ((1.0 - keyshopPrice.currentPrice / regular) * 100).toInt().coerceAtLeast(0)
                 } else {
                     0
                 }
-            val isAtl = keyshopPrice!!.historicalLow?.let { keyshopPrice.currentPrice <= it } == true
+            val isAtl = keyshopPrice.historicalLow?.let { keyshopPrice.currentPrice <= it } == true
             BestOffer(
                 currentPrice = keyshopPrice.currentPrice,
                 regularPrice = regular,

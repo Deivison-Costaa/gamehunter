@@ -16,9 +16,9 @@ import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.ProtonDbReport
 import com.dealhunter.app.core.domain.model.SavedGame
+import com.dealhunter.app.core.domain.model.SteamAchievements
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamPlayerStats
-import com.dealhunter.app.core.domain.model.SteamAchievements
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.domain.repository.GameRepository
@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -102,7 +103,8 @@ class GameDetailViewModel
     ) : ViewModel() {
         // "null" literal vem de deep link malformado (dealHunter://game/null).
         // Ambos os casos são tratados como ID ausente → estado de erro em vez de crash.
-        private val gameId: String = savedStateHandle.get<String>("gameId")
+        private val gameId: String = savedStateHandle
+            .get<String>("gameId")
             ?.takeIf { it.isNotBlank() && it != "null" }
             ?: ""
 
@@ -167,9 +169,11 @@ class GameDetailViewModel
             // isSaved é observado de forma reativa — quando o usuário remove o jogo na
             // MyList e volta ao GameDetail, o botão atualiza sem precisar recriar o ViewModel.
             viewModelScope.launch {
-                myListRepository.getSavedGames()
+                myListRepository
+                    .getSavedGames()
                     .map { games -> games.any { it.gameId == gameId } }
                     .distinctUntilChanged()
+                    .catch { Timber.e(it, "checkIfSaved flow falhou para gameId=$gameId") }
                     .collect { saved -> _uiState.update { it.copy(isSaved = saved) } }
             }
         }
@@ -393,8 +397,12 @@ class GameDetailViewModel
                 // getGameMedia ou getGame podem ter salvo campos no DB que ainda não estão
                 // refletidos no objeto em memória — re-lê para atualizar releaseDate, shortDescription e description.
                 val needsEnrichment = game.releaseDate == null ||
-                    _uiState.value.game?.shortDescription.isNullOrEmpty() ||
-                    _uiState.value.game?.description.isNullOrEmpty()
+                    _uiState.value.game
+                        ?.shortDescription
+                        .isNullOrEmpty() ||
+                    _uiState.value.game
+                        ?.description
+                        .isNullOrEmpty()
                 if (needsEnrichment) {
                     val enriched = runCatching { gameRepository.getGameCachedOnly(gameId) }.getOrNull()
                     if (enriched != null) {

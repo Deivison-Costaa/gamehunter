@@ -12,6 +12,8 @@ import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.repository.paging.DealsPagingSource
 import com.dealhunter.app.core.data.repository.paging.GameSearchPagingSource
 import com.dealhunter.app.core.data.repository.paging.PopularDealsPagingSource
+import com.dealhunter.app.core.data.util.isShopAllowed
+import com.dealhunter.app.core.data.util.isStoreNameAllowed
 import com.dealhunter.app.core.domain.model.AchievementsHighlight
 import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.Coupon
@@ -58,12 +60,10 @@ import com.dealhunter.app.core.network.service.SteamStoreApiService
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import com.dealhunter.app.core.data.util.isShopAllowed
-import com.dealhunter.app.core.data.util.isStoreNameAllowed
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -71,7 +71,6 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -92,13 +91,20 @@ private data class GameTrailerJson(
 )
 
 private fun GameTrailer.toJson() = GameTrailerJson(name, thumbnailUrl, mp4Url)
+
 private fun GameTrailerJson.toDomain() = GameTrailer(name, thumbnailUrl, mp4Url)
 
 @kotlinx.serialization.Serializable
-private data class SteamCategoryJson(val id: Int, val description: String)
+private data class SteamCategoryJson(
+    val id: Int,
+    val description: String,
+)
 
 @kotlinx.serialization.Serializable
-private data class AchievementHighlightedJson(val name: String, val iconUrl: String)
+private data class AchievementHighlightedJson(
+    val name: String,
+    val iconUrl: String,
+)
 
 @Singleton
 class GameRepositoryImpl
@@ -131,8 +137,7 @@ class GameRepositoryImpl
         private val storesMutex = Mutex()
         private var cachedStores: Pair<List<Store>, Long>? = null
 
-        override suspend fun getGameCachedOnly(gameId: String): Game? =
-            gameDao.getById(gameId)?.toDomain()
+        override suspend fun getGameCachedOnly(gameId: String): Game? = gameDao.getById(gameId)?.toDomain()
 
         override suspend fun getGame(gameId: String): Game? {
             val cached = gameDao.getById(gameId)
@@ -141,22 +146,32 @@ class GameRepositoryImpl
             if (cached != null && cached.cachedAt > 0L && !isCacheExpired(cached.cachedAt, GAME_TTL_MS)) {
                 // shortDescription/description podem estar vazios em jogos cacheados antes da feature.
                 // Faz uma chamada pontual ao appdetails para preenchê-los sem expirar o cache.
-                if ((cached.shortDescription.isEmpty() || cached.description.isEmpty()
-                        || cached.minimumRequirements.isEmpty()
-                        || cached.steamCategories == "[]") && cached.steamAppId != null) {
+                if ((
+                        cached.shortDescription.isEmpty() ||
+                            cached.description.isEmpty() ||
+                            cached.minimumRequirements.isEmpty() ||
+                            cached.steamCategories == "[]"
+                    ) &&
+                    cached.steamAppId != null
+                ) {
                     return runCatching {
                         val data = steamStoreApiService
                             .getAppDetails(appIds = cached.steamAppId.toString(), language = "brazilian")
                             .get(cached.steamAppId.toString())
-                            ?.takeIf { it.success }?.data
+                            ?.takeIf { it.success }
+                            ?.data
                         val shortDesc = data?.shortDescription?.takeIf { it.isNotEmpty() }
                         val longDesc = data?.detailedDescription?.takeIf { it.isNotEmpty() }?.trim()
                         val minReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("minimum"))
                         val recReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("recommended"))
-                        val cats = data?.categories?.takeIf { it.isNotEmpty() }
+                        val cats = data
+                            ?.categories
+                            ?.takeIf { it.isNotEmpty() }
                             ?.let { json.encodeToString(it.map { c -> SteamCategoryJson(c.id, c.description) }) }
                         val achTotal = data?.achievements?.total ?: 0
-                        val achHighlighted = data?.achievements?.highlighted
+                        val achHighlighted = data
+                            ?.achievements
+                            ?.highlighted
                             ?.let { json.encodeToString(it.map { a -> AchievementHighlightedJson(a.name, a.path) }) }
                         val updated = cached.copy(
                             shortDescription = shortDesc ?: cached.shortDescription,
@@ -195,7 +210,7 @@ class GameRepositoryImpl
 
                 // Preservar screenshots/trailers/rawgId já persistidos por fetchSteamMedia ou RAWG —
                 // o upsert cego zeraria esses campos a cada expiração de TTL de 24h.
-                val existing = cached  // já lido acima; reusar para não fazer outra query
+                val existing = cached // já lido acima; reusar para não fazer outra query
                 val entity =
                     GameEntity(
                         id = info.id,
@@ -230,21 +245,31 @@ class GameRepositoryImpl
                 // Feito aqui para que estejam disponíveis na primeira renderização, sem depender
                 // do ciclo de mídia.
                 val finalEntity = if (info.appid != null &&
-                    (entity.shortDescription.isEmpty() || entity.description.isEmpty()
-                        || entity.minimumRequirements.isEmpty() || entity.steamCategories == "[]")) {
+                    (
+                        entity.shortDescription.isEmpty() ||
+                            entity.description.isEmpty() ||
+                            entity.minimumRequirements.isEmpty() ||
+                            entity.steamCategories == "[]"
+                    )
+                ) {
                     runCatching {
                         val data = steamStoreApiService
                             .getAppDetails(appIds = info.appid.toString(), language = "brazilian")
                             .get(info.appid.toString())
-                            ?.takeIf { it.success }?.data
+                            ?.takeIf { it.success }
+                            ?.data
                         val shortDesc = data?.shortDescription?.takeIf { it.isNotEmpty() }
                         val longDesc = data?.detailedDescription?.takeIf { it.isNotEmpty() }?.trim()
                         val minReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("minimum"))
                         val recReqs = extractRequirementText(data?.pcRequirements.extractRequirementString("recommended"))
-                        val cats = data?.categories?.takeIf { it.isNotEmpty() }
+                        val cats = data
+                            ?.categories
+                            ?.takeIf { it.isNotEmpty() }
                             ?.let { json.encodeToString(it.map { c -> SteamCategoryJson(c.id, c.description) }) }
                         val achTotal = data?.achievements?.total ?: 0
-                        val achHighlighted = data?.achievements?.highlighted
+                        val achHighlighted = data
+                            ?.achievements
+                            ?.highlighted
                             ?.let { json.encodeToString(it.map { a -> AchievementHighlightedJson(a.name, a.path) }) }
                         val updated = entity.copy(
                             shortDescription = shortDesc ?: entity.shortDescription,
@@ -258,7 +283,9 @@ class GameRepositoryImpl
                         gameDao.upsert(updated)
                         updated
                     }.getOrDefault(entity)
-                } else entity
+                } else {
+                    entity
+                }
 
                 finalEntity.toDomain().copy(
                     criticScore = openCriticScore,
@@ -271,7 +298,7 @@ class GameRepositoryImpl
         }
 
         override fun searchGames(query: String): Flow<PagingData<Game>> = Pager(
-            config = PagingConfig(pageSize = 20, enablePlaceholders = false),
+            config = PagingConfig(pageSize = 20, prefetchDistance = 5, maxSize = 200, enablePlaceholders = false),
             pagingSourceFactory = { GameSearchPagingSource(itadApiService, query) },
         ).flow
 
@@ -423,39 +450,42 @@ class GameRepositoryImpl
             emptyList()
         }
 
-        override suspend fun getSteamUserReviews(steamAppId: Int): SteamUserReviews? =
-            supervisorScope {
-                // supervisorScope isola as duas chamadas: falha de uma não cancela a outra.
-                val globalDeferred = async {
-                    runCatching {
-                        steamStoreApiService.getAppReviews(appId = steamAppId, language = "all")
-                            .takeIf { it.success == 1 }?.querySummary
-                    }.getOrNull()
-                }
-                val ptBrDeferred = async {
-                    runCatching {
-                        steamStoreApiService.getAppReviews(appId = steamAppId, language = "brazilian")
-                            .takeIf { it.success == 1 }?.querySummary
-                    }.getOrNull()
-                }
-                val global = globalDeferred.await()
-                val ptBr = ptBrDeferred.await()
-                if (global == null || global.totalReviews == 0) return@supervisorScope null
-
-                val globalPercent = (global.totalPositive.toFloat() / global.totalReviews * 100).toInt()
-                val ptBrPercent = ptBr
-                    ?.takeIf { it.totalReviews > 0 }
-                    ?.let { (it.totalPositive.toFloat() / it.totalReviews * 100).toInt() }
-
-                SteamUserReviews(
-                    globalReviewScore = global.reviewScore,
-                    globalPositivePercent = globalPercent,
-                    globalTotal = global.totalReviews,
-                    ptBrReviewScore = ptBr?.takeIf { it.totalReviews > 0 }?.reviewScore,
-                    ptBrPositivePercent = ptBrPercent,
-                    ptBrTotal = ptBr?.takeIf { it.totalReviews > 0 }?.totalReviews,
-                )
+        override suspend fun getSteamUserReviews(steamAppId: Int): SteamUserReviews? = supervisorScope {
+            // supervisorScope isola as duas chamadas: falha de uma não cancela a outra.
+            val globalDeferred = async {
+                runCatching {
+                    steamStoreApiService
+                        .getAppReviews(appId = steamAppId, language = "all")
+                        .takeIf { it.success == 1 }
+                        ?.querySummary
+                }.getOrNull()
             }
+            val ptBrDeferred = async {
+                runCatching {
+                    steamStoreApiService
+                        .getAppReviews(appId = steamAppId, language = "brazilian")
+                        .takeIf { it.success == 1 }
+                        ?.querySummary
+                }.getOrNull()
+            }
+            val global = globalDeferred.await()
+            val ptBr = ptBrDeferred.await()
+            if (global == null || global.totalReviews == 0) return@supervisorScope null
+
+            val globalPercent = (global.totalPositive.toFloat() / global.totalReviews * 100).toInt()
+            val ptBrPercent = ptBr
+                ?.takeIf { it.totalReviews > 0 }
+                ?.let { (it.totalPositive.toFloat() / it.totalReviews * 100).toInt() }
+
+            SteamUserReviews(
+                globalReviewScore = global.reviewScore,
+                globalPositivePercent = globalPercent,
+                globalTotal = global.totalReviews,
+                ptBrReviewScore = ptBr?.takeIf { it.totalReviews > 0 }?.reviewScore,
+                ptBrPositivePercent = ptBrPercent,
+                ptBrTotal = ptBr?.takeIf { it.totalReviews > 0 }?.totalReviews,
+            )
+        }
 
         override suspend fun getSteamAchievements(steamAppId: Int): SteamAchievements? {
             // Primário: IPlayerService/GetGameAchievements/v1/ — sem API key, inclui
@@ -478,8 +508,7 @@ class GameRepositoryImpl
                                 hidden = a.hidden,
                                 globalPercent = a.playerPercentUnlocked.toFloatOrNull(),
                             )
-                        }
-                        .sortedByDescending { it.globalPercent ?: -1f }
+                        }.sortedByDescending { it.globalPercent ?: -1f },
                 )
             }
 
@@ -726,9 +755,9 @@ class GameRepositoryImpl
                     val effectivePrice = if (useKeyshop) keyshopPrice else itadPrice
                     val effectiveDiscount =
                         when {
-                            useKeyshop -> {
+                            useKeyshop && keyshopPrice != null -> {
                                 if (retailPrice != null && retailPrice > 0) {
-                                    ((1.0 - keyshopPrice!! / retailPrice) * 100).toInt().coerceIn(0, 100)
+                                    ((1.0 - keyshopPrice / retailPrice) * 100).toInt().coerceIn(0, 100)
                                 } else {
                                     itadEntry?.cut ?: 0
                                 }
@@ -773,11 +802,17 @@ class GameRepositoryImpl
             return GameMedia(screenshots = screenshots, trailers = emptyList())
         }
 
-        private suspend fun fetchSteamMedia(gameId: String, steamAppId: Int): GameMedia? {
+        private suspend fun fetchSteamMedia(
+            gameId: String,
+            steamAppId: Int,
+        ): GameMedia? {
             // Busca appdetails uma vez: shortDescription (sempre) + screenshots (fallback).
             val appDetailsData: SteamAppDetailsDataDto? = runCatching {
-                steamStoreApiService.getAppDetails(appIds = steamAppId.toString(), language = "brazilian")
-                    .get(steamAppId.toString())?.takeIf { it.success }?.data
+                steamStoreApiService
+                    .getAppDetails(appIds = steamAppId.toString(), language = "brazilian")
+                    .get(steamAppId.toString())
+                    ?.takeIf { it.success }
+                    ?.data
             }.getOrNull()
 
             appDetailsData?.let { data ->
@@ -785,10 +820,12 @@ class GameRepositoryImpl
                 val longDesc = data.detailedDescription?.takeIf { it.isNotEmpty() }?.trim()
                 val minReqs = extractRequirementText(data.pcRequirements.extractRequirementString("minimum"))
                 val recReqs = extractRequirementText(data.pcRequirements.extractRequirementString("recommended"))
-                val cats = data.categories.takeIf { it.isNotEmpty() }
+                val cats = data.categories
+                    .takeIf { it.isNotEmpty() }
                     ?.let { json.encodeToString(it.map { c -> SteamCategoryJson(c.id, c.description) }) }
                 val achTotal = data.achievements?.total ?: 0
-                val achHighlighted = data.achievements?.highlighted
+                val achHighlighted = data.achievements
+                    ?.highlighted
                     ?.let { json.encodeToString(it.map { a -> AchievementHighlightedJson(a.name, a.path) }) }
                 // Só faz a query Room e o upsert se houver algo novo a salvar.
                 // Evita query desnecessária quando getGame() já populou esses campos.
@@ -801,15 +838,18 @@ class GameRepositoryImpl
                     val needsCats = cats != null && entity.steamCategories == "[]"
                     val needsAch = achTotal > 0 && entity.achievementsTotal == 0
                     if (needsShortDesc || needsLongDesc || needsMinReqs || needsRecReqs || needsCats || needsAch) {
-                        gameDao.upsert(entity.copy(
-                            shortDescription = if (needsShortDesc) shortDesc!! else entity.shortDescription,
-                            description = if (needsLongDesc) longDesc!! else entity.description,
-                            minimumRequirements = if (needsMinReqs) minReqs!! else entity.minimumRequirements,
-                            recommendedRequirements = if (needsRecReqs) recReqs!! else entity.recommendedRequirements,
-                            steamCategories = if (needsCats) cats!! else entity.steamCategories,
-                            achievementsTotal = if (needsAch) achTotal else entity.achievementsTotal,
-                            achievementsHighlighted = if (needsAch && achHighlighted != null) achHighlighted else entity.achievementsHighlighted,
-                        ))
+                        gameDao.upsert(
+                            entity.copy(
+                                shortDescription = shortDesc ?: entity.shortDescription,
+                                description = longDesc ?: entity.description,
+                                minimumRequirements = minReqs ?: entity.minimumRequirements,
+                                recommendedRequirements = recReqs ?: entity.recommendedRequirements,
+                                steamCategories = cats ?: entity.steamCategories,
+                                achievementsTotal = if (needsAch) achTotal else entity.achievementsTotal,
+                                achievementsHighlighted =
+                                    if (needsAch && achHighlighted != null) achHighlighted else entity.achievementsHighlighted,
+                            ),
+                        )
                     }
                 }
             }
@@ -818,8 +858,12 @@ class GameRepositoryImpl
             // (a API appdetails parou de retornar URLs de vídeo para jogos mais novos)
             val storeMedia = runCatching { fetchSteamStorePage(gameId, steamAppId) }.getOrNull()
             if (storeMedia != null && (storeMedia.screenshots.isNotEmpty() || storeMedia.trailers.isNotEmpty())) {
-                Timber.d("fetchSteamMedia appId=%d via StorePage screenshots=%d trailers=%d",
-                    steamAppId, storeMedia.screenshots.size, storeMedia.trailers.size)
+                Timber.d(
+                    "fetchSteamMedia appId=%d via StorePage screenshots=%d trailers=%d",
+                    steamAppId,
+                    storeMedia.screenshots.size,
+                    storeMedia.trailers.size,
+                )
                 return storeMedia
             }
             // Fallback: screenshots do appdetails já buscado acima (sem nova requisição)
@@ -829,7 +873,10 @@ class GameRepositoryImpl
             return runCatching { fetchSteamAppDetailsScreenshots(gameId, steamAppId) }.getOrNull()
         }
 
-        private suspend fun fetchSteamStorePage(gameId: String, steamAppId: Int): GameMedia? {
+        private suspend fun fetchSteamStorePage(
+            gameId: String,
+            steamAppId: Int,
+        ): GameMedia? {
             val responseBody = steamStoreApiService.getAppStorePage(steamAppId)
             val html = responseBody.use { body ->
                 val source = body.source()
@@ -857,24 +904,28 @@ class GameRepositoryImpl
             }.getOrNull() ?: return null
 
             // Screenshots: campo `full` = 1920x1080, primeiros 8 (ordem da loja)
-            val screenshots = props["screenshots"]?.jsonArray
+            val screenshots = props["screenshots"]
+                ?.jsonArray
                 ?.take(8)
                 ?.mapNotNull { it.jsonObject["full"]?.jsonPrimitive?.contentOrNull }
                 ?: emptyList()
 
             // Trailers: dashManifests[last] = DASH h264 (.mpd), suportado pelo ExoPlayer
-            val trailers = props["trailers"]?.jsonArray
+            val trailers = props["trailers"]
+                ?.jsonArray
                 ?.mapNotNull { t ->
                     val obj = t.jsonObject
-                    val dashUrl = obj["dashManifests"]?.jsonArray
-                        ?.lastOrNull()?.jsonPrimitive?.contentOrNull
+                    val dashUrl = obj["dashManifests"]
+                        ?.jsonArray
+                        ?.lastOrNull()
+                        ?.jsonPrimitive
+                        ?.contentOrNull
                         ?: return@mapNotNull null
                     val thumbnail = obj["thumbnail"]?.jsonPrimitive?.contentOrNull
                         ?: return@mapNotNull null
                     val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: ""
                     GameTrailer(name = title, thumbnailUrl = thumbnail, mp4Url = dashUrl)
-                }
-                ?.take(2)
+                }?.take(2)
                 ?: emptyList()
 
             Timber.d("fetchSteamStorePage appId=%d screenshots=%d trailers=%d", steamAppId, screenshots.size, trailers.size)
@@ -883,15 +934,20 @@ class GameRepositoryImpl
 
             val entity = gameDao.getById(gameId)
             if (entity != null) {
-                gameDao.upsert(entity.copy(
-                    screenshotUrls = json.encodeToString(screenshots),
-                    trailers = json.encodeToString(trailers.map { it.toJson() }),
-                ))
+                gameDao.upsert(
+                    entity.copy(
+                        screenshotUrls = json.encodeToString(screenshots),
+                        trailers = json.encodeToString(trailers.map { it.toJson() }),
+                    ),
+                )
             }
             return GameMedia(screenshots = screenshots, trailers = trailers)
         }
 
-        private suspend fun fetchSteamAppDetailsScreenshots(gameId: String, steamAppId: Int): GameMedia? {
+        private suspend fun fetchSteamAppDetailsScreenshots(
+            gameId: String,
+            steamAppId: Int,
+        ): GameMedia? {
             val response = steamStoreApiService.getAppDetails(appIds = steamAppId.toString())
             val data = response[steamAppId.toString()]?.takeIf { it.success }?.data ?: return null
             return fetchSteamAppDetailsScreenshotsFromData(gameId, steamAppId, data)
@@ -902,7 +958,10 @@ class GameRepositoryImpl
             steamAppId: Int,
             data: SteamAppDetailsDataDto,
         ): GameMedia? {
-            val screenshots = data.screenshots.sortedByDescending { it.id }.take(8).map { it.pathFull }
+            val screenshots = data.screenshots
+                .sortedByDescending { it.id }
+                .take(8)
+                .map { it.pathFull }
             if (screenshots.isEmpty()) return null
             val entity = gameDao.getById(gameId)
             if (entity != null) {
@@ -912,9 +971,12 @@ class GameRepositoryImpl
             return GameMedia(screenshots = screenshots, trailers = emptyList())
         }
 
-        private suspend fun fetchRawgScreenshots(gameId: String, title: String): List<String> {
-            val rawgKey = apiKeyDataStore.getRawgKey().first() ?: return emptyList()
+        private suspend fun fetchRawgScreenshots(
+            gameId: String,
+            title: String,
+        ): List<String> {
             return try {
+                val rawgKey = try { apiKeyDataStore.getRawgKey().first() } catch (_: java.io.IOException) { null } ?: return emptyList()
                 val entity = gameDao.getById(gameId)
                 val rawgId =
                     entity?.rawgId ?: run {
@@ -924,7 +986,9 @@ class GameRepositoryImpl
                             if (entity != null) {
                                 val rawgDate = if (entity.releaseDate == null) {
                                     firstResult.released?.let { parseItadReleaseDate(it) }
-                                } else null
+                                } else {
+                                    null
+                                }
                                 gameDao.upsert(entity.copy(rawgId = foundId, releaseDate = rawgDate ?: entity.releaseDate))
                             }
                         }
@@ -942,7 +1006,7 @@ class GameRepositoryImpl
         }
 
         override fun getDeals(filter: DealsFilter): Flow<PagingData<Deal>> = Pager(
-            config = PagingConfig(pageSize = 20, enablePlaceholders = false),
+            config = PagingConfig(pageSize = 20, prefetchDistance = 5, maxSize = 200, enablePlaceholders = false),
             pagingSourceFactory = {
                 if (filter.sortBy == "trending") {
                     PopularDealsPagingSource(
@@ -1154,28 +1218,28 @@ class GameRepositoryImpl
             // Adquire lock antes de fazer fetch: evita que múltiplos coroutines concorrentes
             // em cache-miss façam N requisições simultâneas à API (request stampede).
             return storesMutex.withLock {
-            // Double-check dentro do lock: outro coroutine pode ter populado o cache.
-            cachedStores?.let { (stores, cachedAt) ->
-                if (now - cachedAt < GAME_TTL_MS) return@withLock stores
-            }
-            try {
-                val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
-                val stores =
-                    with(ItadMapper) {
-                        itadApiService
-                            .getShops()
-                            .map { it.toDomain() }
-                            .filter { store ->
-                                // Usa variante por nome — sem DRM info no seletor de lojas.
-                                isStoreNameAllowed(store.name, disabledStores)
-                            }
-                    }
-                cachedStores = stores to now
-                stores
-            } catch (e: Exception) {
-                Timber.e(e, "getStores failed")
-                cachedStores?.first ?: emptyList()
-            }
+                // Double-check dentro do lock: outro coroutine pode ter populado o cache.
+                cachedStores?.let { (stores, cachedAt) ->
+                    if (now - cachedAt < GAME_TTL_MS) return@withLock stores
+                }
+                try {
+                    val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+                    val stores =
+                        with(ItadMapper) {
+                            itadApiService
+                                .getShops()
+                                .map { it.toDomain() }
+                                .filter { store ->
+                                    // Usa variante por nome — sem DRM info no seletor de lojas.
+                                    isStoreNameAllowed(store.name, disabledStores)
+                                }
+                        }
+                    cachedStores = stores to now
+                    stores
+                } catch (e: Exception) {
+                    Timber.e(e, "getStores failed")
+                    cachedStores?.first ?: emptyList()
+                }
             }
         }
 
@@ -1237,7 +1301,7 @@ class GameRepositoryImpl
                                     gameTitle = titleMap[priceDto.id] ?: "",
                                     shopId = deal.shop.id,
                                     shopName = deal.shop.name,
-                                    voucher = deal.voucher!!,
+                                    voucher = deal.voucher.orEmpty(),
                                     cut = deal.cut,
                                     priceAmount = deal.price.amount,
                                     currency = deal.price.currency,
@@ -1262,8 +1326,8 @@ class GameRepositoryImpl
                         val coupons =
                             shopEntries
                                 .groupBy { it.voucher }
-                                .map { (code, codeEntries) ->
-                                    val best = codeEntries.maxByOrNull { it.cut }!!
+                                .mapNotNull { (code, codeEntries) ->
+                                    val best = codeEntries.maxByOrNull { it.cut } ?: return@mapNotNull null
                                     Coupon(
                                         code = code,
                                         gameTitle = best.gameTitle,
@@ -1386,9 +1450,9 @@ class GameRepositoryImpl
             // 1. Try to resolve covers from local DB cache (no network)
             val cachedCovers = mutableMapOf<String, String>()
             for (deal in missing) {
-                val cached = gameDao.getById(deal.id)
-                if (!cached?.coverUrl.isNullOrBlank()) {
-                    cachedCovers[deal.id] = cached!!.coverUrl!!
+                val cachedCover = gameDao.getById(deal.id)?.coverUrl
+                if (!cachedCover.isNullOrBlank()) {
+                    cachedCovers[deal.id] = cachedCover
                 }
             }
 
@@ -1437,7 +1501,7 @@ class GameRepositoryImpl
                         .toMap()
                 }
 
-            val allCovers = cachedCovers + fetchedCovers.filterValues { it != null }.mapValues { it.value!! }
+            val allCovers = cachedCovers + fetchedCovers.mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
 
             return deals.map { deal ->
                 val cover = allCovers[deal.id]
@@ -1448,12 +1512,11 @@ class GameRepositoryImpl
         // ── Helpers ───────────────────────────────────────────────────────────────
 
         // Delega para isShopAllowed centralizado em StoreFilterUtil.
-        private fun ItadDealDto.isSteamNonEpic(disabledStores: Set<String> = emptySet()): Boolean =
-            isShopAllowed(
-                shopName = deal.shop.name,
-                drmName = deal.drm.firstOrNull()?.name ?: "",
-                disabledStores = disabledStores,
-            )
+        private fun ItadDealDto.isSteamNonEpic(disabledStores: Set<String> = emptySet()): Boolean = isShopAllowed(
+            shopName = deal.shop.name,
+            drmName = deal.drm.firstOrNull()?.name ?: "",
+            disabledStores = disabledStores,
+        )
 
         private fun isCacheExpired(
             cachedAt: Long,
@@ -1584,18 +1647,22 @@ class GameRepositoryImpl
             steamText = steamText,
             steamReviewCount = steamReviewCount,
             steamCategories = runCatching {
-                json.decodeFromString<List<SteamCategoryJson>>(steamCategories)
+                json
+                    .decodeFromString<List<SteamCategoryJson>>(steamCategories)
                     .map { SteamCategory(it.id, it.description) }
             }.getOrDefault(emptyList()),
             achievementsHighlight = if (achievementsTotal > 0) {
                 AchievementsHighlight(
                     total = achievementsTotal,
                     highlighted = runCatching {
-                        json.decodeFromString<List<AchievementHighlightedJson>>(achievementsHighlighted)
+                        json
+                            .decodeFromString<List<AchievementHighlightedJson>>(achievementsHighlighted)
                             .map { HighlightedAchievement(it.name, it.iconUrl) }
                     }.getOrDefault(emptyList()),
                 )
-            } else null,
+            } else {
+                null
+            },
             screenshotUrls = runCatching { json.decodeFromString<List<String>>(screenshotUrls) }.getOrDefault(emptyList()),
             trailers = runCatching {
                 json.decodeFromString<List<GameTrailerJson>>(trailers).map { it.toDomain() }
@@ -1604,27 +1671,33 @@ class GameRepositoryImpl
             igdbId = igdbId,
         )
 
-        private fun extractRequirementText(raw: String?): String? =
-            raw?.takeIf { it.isNotEmpty() }
-                ?.let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim() }
-                // Steam inclui o nome da seção como primeira linha (ex: "Mínimos:" / "Recomendados:").
-                // Remove-a para evitar repetição com o título do bloco na UI.
-                ?.let { text ->
-                    val lines = text.lines()
-                    val firstLine = lines.firstOrNull()?.trim() ?: return@let text
-                    if (firstLine.endsWith(":") && firstLine.length < 30) {
-                        lines.drop(1).joinToString("\n").trim()
-                    } else text
+        private fun extractRequirementText(raw: String?): String? = raw
+            ?.takeIf { it.isNotEmpty() }
+            ?.let {
+                android.text.Html
+                    .fromHtml(it, android.text.Html.FROM_HTML_MODE_COMPACT)
+                    .toString()
+                    .trim()
+            }
+            // Steam inclui o nome da seção como primeira linha (ex: "Mínimos:" / "Recomendados:").
+            // Remove-a para evitar repetição com o título do bloco na UI.
+            ?.let { text ->
+                val lines = text.lines()
+                val firstLine = lines.firstOrNull()?.trim() ?: return@let text
+                if (firstLine.endsWith(":") && firstLine.length < 30) {
+                    lines.drop(1).joinToString("\n").trim()
+                } else {
+                    text
                 }
-                ?.takeIf { it.isNotEmpty() }
+            }?.takeIf { it.isNotEmpty() }
 
         private fun steamScoreText(score: Int): String = when {
-            score >= 95 -> "Extremamente positivas"      // 95–100%
-            score >= 80 -> "Muito positivas"             // 80–94%
-            score >= 70 -> "Ligeiramente positivas"      // 70–79%
-            score >= 40 -> "Mistas"                      // 40–69%
-            score >= 20 -> "Ligeiramente negativas"      // 20–39%
-            score >= 0  -> "Muito negativas"             // 0–19%
+            score >= 95 -> "Extremamente positivas" // 95–100%
+            score >= 80 -> "Muito positivas" // 80–94%
+            score >= 70 -> "Ligeiramente positivas" // 70–79%
+            score >= 40 -> "Mistas" // 40–69%
+            score >= 20 -> "Ligeiramente negativas" // 20–39%
+            score >= 0 -> "Muito negativas" // 0–19%
             else -> "Sem avaliações"
         }
 
@@ -1633,9 +1706,13 @@ class GameRepositoryImpl
         private fun parseItadReleaseDate(raw: String?): Long? {
             if (raw.isNullOrBlank()) return null
             val parsed = runCatching {
-                java.time.OffsetDateTime.parse(raw).toInstant().toEpochMilli()
+                java.time.OffsetDateTime
+                    .parse(raw)
+                    .toInstant()
+                    .toEpochMilli()
             }.recoverCatching {
-                java.time.LocalDate.parse(raw)
+                java.time.LocalDate
+                    .parse(raw)
                     .atStartOfDay(java.time.ZoneOffset.UTC)
                     .toInstant()
                     .toEpochMilli()

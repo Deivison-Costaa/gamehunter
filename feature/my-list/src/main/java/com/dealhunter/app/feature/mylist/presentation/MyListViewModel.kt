@@ -79,47 +79,60 @@ class MyListViewModel
 
         private fun observeViewMode() {
             viewModelScope.launch {
-                userPreferences.getMyListViewMode().collect { mode ->
-                    _uiState.update { it.copy(viewMode = ViewMode.valueOf(mode)) }
-                }
+                userPreferences
+                    .getMyListViewMode()
+                    .catch { Timber.e(it, "MyListViewModel: erro ao observar viewMode") }
+                    .collect { mode ->
+                        val viewMode = runCatching { ViewMode.valueOf(mode) }.getOrDefault(ViewMode.GRID)
+                        _uiState.update { it.copy(viewMode = viewMode) }
+                    }
             }
         }
 
         private fun observeKeyshopEnabled() {
             viewModelScope.launch {
-                userPreferences.getKeyshopEnabled().collect { enabled ->
-                    _uiState.update { state ->
-                        state.copy(
-                            keyshopEnabled = enabled,
-                            games = sortGames(state.games, state.sortField, state.sortDirection, enabled),
-                        )
+                userPreferences
+                    .getKeyshopEnabled()
+                    .catch { Timber.e(it, "MyListViewModel: erro ao observar keyshopEnabled") }
+                    .collect { enabled ->
+                        _uiState.update { state ->
+                            state.copy(
+                                keyshopEnabled = enabled,
+                                games = sortGames(state.games, state.sortField, state.sortDirection, enabled),
+                            )
+                        }
                     }
-                }
             }
         }
 
         private fun observeSort() {
             viewModelScope.launch {
-                userPreferences.getMyListSortField().collect { field ->
-                    val sortField = runCatching { SortField.valueOf(field) }.getOrDefault(SortField.DISCOUNT)
-                    _uiState.update { state ->
-                        state.copy(
-                            sortField = sortField,
-                            games = sortGames(state.games, sortField, state.sortDirection, state.keyshopEnabled),
-                        )
+                userPreferences
+                    .getMyListSortField()
+                    .catch { Timber.e(it, "MyListViewModel: erro ao observar sortField") }
+                    .collect { field ->
+                        val sortField = runCatching { SortField.valueOf(field) }.getOrDefault(SortField.DISCOUNT)
+                        _uiState.update { state ->
+                            state.copy(
+                                sortField = sortField,
+                                games = sortGames(state.games, sortField, state.sortDirection, state.keyshopEnabled),
+                            )
+                        }
                     }
-                }
             }
             viewModelScope.launch {
-                userPreferences.getMyListSortDirection().collect { direction ->
-                    val sortDirection = runCatching { SortDirection.valueOf(direction) }.getOrDefault(SortDirection.DESCENDING)
-                    _uiState.update { state ->
-                        state.copy(
-                            sortDirection = sortDirection,
-                            games = sortGames(state.games, state.sortField, sortDirection, state.keyshopEnabled),
-                        )
+                userPreferences
+                    .getMyListSortDirection()
+                    .catch { Timber.e(it, "MyListViewModel: erro ao observar sortDirection") }
+                    .collect { direction ->
+                        val sortDirection = runCatching { SortDirection.valueOf(direction) }.getOrDefault(SortDirection.DESCENDING)
+                        _uiState.update { state ->
+                            state.copy(
+                                sortDirection = sortDirection,
+                                games = sortGames(state.games, state.sortField, sortDirection, state.keyshopEnabled),
+                            )
+                        }
                     }
-                }
             }
         }
 
@@ -334,7 +347,8 @@ class MyListViewModel
                     SortField.DISCOUNT ->
                         compareBy { game ->
                             val cheapestStore = game.prices.minByOrNull { it.current }
-                            val currencyOk = cheapestStore == null || game.keyshopCurrency == null ||
+                            val currencyOk = cheapestStore == null ||
+                                game.keyshopCurrency == null ||
                                 game.keyshopCurrency == cheapestStore.currency
                             val kp = game.keyshopPrice?.takeIf {
                                 keyshopEnabled && !game.ignoreKeyshopFromBestPrice && currencyOk
@@ -349,7 +363,8 @@ class MyListViewModel
                     SortField.PRICE ->
                         compareBy { game ->
                             val cheapestStore = game.prices.minByOrNull { it.current }
-                            val currencyOk = cheapestStore == null || game.keyshopCurrency == null ||
+                            val currencyOk = cheapestStore == null ||
+                                game.keyshopCurrency == null ||
                                 game.keyshopCurrency == cheapestStore.currency
                             val kp = game.keyshopPrice?.takeIf {
                                 keyshopEnabled && !game.ignoreKeyshopFromBestPrice && currencyOk
