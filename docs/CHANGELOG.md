@@ -13,6 +13,53 @@
 
 ---
 
+## [v1.25.3] — 2026-05-22
+
+### Adicionado
+- **Shimmer na aba Deals:** substituído o `CircularProgressIndicator` em branco pelo `GameCardSkeleton` (6 cards em grid / 5 em lista) durante o carregamento inicial — percepção de velocidade imediata enquanto a primeira página de deals é buscada
+
+### Performance
+- **`DealsPagingSource` — ATL em paralelo:** `getHistoryLow` (ITAD) agora inicia em paralelo com `enrichWithKeyshop` via `coroutineScope { async {} }`, ocultando até ~250ms de latência de rede por página
+- **Batch de queries Room:** `GameDao.getByIds(List<String>)` adicionado; `DealsPagingSource` e `PopularDealsPagingSource` substituem N chamadas sequenciais `getById` por 1 query em lote
+- **`getGameInfo` paralelo para steamAppId:** fallback de lookup de steamAppId para jogos ausentes do cache usa `async/awaitAll` em vez de loop sequencial (até 10× mais rápido para caches frias)
+- **Prefs cacheadas por instância de PagingSource:** `keyshopEnabled`, `ignoredKeyshopGameIds` e `ggDealsKey` são lidos do DataStore uma única vez por PagingSource (não por página), via `ensurePrefsLoaded()`
+- **Covers em lote no `PopularDealsPagingSource`:** loop N × `getById` para enriquecimento de capas substituído por `getByIds` batch
+
+### Corrigido
+- **`ApiKeyProviderImpl.safeFirst`:** corrigido para relançar `CancellationException` (structured concurrency) e capturar todos os outros `Exception` incluindo `CorruptionException` — versão anterior capturava apenas `IOException`, deixando DataStore corrompida propagar uncaught
+- **`ZoomableDescriptionImage`:** cap de decodificação aumentado de 1600×1600 para **2400×2400** — reduz o fator de upscaling a 5× zoom de 3.4× para 2.25×, melhorando a nitidez ao fazer pinch-zoom em screenshots de descrição
+
+---
+
+## [v1.25.2] — 2026-05-22
+
+### Corrigido
+- **Hardening anti-crash em `MainActivity.onStart`:** leitura de DataStore (`isPushEnabled().first()`) agora envolve em `runCatching` — mesmo padrão aplicado em `GameDetailViewModel` no v1.25.1; uma `CorruptionException` na abertura do app não mais derruba a Activity
+- **`MyListViewModel`:** adicionado `.catch{}` nos 4 flows DataStore (`observeViewMode`, `observeKeyshopEnabled`, `observeSort` ×2) e `runCatching` no `ViewMode.valueOf` — corrupção de preferência não mata a tela silenciosamente
+- **`ApiKeyProviderImpl`:** todas as 6 leituras `.first()` de DataStore agora retornam `null` em caso de falha (`runCatching`) em vez de propagar `IOException` para interceptors OkHttp
+- **`GameRepositoryImpl.fetchRawgScreenshots`:** `.first()` movido para dentro do `try/catch` que já protegia o restante do fluxo
+- **`BestOfferResolver`:** removidos 2 `!!` desnecessários; smart cast cobre o branch `useKeyshop`
+- **`PopularDealsPagingSource`:** substituída cadeia `cached!!.coverUrl!!` por safe call — à prova de refatorações futuras na guarda
+
+### Performance / cache de memória
+- **Coil 3 `ImageLoader` customizado:** `DealHunterApp` implementa `SingletonImageLoader.Factory` com cache de memória cap em **20% do heap** (vs 25% default) e cache em disco de **100 MB** — reduz pressão em devices com pouca RAM
+- **`ZoomableDescriptionImage`:** screenshots Steam grandes (até 3840×2160) são downsampleadas para 1600×1600 antes da decodificação — elimina vetor de OOM em visualizador de imagens da descrição
+- **`Pager` de busca e deals:** adicionado `maxSize = 200` — scroll profundo não retém mais todas as páginas em memória
+- **Caches in-memory de Twitch / SteamPlayers / ProtonDB:** `ConcurrentHashMap` substituído por `LruCache(maxSize = 100)` — entradas frias são evictadas automaticamente em sessões longas
+
+---
+
+## [v1.25.1] — 2026-05-22
+
+### Adicionado
+- **Infra de diagnóstico de crash:** `CrashReporter` global instala `Thread.setDefaultUncaughtExceptionHandler` que persiste o stack trace (timestamp, versão, device, thread, trace completo) em `filesDir/crash_log.txt`, mantendo os últimos 5 crashes; expõe `FileProvider` para compartilhar o log
+- **Card "Diagnóstico" em Configurações:** exibe se há log de crash, com botões "Ver", "Compartilhar" (via `Intent.ACTION_SEND`) e "Limpar". Quando vazio, indica explicitamente que nenhum crash foi registrado
+
+### Corrigido
+- **Hardening do fluxo de detalhe de jogo (potencial crash ao selecionar jogo na busca):** removidos `!!` (non-null assertions) inseguros em `GameRepositoryImpl` (preço keyshop, vouchers, agrupamento de cupons, enriquecimento de capas) e `GameDetailScreen` (cópia de cupom). Adicionado `.catch{}` ao flow `getSavedGames` em `GameDetailViewModel.checkIfSaved` e try/catch interno no `_dlcNavEvent.collect` — uma falha pontual de IO/DB não derruba mais a tela inteira
+
+---
+
 ## [v1.25.0] — 2026-05-17
 
 ### Adicionado
