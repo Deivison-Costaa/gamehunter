@@ -120,7 +120,8 @@ fun DealHunterNavGraph(
                     navDeepLink { uriPattern = "${DEEP_LINK_BASE}price-alert/{gameId}" },
                 ),
         ) { backStackEntry ->
-            val gameId = backStackEntry.arguments?.getString("gameId")
+            val gameId = backStackEntry.arguments
+                ?.getString("gameId")
                 ?.takeIf { it.isNotBlank() && it != "null" }
                 ?: return@composable
             GameDetailScreen(

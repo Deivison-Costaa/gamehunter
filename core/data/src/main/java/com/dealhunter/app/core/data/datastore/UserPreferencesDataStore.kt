@@ -7,8 +7,8 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import com.dealhunter.app.core.data.util.ExcludedStoreKeys
 import androidx.datastore.preferences.preferencesDataStore
+import com.dealhunter.app.core.data.util.ExcludedStoreKeys
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -145,8 +145,7 @@ class UserPreferencesDataStore
 
         // Controle individual de lojas — cada elemento do Set é uma chave de loja desativada
         // (ver ExcludedStoreKeys). Default: Set vazio = todas as lojas visíveis (opt-out).
-        fun getDisabledStores(): Flow<Set<String>> =
-            dataStore.data.map { it[Keys.DISABLED_STORES] ?: emptySet() }
+        fun getDisabledStores(): Flow<Set<String>> = dataStore.data.map { it[Keys.DISABLED_STORES] ?: emptySet() }
 
         suspend fun setStoreDisabled(
             storeKey: String,

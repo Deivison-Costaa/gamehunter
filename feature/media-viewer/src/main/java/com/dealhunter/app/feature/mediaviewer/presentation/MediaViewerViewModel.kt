@@ -14,8 +14,13 @@ import timber.log.Timber
 import javax.inject.Inject
 
 sealed interface MediaViewerItem {
-    data class Image(val url: String) : MediaViewerItem
-    data class Trailer(val trailer: GameTrailer) : MediaViewerItem
+    data class Image(
+        val url: String,
+    ) : MediaViewerItem
+
+    data class Trailer(
+        val trailer: GameTrailer,
+    ) : MediaViewerItem
 }
 
 data class MediaViewerUiState(

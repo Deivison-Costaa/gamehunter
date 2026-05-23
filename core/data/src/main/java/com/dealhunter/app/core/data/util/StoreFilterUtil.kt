@@ -27,14 +27,18 @@ object ExcludedStoreKeys {
  * @param disabledStores Set de chaves de lojas **desativadas** pelo usuário.
  *   Set vazio = todas as lojas visíveis (comportamento padrão).
  */
-fun isStoreNameAllowed(storeName: String, disabledStores: Set<String>): Boolean {
+fun isStoreNameAllowed(
+    storeName: String,
+    disabledStores: Set<String>,
+): Boolean {
     val name = storeName.lowercase()
     if (name.contains("zoom")) return false
     if (name.contains("epic")) return ExcludedStoreKeys.EPIC !in disabledStores
     if (name.contains("gog")) return ExcludedStoreKeys.GOG !in disabledStores
     if (name.contains("ubisoft") || name.contains("uplay")) return ExcludedStoreKeys.UBISOFT !in disabledStores
-    if (name.contains("ea app") || name.contains("ea store") || name.contains("origin"))
+    if (name.contains("ea app") || name.contains("ea store") || name.contains("origin")) {
         return ExcludedStoreKeys.EA !in disabledStores
+    }
     if (name.contains("blizzard") || name.contains("battle.net")) return ExcludedStoreKeys.BLIZZARD !in disabledStores
     if (name.contains("microsoft") || name.contains("xbox")) return ExcludedStoreKeys.MICROSOFT !in disabledStores
     return true
@@ -75,21 +79,30 @@ fun isShopAllowed(
     // DRM não-Steam: critério primário = nome do DRM; fallback = nome da loja.
     val drm = drmName.lowercase()
 
-    if (drm.contains("gog") || drm.contains("galaxy") || name.contains("gog"))
+    if (drm.contains("gog") || drm.contains("galaxy") || name.contains("gog")) {
         return ExcludedStoreKeys.GOG !in disabledStores
+    }
 
-    if (drm.contains("ubisoft") || drm.contains("uplay") || name.contains("ubisoft"))
+    if (drm.contains("ubisoft") || drm.contains("uplay") || name.contains("ubisoft")) {
         return ExcludedStoreKeys.UBISOFT !in disabledStores
+    }
 
-    if (drm.contains("ea") || drm.contains("origin") ||
-        name.contains("ea app") || name.contains("ea store") || name.contains("origin")
-    ) return ExcludedStoreKeys.EA !in disabledStores
+    if (drm.contains("ea") ||
+        drm.contains("origin") ||
+        name.contains("ea app") ||
+        name.contains("ea store") ||
+        name.contains("origin")
+    ) {
+        return ExcludedStoreKeys.EA !in disabledStores
+    }
 
-    if (drm.contains("blizzard") || drm.contains("battle") || name.contains("blizzard"))
+    if (drm.contains("blizzard") || drm.contains("battle") || name.contains("blizzard")) {
         return ExcludedStoreKeys.BLIZZARD !in disabledStores
+    }
 
-    if (drm.contains("xbox") || drm.contains("microsoft") || name.contains("microsoft"))
+    if (drm.contains("xbox") || drm.contains("microsoft") || name.contains("microsoft")) {
         return ExcludedStoreKeys.MICROSOFT !in disabledStores
+    }
 
     // DRM de plataforma desconhecida (Humble, itch.io, etc.) → permitido por padrão.
     return true

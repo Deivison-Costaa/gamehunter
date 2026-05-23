@@ -8,9 +8,9 @@ import com.dealhunter.app.core.domain.model.UiState
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.repository.GameRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,7 +47,8 @@ class HomeViewModel
 
         private fun observeApiKeyStatus() {
             viewModelScope.launch {
-                apiKeyRepository.isItadConfigured()
+                apiKeyRepository
+                    .isItadConfigured()
                     .catch { Timber.e(it, "HomeViewModel: erro ao observar API key") }
                     .collect { configured ->
                         _uiState.update { it.copy(isItadConfigured = configured) }
@@ -65,12 +66,16 @@ class HomeViewModel
 
         private fun observeKeyshopPreferences() {
             viewModelScope.launch {
-                userPreferences.getKeyshopEnabled().drop(1)
+                userPreferences
+                    .getKeyshopEnabled()
+                    .drop(1)
                     .catch { Timber.e(it, "HomeViewModel: erro ao observar keyshop") }
                     .collect { loadContent() }
             }
             viewModelScope.launch {
-                userPreferences.getIgnoredKeyshopGameIds().drop(1)
+                userPreferences
+                    .getIgnoredKeyshopGameIds()
+                    .drop(1)
                     .catch { Timber.e(it, "HomeViewModel: erro ao observar ignoredKeyshop") }
                     .collect { loadContent() }
             }

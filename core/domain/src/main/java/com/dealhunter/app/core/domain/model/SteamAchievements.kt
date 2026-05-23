@@ -10,11 +10,16 @@ data class AchievementsHighlight(
 )
 
 @Immutable
-data class HighlightedAchievement(val name: String, val iconUrl: String)
+data class HighlightedAchievement(
+    val name: String,
+    val iconUrl: String,
+)
 
 /** Lista completa de conquistas, efêmera (GetSchemaForGame). */
 @Immutable
-data class SteamAchievements(val items: List<SteamAchievement>)
+data class SteamAchievements(
+    val items: List<SteamAchievement>,
+)
 
 @Immutable
 data class SteamAchievement(

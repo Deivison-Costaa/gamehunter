@@ -44,11 +44,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
@@ -56,11 +56,11 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import timber.log.Timber
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import kotlinx.coroutines.delay
+import timber.log.Timber
 
 @Composable
 fun MediaViewerScreen(
@@ -194,8 +194,7 @@ fun MediaViewerScreen(
                             .background(
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                                 shape = CircleShape,
-                            )
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            ).padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
                             text = "Trailer",
@@ -266,14 +265,14 @@ private fun ZoomableImage(
                         }
                     } while (event.changes.any { it.pressed })
                 }
-            }
-            .pointerInput("tap") {
+            }.pointerInput("tap") {
                 detectTapGestures(onTap = { onTap() })
             },
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
+            model = ImageRequest
+                .Builder(LocalContext.current)
                 .data(url)
                 .crossfade(true)
                 .build(),

@@ -3,8 +3,12 @@ package com.dealhunter.app.core.domain.repository
 import com.dealhunter.app.core.domain.model.HltbTimes
 
 sealed interface HltbLookupResult {
-    data class Found(val times: HltbTimes) : HltbLookupResult
+    data class Found(
+        val times: HltbTimes,
+    ) : HltbLookupResult
+
     data object NoMatch : HltbLookupResult
+
     data object Error : HltbLookupResult
 }
 

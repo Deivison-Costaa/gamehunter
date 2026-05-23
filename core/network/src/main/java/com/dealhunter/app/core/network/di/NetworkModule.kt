@@ -59,11 +59,10 @@ object NetworkModule {
      * **0 (infinito)** para callTimeout — pode pendurar requests por minutos em
      * redes ruins. Aplicado a todos os clientes.
      */
-    private fun OkHttpClient.Builder.withDefaultTimeouts(): OkHttpClient.Builder =
-        connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
-            .readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS)
-            .writeTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS)
-            .callTimeout(CALL_TIMEOUT_S, TimeUnit.SECONDS)
+    private fun OkHttpClient.Builder.withDefaultTimeouts(): OkHttpClient.Builder = connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
+        .readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS)
+        .writeTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS)
+        .callTimeout(CALL_TIMEOUT_S, TimeUnit.SECONDS)
 
     /**
      * Logging interceptor:
@@ -71,6 +70,7 @@ object NetworkModule {
      *  - Em debug: BASIC, mas com query params sensíveis e headers de auth redacted —
      *    URLs ITAD/GG.deals incluem `?key=<API_KEY>` que iriam para logcat/bug reports.
      */
+
     /**
      * Em release: NONE (sem custo de serialização e sem risco de vazar dados em logs).
      * Em debug: BASIC com headers sensíveis redacted. Query params com API keys ainda
@@ -267,12 +267,13 @@ object NetworkModule {
         // (ex: The Witcher 3) redirecionam para a página de verificação de idade e o
         // gamehighlight_desktopcarousel com trailers não é encontrado no HTML.
         .addInterceptor { chain ->
-            val request = chain.request().newBuilder()
+            val request = chain
+                .request()
+                .newBuilder()
                 .addHeader("Cookie", "birthtime=628502401; wants_mature_content=1")
                 .build()
             chain.proceed(request)
-        }
-        .build()
+        }.build()
 
     @Provides
     @Singleton

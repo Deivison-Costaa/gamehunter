@@ -119,7 +119,7 @@ fun AchievementsBottomSheet(
                                     iconUrl = ach.iconUrl,
                                     iconGrayUrl = "",
                                     hidden = false,
-                                )
+                                ),
                             ) { expandedImageUrl = it }
                             HorizontalDivider(
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
@@ -146,7 +146,10 @@ fun AchievementsBottomSheet(
 }
 
 @Composable
-private fun AchievementImageDialog(url: String, onDismiss: () -> Unit) {
+private fun AchievementImageDialog(
+    url: String,
+    onDismiss: () -> Unit,
+) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
 
@@ -166,7 +169,8 @@ private fun AchievementImageDialog(url: String, onDismiss: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             SubcomposeAsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
+                model = ImageRequest
+                    .Builder(LocalContext.current)
                     .data(url)
                     .crossfade(true)
                     .build(),
@@ -179,8 +183,7 @@ private fun AchievementImageDialog(url: String, onDismiss: () -> Unit) {
                         scaleY = scale,
                         translationX = offset.x,
                         translationY = offset.y,
-                    )
-                    .pointerInput(Unit) {
+                    ).pointerInput(Unit) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false)
                             do {
@@ -221,7 +224,10 @@ private fun AchievementsLoading() {
 }
 
 @Composable
-private fun AchievementItem(achievement: SteamAchievement, onImageClick: (String) -> Unit) {
+private fun AchievementItem(
+    achievement: SteamAchievement,
+    onImageClick: (String) -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -230,7 +236,8 @@ private fun AchievementItem(achievement: SteamAchievement, onImageClick: (String
     ) {
         if (achievement.iconUrl.isNotBlank()) {
             SubcomposeAsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
+                model = ImageRequest
+                    .Builder(LocalContext.current)
                     .data(achievement.iconUrl)
                     .crossfade(true)
                     .build(),
@@ -253,8 +260,11 @@ private fun AchievementItem(achievement: SteamAchievement, onImageClick: (String
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = if (achievement.hidden && achievement.displayName.isBlank()) "Conquista Oculta"
-                       else achievement.displayName,
+                text = if (achievement.hidden && achievement.displayName.isBlank()) {
+                    "Conquista Oculta"
+                } else {
+                    achievement.displayName
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,

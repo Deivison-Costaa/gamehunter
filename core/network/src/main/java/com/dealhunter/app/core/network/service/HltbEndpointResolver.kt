@@ -17,8 +17,9 @@ import timber.log.Timber
  * Fallback: `api/s/` — valor atual da lib Python de referência (howlongtobeatpy).
  * Invalidar com [invalidate] em resposta 403 para forçar redescoberta.
  */
-class HltbEndpointResolver(private val client: OkHttpClient) {
-
+class HltbEndpointResolver(
+    private val client: OkHttpClient,
+) {
     companion object {
         private const val BASE_URL = "https://howlongtobeat.com/"
         internal const val FALLBACK_PATH = "api/s/"
@@ -36,49 +37,51 @@ class HltbEndpointResolver(private val client: OkHttpClient) {
     @Volatile private var cachedPath: String? = null
     private val mutex = Mutex()
 
-    suspend fun resolve(): String =
-        cachedPath ?: mutex.withLock {
-            cachedPath ?: discoverPath().also { cachedPath = it }
-        }
+    suspend fun resolve(): String = cachedPath ?: mutex.withLock {
+        cachedPath ?: discoverPath().also { cachedPath = it }
+    }
 
     fun invalidate() {
         cachedPath = null
     }
 
-    private suspend fun discoverPath(): String =
-        withContext(Dispatchers.IO) {
-            try {
-                val homeHtml = fetchBlocking(BASE_URL) ?: return@withContext FALLBACK_PATH
+    private suspend fun discoverPath(): String = withContext(Dispatchers.IO) {
+        try {
+            val homeHtml = fetchBlocking(BASE_URL) ?: return@withContext FALLBACK_PATH
 
-                val chunkUrls =
-                    SCRIPT_SRC_REGEX
-                        .findAll(homeHtml)
-                        .map { BASE_URL.trimEnd('/') + it.groupValues[1] }
-                        .toList()
+            val chunkUrls =
+                SCRIPT_SRC_REGEX
+                    .findAll(homeHtml)
+                    .map { BASE_URL.trimEnd('/') + it.groupValues[1] }
+                    .toList()
 
-                for (chunkUrl in chunkUrls) {
-                    val js = fetchBlocking(chunkUrl) ?: continue
-                    val match = FETCH_PATH_REGEX.find(js) ?: continue
-                    val raw = match.groupValues[1]
-                    val path =
-                        raw.trimStart('/').let { if (it.endsWith('/')) it else "$it/" }
-                    if (path.startsWith("api/")) {
-                        Timber.d("HLTB: endpoint descoberto = %s", path)
-                        return@withContext path
-                    }
+            for (chunkUrl in chunkUrls) {
+                val js = fetchBlocking(chunkUrl) ?: continue
+                val match = FETCH_PATH_REGEX.find(js) ?: continue
+                val raw = match.groupValues[1]
+                val path =
+                    raw.trimStart('/').let { if (it.endsWith('/')) it else "$it/" }
+                if (path.startsWith("api/")) {
+                    Timber.d("HLTB: endpoint descoberto = %s", path)
+                    return@withContext path
                 }
-            } catch (e: Exception) {
-                Timber.w(e, "HLTB: falha na descoberta do endpoint, usando fallback")
             }
-            Timber.d("HLTB: usando endpoint fallback = %s", FALLBACK_PATH)
-            FALLBACK_PATH
+        } catch (e: Exception) {
+            Timber.w(e, "HLTB: falha na descoberta do endpoint, usando fallback")
         }
+        Timber.d("HLTB: usando endpoint fallback = %s", FALLBACK_PATH)
+        FALLBACK_PATH
+    }
 
-    private fun fetchBlocking(url: String): String? =
-        runCatching {
-            client
-                .newCall(Request.Builder().url(url).get().build())
-                .execute()
-                .use { resp -> if (resp.isSuccessful) resp.body?.string() else null }
-        }.getOrNull()
+    private fun fetchBlocking(url: String): String? = runCatching {
+        client
+            .newCall(
+                Request
+                    .Builder()
+                    .url(url)
+                    .get()
+                    .build(),
+            ).execute()
+            .use { resp -> if (resp.isSuccessful) resp.body?.string() else null }
+    }.getOrNull()
 }

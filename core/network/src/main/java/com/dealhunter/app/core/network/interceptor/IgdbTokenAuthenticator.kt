@@ -83,7 +83,8 @@ class IgdbTokenAuthenticator
                 lastRefreshAtMs.set(System.currentTimeMillis())
                 Timber.i("IgdbTokenAuthenticator: token renovado com sucesso")
 
-                response.request.newBuilder()
+                response.request
+                    .newBuilder()
                     .header("Authorization", "Bearer $newToken")
                     .build()
             } finally {
@@ -95,7 +96,8 @@ class IgdbTokenAuthenticator
             val currentToken = apiKeyProvider.getIgdbTokenSync() ?: return null
             val authHeader = response.request.header("Authorization")
             return if (authHeader != "Bearer $currentToken") {
-                response.request.newBuilder()
+                response.request
+                    .newBuilder()
                     .header("Authorization", "Bearer $currentToken")
                     .build()
             } else {

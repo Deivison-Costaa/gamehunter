@@ -40,11 +40,10 @@ class HltbRepositoryImpl
         @Volatile
         private var session: HltbInitDto? = null
 
-        override suspend fun getTimes(query: String): HltbTimes? =
-            when (val result = getTimesResult(query)) {
-                is HltbLookupResult.Found -> result.times
-                else -> null
-            }
+        override suspend fun getTimes(query: String): HltbTimes? = when (val result = getTimesResult(query)) {
+            is HltbLookupResult.Found -> result.times
+            else -> null
+        }
 
         override suspend fun getTimesResult(query: String): HltbLookupResult {
             val normalized = query.trim().lowercase()
@@ -107,17 +106,16 @@ class HltbRepositoryImpl
             )
         }
 
-        private suspend fun currentSession(): HltbInitDto =
-            session ?: sessionMutex.withLock {
-                session ?: run {
-                    val path = resolver.resolve()
-                    service
-                        .init(
-                            url = "${BASE_URL}${path}init",
-                            timestamp = System.currentTimeMillis(),
-                        ).also { session = it }
-                }
+        private suspend fun currentSession(): HltbInitDto = session ?: sessionMutex.withLock {
+            session ?: run {
+                val path = resolver.resolve()
+                service
+                    .init(
+                        url = "${BASE_URL}${path}init",
+                        timestamp = System.currentTimeMillis(),
+                    ).also { session = it }
             }
+        }
 
         // ── Match scoring ─────────────────────────────────────────────────────
 
@@ -175,24 +173,22 @@ class HltbRepositoryImpl
         }
     }
 
-private fun HltbTimes.toCacheEntity(queryNorm: String) =
-    HltbCacheEntity(
-        queryNorm = queryNorm,
-        matchedName = matchedName,
-        releaseYear = releaseYear,
-        mainHours = mainHours,
-        mainPlusHours = mainPlusHours,
-        completionistHours = completionistHours,
-        confidence = confidence,
-        fetchedAt = System.currentTimeMillis(),
-    )
+private fun HltbTimes.toCacheEntity(queryNorm: String) = HltbCacheEntity(
+    queryNorm = queryNorm,
+    matchedName = matchedName,
+    releaseYear = releaseYear,
+    mainHours = mainHours,
+    mainPlusHours = mainPlusHours,
+    completionistHours = completionistHours,
+    confidence = confidence,
+    fetchedAt = System.currentTimeMillis(),
+)
 
-private fun HltbCacheEntity.toDomain() =
-    HltbTimes(
-        matchedName = matchedName,
-        releaseYear = releaseYear,
-        mainHours = mainHours,
-        mainPlusHours = mainPlusHours,
-        completionistHours = completionistHours,
-        confidence = confidence,
-    )
+private fun HltbCacheEntity.toDomain() = HltbTimes(
+    matchedName = matchedName,
+    releaseYear = releaseYear,
+    mainHours = mainHours,
+    mainPlusHours = mainPlusHours,
+    completionistHours = completionistHours,
+    confidence = confidence,
+)

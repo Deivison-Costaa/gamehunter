@@ -3,9 +3,9 @@ package com.dealhunter.app.core.network.dto.steam
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 /** Top-level response from store.steampowered.com/api/appdetails — keyed by appid string */
 typealias SteamAppDetailsResponseDto = Map<String, SteamAppDetailsEntryDto>
@@ -116,7 +116,10 @@ data class SteamPackageAppDto(
 fun JsonElement?.extractRequirementString(key: String): String? {
     if (this == null) return null
     return try {
-        this.jsonObject[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() }
+        this.jsonObject[key]
+            ?.jsonPrimitive
+            ?.contentOrNull
+            ?.takeIf { it.isNotEmpty() }
     } catch (_: Exception) {
         null
     }

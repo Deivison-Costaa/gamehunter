@@ -9,7 +9,10 @@ import androidx.compose.ui.platform.UriHandler
  * Abre um URI e mostra um Toast caso nenhum app esteja disponível para tratá-lo
  * (ex: device sem navegador em emuladores ou ROMs muito limitadas).
  */
-fun UriHandler.openUriSafe(context: Context, uri: String) {
+fun UriHandler.openUriSafe(
+    context: Context,
+    uri: String,
+) {
     try {
         openUri(uri)
     } catch (_: ActivityNotFoundException) {
