@@ -66,16 +66,10 @@ object NetworkModule {
 
     /**
      * Logging interceptor:
-     *  - Em release: nível NONE (evita custo + vazamento).
-     *  - Em debug: BASIC, mas com query params sensíveis e headers de auth redacted —
-     *    URLs ITAD/GG.deals incluem `?key=<API_KEY>` que iriam para logcat/bug reports.
-     */
-
-    /**
-     * Em release: NONE (sem custo de serialização e sem risco de vazar dados em logs).
-     * Em debug: BASIC com headers sensíveis redacted. Query params com API keys ainda
-     * aparecem em debug — aceitável em desenvolvimento. Em release, como o nível é NONE,
-     * nenhuma URL é logada.
+     *  - Em release: nível NONE (sem custo de serialização e sem risco de vazar dados em logs).
+     *  - Em debug: BASIC com headers sensíveis redacted. Query params com API keys ainda
+     *    aparecem em debug — aceitável em desenvolvimento. Em release, como o nível é NONE,
+     *    nenhuma URL é logada.
      */
     @Provides
     @Singleton

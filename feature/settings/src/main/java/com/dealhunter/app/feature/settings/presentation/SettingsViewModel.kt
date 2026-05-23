@@ -8,6 +8,7 @@ import com.dealhunter.app.core.data.database.DatabaseCleanup
 import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
 import com.dealhunter.app.core.data.datastore.NotificationMode
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
@@ -16,7 +17,6 @@ import com.dealhunter.app.core.domain.usecase.SaveApiKeyUseCase
 import com.dealhunter.app.core.notifications.PriceAlertNotifier
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
 import com.dealhunter.app.core.notifications.PriceMonitorService
-import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -102,7 +102,6 @@ class SettingsViewModel
                     )
                 }
             }
-
 
             combine(
                 apiKeyRepository.getIgdbClientId(),
@@ -194,7 +193,6 @@ class SettingsViewModel
                 _uiState.update { it.copy(itadKeyStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
             }
         }
-
 
         fun onSaveGgDealsKey(key: String) {
             viewModelScope.launch {
@@ -330,7 +328,10 @@ class SettingsViewModel
             viewModelScope.launch { userPreferences.saveSteamPlayersEnabled(enabled) }
         }
 
-        fun onToggleStore(storeKey: String, disabled: Boolean) {
+        fun onToggleStore(
+            storeKey: String,
+            disabled: Boolean,
+        ) {
             viewModelScope.launch { userPreferences.setStoreDisabled(storeKey, disabled) }
         }
 

@@ -37,12 +37,11 @@ class ApiKeyProviderImpl
 
         // Rethrows CancellationException to preserve structured concurrency.
         // Catches all other exceptions (IOException, CorruptionException, etc.) from DataStore.
-        private suspend fun safeFirst(block: suspend () -> String?): String? =
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
+        private suspend fun safeFirst(block: suspend () -> String?): String? = try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
