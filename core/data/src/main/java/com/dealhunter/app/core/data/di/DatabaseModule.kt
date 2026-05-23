@@ -26,6 +26,41 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
+    // v1→v2: deals ganhou currency (antes não existia a coluna).
+    private val MIGRATION_1_2 =
+        object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE deals ADD COLUMN currency TEXT NOT NULL DEFAULT 'BRL'")
+            }
+        }
+
+    // v2→v3: tabela price_alerts criada pela primeira vez.
+    private val MIGRATION_2_3 =
+        object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS price_alerts (
+                        gameId TEXT NOT NULL PRIMARY KEY,
+                        alertType TEXT NOT NULL,
+                        threshold REAL NOT NULL,
+                        storeIds TEXT NOT NULL DEFAULT '[]',
+                        isEnabled INTEGER NOT NULL DEFAULT 1,
+                        createdAt INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
+    // v3→v4: deals ganhou voucher (coluna opcional de cupom).
+    private val MIGRATION_3_4 =
+        object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE deals ADD COLUMN voucher TEXT")
+            }
+        }
+
     private val MIGRATION_4_5 =
         object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -241,12 +276,15 @@ object DatabaseModule {
         @ApplicationContext context: Context,
     ): DealHunterDatabase = Room
         .databaseBuilder(context, DealHunterDatabase::class.java, DealHunterDatabase.DB_NAME)
-        // Preserve user data (saved games, price alerts, wishlist) across app updates a partir de v4.
-        // Para instalações antigas (v1-v3, sem migrations rastreáveis) e downgrade, faz wipe seguro
-        // em vez de crashar.
-        .fallbackToDestructiveMigrationFrom(1, 2, 3)
+        // Preserve user data (saved games, price alerts, wishlist) para qualquer versão ≥ 1.
+        // v1-v3 agora têm migrations explícitas — não é mais necessário wipe destrutivo.
+        // Apenas downgrade continua causando wipe (comportamento correto — impossível de reverter
+        // colunas sem saber o estado anterior).
         .fallbackToDestructiveMigrationOnDowngrade()
         .addMigrations(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
             MIGRATION_4_5,
             MIGRATION_5_6,
             MIGRATION_6_7,
@@ -273,8 +311,7 @@ object DatabaseModule {
                     db.execSQL("PRAGMA foreign_keys=ON")
                 }
             },
-        )
-        .build()
+        ).build()
 
     @Provides fun provideGameDao(db: DealHunterDatabase): GameDao = db.gameDao()
 
