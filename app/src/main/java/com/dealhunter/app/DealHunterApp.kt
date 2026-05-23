@@ -3,8 +3,14 @@ package com.dealhunter.app
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import com.dealhunter.app.core.data.database.DatabaseCleanup
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
+import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.notifications.PriceAlertNotificationChannel
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
@@ -17,13 +23,15 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import okio.Path.Companion.toPath
 import timber.log.Timber
 import javax.inject.Inject
 
 @HiltAndroidApp
 class DealHunterApp :
     Application(),
-    Configuration.Provider {
+    Configuration.Provider,
+    SingletonImageLoader.Factory {
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
     @Inject lateinit var databaseCleanup: DatabaseCleanup
@@ -45,8 +53,28 @@ class DealHunterApp :
                 .setWorkerFactory(workerFactory)
                 .build()
 
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        val maxMemory = Runtime.getRuntime().maxMemory()
+        return ImageLoader
+            .Builder(context)
+            .memoryCache {
+                MemoryCache
+                    .Builder()
+                    .maxSizeBytes((maxMemory * 0.20).toLong())
+                    .build()
+            }.diskCache {
+                DiskCache
+                    .Builder()
+                    .directory(cacheDir.resolve("image_cache").absolutePath.toPath())
+                    .maxSizeBytes(100L * 1024 * 1024)
+                    .build()
+            }.build()
+    }
+
     override fun onCreate() {
         super.onCreate()
+        // Antes de qualquer outra inicialização — capture crashes mesmo se algo abaixo falhar.
+        CrashReporter.install(this)
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
