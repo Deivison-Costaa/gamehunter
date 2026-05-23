@@ -9,9 +9,13 @@ import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.repository.DealFlagFilter
 import com.dealhunter.app.core.domain.repository.DealsFilter
+import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowItemDto
 import com.dealhunter.app.core.network.mapper.ItadMapper
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
 
@@ -39,6 +43,20 @@ class DealsPagingSource(
         private fun decodeOffset(key: Int) = key and 0xFFFFF
 
         private fun decodeEmptyCount(key: Int) = (key ushr 20) and 0xF
+    }
+
+    // Cached per-instance to avoid repeated DataStore reads on every page load.
+    private var prefsLoaded = false
+    private var cachedKeyshopEnabled = true
+    private var cachedIgnoredIds: Set<String> = emptySet()
+    private var cachedGgDealsKey: String? = null
+
+    private suspend fun ensurePrefsLoaded() {
+        if (prefsLoaded) return
+        cachedKeyshopEnabled = runCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
+        cachedIgnoredIds = runCatching { userPreferencesDataStore?.getIgnoredKeyshopGameIds()?.first() }.getOrNull() ?: emptySet()
+        cachedGgDealsKey = runCatching { apiKeyDataStore?.getGgDealsKey()?.first() }.getOrNull()
+        prefsLoaded = true
     }
 
     override fun getRefreshKey(state: PagingState<Int, Deal>): Int? = state.anchorPosition?.let { anchor ->
@@ -77,15 +95,16 @@ class DealsPagingSource(
                         drmName = item.drm.firstOrNull()?.name ?: "",
                         disabledStores = filter.disabledStores,
                     )
-                }
-                .minByOrNull { it.price.amount }
-                ?.price?.amount ?: return@filter true
+                }.minByOrNull { it.price.amount }
+                ?.price
+                ?.amount ?: return@filter true
 
             // Menor preço da(s) loja(s) selecionada(s)
             val selectedStorePrice = gamePrices
                 .filter { item -> item.shop.id.toString() in selectedStoreIds }
                 .minByOrNull { it.price.amount }
-                ?.price?.amount ?: return@filter false
+                ?.price
+                ?.amount ?: return@filter false
 
             // Mantém se a loja selecionada empatar ou vencer o preço ITAD global
             selectedStorePrice <= cheapestOverall * 1.01
@@ -96,22 +115,25 @@ class DealsPagingSource(
         deals: List<Deal>,
         substituteStore: Boolean = true,
     ): List<Deal> {
-        val keyshopEnabled = runCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
-        if (!keyshopEnabled) return deals
+        if (!cachedKeyshopEnabled) return deals
 
         val dao = gameDao ?: return deals
         val ggService = ggDealsApiService ?: return deals
-        val key = apiKeyDataStore?.getGgDealsKey()?.first()
+        val key = cachedGgDealsKey
         if (key.isNullOrBlank()) return deals
 
-        val ignoredIds = runCatching { userPreferencesDataStore?.getIgnoredKeyshopGameIds()?.first() }.getOrNull() ?: emptySet()
+        val ignoredIds = cachedIgnoredIds
 
-        // Map steamAppId -> dealId, collecting which deals are missing steamAppId in Room
+        // Batch Room query instead of N sequential getById calls
+        val nonIgnoredDealIds = deals.filter { it.id !in ignoredIds }.map { it.id }
+        val cachedGames = if (nonIgnoredDealIds.isEmpty()) emptyMap() else
+            runCatching { dao.getByIds(nonIgnoredDealIds).associateBy { it.id } }.getOrElse { emptyMap() }
+
         val steamAppIdToDealId = mutableMapOf<Int, String>()
         val missingFromRoom = mutableListOf<String>()
         for (deal in deals) {
             if (deal.id in ignoredIds) continue
-            val steamAppId = runCatching { dao.getById(deal.id) }.getOrNull()?.steamAppId
+            val steamAppId = cachedGames[deal.id]?.steamAppId
             if (steamAppId != null) {
                 steamAppIdToDealId[steamAppId] = deal.id
             } else {
@@ -119,12 +141,25 @@ class DealsPagingSource(
             }
         }
 
-        // Fallback: fetch steamAppId from ITAD for games not yet cached (cap at 10 to respect rate limits)
-        for (dealId in missingFromRoom.take(10)) {
-            val appId = runCatching { itadApiService.getGameInfo(dealId).appid }.getOrNull() ?: continue
-            steamAppIdToDealId[appId] = dealId
-            // Cache for future pages
-            runCatching { dao.updateSteamAppIdIfMissing(dealId, appId) }
+        // Parallel steamAppId fetches for games not cached in Room (cap at 10)
+        if (missingFromRoom.isNotEmpty()) {
+            val fetched = coroutineScope {
+                missingFromRoom
+                    .take(10)
+                    .map { dealId ->
+                        async {
+                            val appId = runCatching { itadApiService.getGameInfo(dealId).appid }.getOrNull()
+                            if (appId != null) {
+                                runCatching { dao.updateSteamAppIdIfMissing(dealId, appId) }
+                                appId to dealId
+                            } else {
+                                null
+                            }
+                        }
+                    }.awaitAll()
+                    .filterNotNull()
+            }
+            fetched.forEach { (appId, dealId) -> steamAppIdToDealId[appId] = dealId }
         }
 
         if (steamAppIdToDealId.isEmpty()) return deals
@@ -138,7 +173,7 @@ class DealsPagingSource(
             if (deal.id in ignoredIds) return@map deal
             val steamAppId =
                 steamAppIdToDealId.entries.firstOrNull { it.value == deal.id }?.key
-                    ?: runCatching { dao.getById(deal.id) }.getOrNull()?.steamAppId
+                    ?: cachedGames[deal.id]?.steamAppId
                     ?: return@map deal
             val keyshopPrice =
                 keyshopData[steamAppId.toString()]?.prices?.currentKeyshops?.toDoubleOrNull()
@@ -150,7 +185,7 @@ class DealsPagingSource(
                     } else {
                         deal.savings
                     }
-                // Reset ATL/HOT flags — enrichWithVoucherAtl re-avaliará com o preço keyshop
+                // Reset ATL/HOT flags — applyAtl re-avaliará com o preço keyshop
                 deal.copy(salePrice = keyshopPrice, storeName = "Keyshop", savings = newSavings, isAllTimeLow = false, isHotDeal = false)
             } else {
                 deal
@@ -158,19 +193,19 @@ class DealsPagingSource(
         }
     }
 
-    private suspend fun enrichWithVoucherAtl(deals: List<Deal>): List<Deal> {
-        if (deals.isEmpty()) return deals
-        val ids = deals.map { it.gameId }.distinct()
-        val historyLows =
-            try {
-                ids
-                    .chunked(50)
-                    .flatMap { chunk ->
-                        itadApiService.getHistoryLow(ids = chunk)
-                    }.associate { it.id to it.low }
-            } catch (_: Exception) {
-                return deals
-            }
+    private suspend fun fetchAtlData(gameIds: List<String>): Map<String, ItadHistoryLowItemDto?> = runCatching {
+        gameIds
+            .distinct()
+            .chunked(50)
+            .flatMap { itadApiService.getHistoryLow(ids = it) }
+            .associate { it.id to it.low }
+    }.getOrElse { emptyMap() }
+
+    private fun applyAtl(
+        deals: List<Deal>,
+        historyLows: Map<String, ItadHistoryLowItemDto?>,
+    ): List<Deal> {
+        if (historyLows.isEmpty()) return deals
         return deals.map { deal ->
             val low = historyLows[deal.gameId] ?: return@map deal
             val lowPrice = low.price.amount
@@ -191,6 +226,8 @@ class DealsPagingSource(
         val offset = decodeOffset(key)
         val emptyCount = decodeEmptyCount(key)
         return try {
+            ensurePrefsLoaded()
+
             val effectiveSort =
                 when (filter.flagFilter) {
                     DealFlagFilter.LOWEST_STORE_PRICE -> "price"
@@ -233,26 +270,37 @@ class DealsPagingSource(
                                 }
                             val shopAllowed = isShopAllowed(
                                 shopName = deal.deal.shop.name,
-                                drmName = deal.deal.drm.firstOrNull()?.name ?: "",
+                                drmName = deal.deal.drm
+                                    .firstOrNull()
+                                    ?.name ?: "",
                                 disabledStores = filter.disabledStores,
                             )
                             meetsDiscount && meetsMaxPrice && meetsMinPrice && meetsFlag && shopAllowed
                         }.map { it.toDomain() }
                 }
 
-            // Enriquece com keyshop sempre com substituição total — assim, se o keyshop ganhou,
-            // deal.storeName = "Keyshop". filterToStoreLeader usa isso para saber se o keyshop
-            // bateu a loja selecionada, excluindo corretamente o deal do resultado.
-            deals = enrichWithKeyshop(deals, substituteStore = true)
-            if (keyshopOnly) deals = deals.filter { it.storeName == "Keyshop" }
+            // Run ATL fetch in parallel with enrichWithKeyshop to hide network latency.
+            // applyAtl needs final salePrice (post-keyshop), so the order must be:
+            //   [getHistoryLow || enrichWithKeyshop] → applyAtl
+            val gameIds = deals.map { it.gameId }
+            coroutineScope {
+                val atlDeferred = async { fetchAtlData(gameIds) }
 
-            // Opção 1: quando há filtro de loja específica, mantém apenas jogos onde
-            // a loja selecionada tem o menor preço (incluindo comparação com keyshop).
-            if (nonKeyshopStoreIds.isNotEmpty() && deals.isNotEmpty()) {
-                deals = filterToStoreLeader(deals, nonKeyshopStoreIds, filter)
+                // Enriquece com keyshop sempre com substituição total — assim, se o keyshop ganhou,
+                // deal.storeName = "Keyshop". filterToStoreLeader usa isso para saber se o keyshop
+                // bateu a loja selecionada, excluindo corretamente o deal do resultado.
+                deals = enrichWithKeyshop(deals, substituteStore = true)
+                if (keyshopOnly) deals = deals.filter { it.storeName == "Keyshop" }
+
+                // Opção 1: quando há filtro de loja específica, mantém apenas jogos onde
+                // a loja selecionada tem o menor preço (incluindo comparação com keyshop).
+                if (nonKeyshopStoreIds.isNotEmpty() && deals.isNotEmpty()) {
+                    deals = filterToStoreLeader(deals, nonKeyshopStoreIds, filter)
+                }
+
+                // ATL fetch should already be done; apply using final (post-keyshop) prices.
+                deals = applyAtl(deals, atlDeferred.await())
             }
-
-            deals = enrichWithVoucherAtl(deals)
 
             val nextOffset = offset + params.loadSize
             val newEmptyCount = if (deals.isEmpty()) emptyCount + 1 else 0

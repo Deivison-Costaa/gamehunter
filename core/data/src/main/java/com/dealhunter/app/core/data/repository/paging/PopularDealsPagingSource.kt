@@ -36,15 +36,33 @@ class PopularDealsPagingSource(
         private const val MAX_COVER_ENRICHMENTS = 5
     }
 
+    private var prefsLoaded = false
+    private var cachedKeyshopEnabled = true
+    private var cachedIgnoredIds: Set<String> = emptySet()
+    private var cachedGgDealsKey: String? = null
+
+    private suspend fun ensurePrefsLoaded() {
+        if (prefsLoaded) return
+        cachedKeyshopEnabled = runCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
+        cachedIgnoredIds = runCatching { userPreferencesDataStore?.getIgnoredKeyshopGameIds()?.first() }.getOrNull() ?: emptySet()
+        cachedGgDealsKey = runCatching { apiKeyDataStore?.getGgDealsKey()?.first() }.getOrNull()
+        prefsLoaded = true
+    }
+
     override fun getRefreshKey(state: PagingState<Int, Deal>): Int? = state.anchorPosition?.let { anchor ->
         state.closestPageToPosition(anchor)?.prevKey?.plus(1)
-            ?: state.closestPageToPosition(anchor)?.nextKey?.minus(1)?.coerceAtLeast(0)
+            ?: state
+                .closestPageToPosition(anchor)
+                ?.nextKey
+                ?.minus(1)
+                ?.coerceAtLeast(0)
     }
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Deal> {
         val page = params.key ?: 0
         val popularOffset = page * POPULAR_BATCH
         return try {
+            ensurePrefsLoaded()
             val popular =
                 itadApiService.getMostPopular(
                     offset = popularOffset,
@@ -123,14 +141,11 @@ class PopularDealsPagingSource(
                         meetsDiscount && meetsMaxPrice && meetsMinPrice && meetsStore
                     }.sortedBy { it.rank }
 
-            // Enrich with covers: DB cache first, then limited API calls
+            // Enrich with covers: batch DB query first, then limited API calls
             val cachedCovers = mutableMapOf<String, String>()
-            for (deal in deals) {
-                val cached = gameDao.getById(deal.id)
-                if (!cached?.coverUrl.isNullOrBlank()) {
-                    cachedCovers[deal.id] = cached!!.coverUrl!!
-                }
-            }
+            runCatching { gameDao.getByIds(deals.map { it.id }) }
+                .getOrElse { emptyList() }
+                .forEach { entity -> entity.coverUrl?.takeIf { it.isNotBlank() }?.let { cachedCovers[entity.id] = it } }
             val toFetch = deals.filter { it.id !in cachedCovers }.take(MAX_COVER_ENRICHMENTS)
             if (toFetch.isNotEmpty()) {
                 coroutineScope {
@@ -193,31 +208,52 @@ class PopularDealsPagingSource(
         deals: List<Deal>,
         substituteStore: Boolean = true,
     ): List<Deal> {
-        val keyshopEnabled = runCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
-        if (!keyshopEnabled) return deals
+        if (!cachedKeyshopEnabled) return deals
 
         val ggService = ggDealsApiService ?: return deals
-        val key = apiKeyDataStore?.getGgDealsKey()?.first()
+        val key = cachedGgDealsKey
         if (key.isNullOrBlank()) return deals
 
-        val ignoredIds = runCatching { userPreferencesDataStore?.getIgnoredKeyshopGameIds()?.first() }.getOrNull() ?: emptySet()
+        val ignoredIds = cachedIgnoredIds
+
+        // Batch Room query instead of N sequential getById calls
+        val nonIgnoredDealIds = deals.filter { it.id !in ignoredIds }.map { it.id }
+        val cachedGames = if (nonIgnoredDealIds.isEmpty()) emptyMap() else
+            runCatching { gameDao.getByIds(nonIgnoredDealIds).associateBy { it.id } }.getOrElse { emptyMap() }
 
         val steamAppIdToDealId = mutableMapOf<Int, String>()
         val missingFromRoom = mutableListOf<String>()
         for (deal in deals) {
             if (deal.id in ignoredIds) continue
-            val steamAppId = runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId
+            val steamAppId = cachedGames[deal.id]?.steamAppId
             if (steamAppId != null) {
                 steamAppIdToDealId[steamAppId] = deal.id
             } else {
                 missingFromRoom.add(deal.id)
             }
         }
-        for (dealId in missingFromRoom.take(10)) {
-            val appId = runCatching { itadApiService.getGameInfo(dealId).appid }.getOrNull() ?: continue
-            steamAppIdToDealId[appId] = dealId
-            runCatching { gameDao.updateSteamAppIdIfMissing(dealId, appId) }
+
+        // Parallel steamAppId fetches for games not cached in Room (cap at 10)
+        if (missingFromRoom.isNotEmpty()) {
+            val fetched = coroutineScope {
+                missingFromRoom
+                    .take(10)
+                    .map { dealId ->
+                        async {
+                            val appId = runCatching { itadApiService.getGameInfo(dealId).appid }.getOrNull()
+                            if (appId != null) {
+                                runCatching { gameDao.updateSteamAppIdIfMissing(dealId, appId) }
+                                appId to dealId
+                            } else {
+                                null
+                            }
+                        }
+                    }.awaitAll()
+                    .filterNotNull()
+            }
+            fetched.forEach { (appId, dealId) -> steamAppIdToDealId[appId] = dealId }
         }
+
         if (steamAppIdToDealId.isEmpty()) return deals
 
         val keyshopData =
@@ -229,7 +265,7 @@ class PopularDealsPagingSource(
             if (deal.id in ignoredIds) return@map deal
             val steamAppId =
                 steamAppIdToDealId.entries.firstOrNull { it.value == deal.id }?.key
-                    ?: runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId
+                    ?: cachedGames[deal.id]?.steamAppId
                     ?: return@map deal
             val keyshopPrice =
                 keyshopData[steamAppId.toString()]?.prices?.currentKeyshops?.toDoubleOrNull()

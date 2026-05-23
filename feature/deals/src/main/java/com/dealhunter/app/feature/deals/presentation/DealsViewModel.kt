@@ -47,15 +47,14 @@ class DealsViewModel
         // configurações de plataforma mudam sem precisar fazer nova chamada de rede.
         private var allStores: List<Store> = emptyList()
 
-        private val _syncRevision = AtomicInteger(0)
-        private val _filtersFlow = MutableStateFlow<Pair<Int, DealsFilter?>>(0 to null)
+        private val syncRevision = AtomicInteger(0)
+        private val filtersFlow = MutableStateFlow<Pair<Int, DealsFilter?>>(0 to null)
 
-        val deals: Flow<PagingData<Deal>> = _filtersFlow
+        val deals: Flow<PagingData<Deal>> = filtersFlow
             .map { (_, filter) -> filter }
             .flatMapLatest { filter ->
                 if (filter != null) getDealsUseCase(filter) else flowOf(PagingData.empty())
-            }
-            .cachedIn(viewModelScope)
+            }.cachedIn(viewModelScope)
 
         init {
             observeApiKeyStatus()
@@ -67,7 +66,8 @@ class DealsViewModel
 
         private fun observeViewMode() {
             viewModelScope.launch {
-                userPreferences.getDealsViewMode()
+                userPreferences
+                    .getDealsViewMode()
                     .catch { Timber.e(it, "DealsViewModel: erro ao observar viewMode") }
                     .collect { mode -> _uiState.update { it.copy(viewMode = ViewMode.valueOf(mode)) } }
             }
@@ -75,7 +75,8 @@ class DealsViewModel
 
         private fun observeApiKeyStatus() {
             viewModelScope.launch {
-                apiKeyRepository.isItadConfigured()
+                apiKeyRepository
+                    .isItadConfigured()
                     .catch { Timber.e(it, "DealsViewModel: erro ao observar API key") }
                     .collect { configured ->
                         _uiState.update { it.copy(isItadConfigured = configured) }
@@ -97,13 +98,16 @@ class DealsViewModel
         }
 
         /** Re-filtra a lista de lojas exibida no filtro baseado nas lojas desativadas. */
-        private fun filterStores(stores: List<Store>, disabledStores: Set<String>): List<Store> =
-            stores.filter { isStoreNameAllowed(it.name, disabledStores) }
+        private fun filterStores(
+            stores: List<Store>,
+            disabledStores: Set<String>,
+        ): List<Store> = stores.filter { isStoreNameAllowed(it.name, disabledStores) }
 
         private fun observeKeyshopPreferences() {
             viewModelScope.launch {
                 // Sem drop(1): lê o valor inicial para popular keyshopEnabled no estado
-                userPreferences.getKeyshopEnabled()
+                userPreferences
+                    .getKeyshopEnabled()
                     .catch { Timber.e(it, "DealsViewModel: erro ao observar keyshop") }
                     .collect { enabled ->
                         _uiState.update { state ->
@@ -119,7 +123,9 @@ class DealsViewModel
                     }
             }
             viewModelScope.launch {
-                userPreferences.getIgnoredKeyshopGameIds().drop(1)
+                userPreferences
+                    .getIgnoredKeyshopGameIds()
+                    .drop(1)
                     .catch { Timber.e(it, "DealsViewModel: erro ao observar ignoredKeyshop") }
                     .collect { if (_uiState.value.isItadConfigured) syncFilters() }
             }
@@ -127,7 +133,8 @@ class DealsViewModel
 
         private fun observePlatformPreferences() {
             viewModelScope.launch {
-                userPreferences.getDisabledStores()
+                userPreferences
+                    .getDisabledStores()
                     .catch { Timber.e(it, "DealsViewModel: erro ao observar disabledStores") }
                     .collect { stores ->
                         // Re-filtra a lista de lojas disponíveis no filtro de Deals
@@ -147,7 +154,7 @@ class DealsViewModel
             if (_uiState.value.isItadConfigured) {
                 val state = _uiState.value
                 val filter = state.activeFilters.copy(disabledStores = state.disabledStores)
-                _filtersFlow.value = _syncRevision.incrementAndGet() to filter
+                filtersFlow.value = syncRevision.incrementAndGet() to filter
             }
         }
 

@@ -16,6 +16,9 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE id = :id")
     suspend fun getById(id: String): GameEntity?
 
+    @Query("SELECT * FROM games WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<GameEntity>
+
     @Query("SELECT * FROM games WHERE title LIKE '%' || :query || '%'")
     suspend fun searchByTitle(query: String): List<GameEntity>
 

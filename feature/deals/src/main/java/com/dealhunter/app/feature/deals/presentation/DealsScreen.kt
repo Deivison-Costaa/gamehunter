@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +42,7 @@ import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.ui.components.ApiKeyLockedState
 import com.dealhunter.app.core.ui.components.ErrorState
 import com.dealhunter.app.core.ui.components.GameCard
+import com.dealhunter.app.core.ui.components.GameCardSkeleton
 import com.dealhunter.app.core.ui.components.ViewMode
 import com.dealhunter.app.core.ui.components.ViewToggleFab
 import com.dealhunter.app.feature.deals.presentation.components.FilterBottomSheet
@@ -104,8 +107,24 @@ fun DealsScreen(
         ) {
             when {
                 deals.loadState.refresh is LoadState.Loading && deals.itemCount == 0 ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                    if (uiState.viewMode == ViewMode.GRID) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            contentPadding = PaddingValues(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(6) { GameCardSkeleton(modifier = Modifier.fillMaxWidth()) }
+                        }
+                    } else {
+                        LazyColumn(
+                            contentPadding = PaddingValues(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(5) { GameCardSkeleton(modifier = Modifier.fillMaxWidth()) }
+                        }
                     }
                 deals.loadState.refresh is LoadState.Error ->
                     ErrorState(
