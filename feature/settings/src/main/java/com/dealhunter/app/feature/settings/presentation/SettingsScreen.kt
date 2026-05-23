@@ -54,11 +54,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyCard
+import com.dealhunter.app.feature.settings.presentation.components.DiagnosticsCard
 import com.dealhunter.app.feature.settings.presentation.components.IgdbCredentialsCard
 import com.dealhunter.app.feature.settings.presentation.components.NotificationScheduleCard
 import com.dealhunter.app.feature.settings.presentation.components.OfflineStorageCard
 import com.dealhunter.app.feature.settings.presentation.components.RestartDialog
+import androidx.core.content.FileProvider
 import com.jakewharton.processphoenix.ProcessPhoenix
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -543,6 +546,35 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            Spacer(Modifier.height(8.dp))
+
+            DiagnosticsCard(
+                hasCrashLog = !uiState.crashLog.isNullOrBlank(),
+                crashLogPreview = uiState.crashLog,
+                onShare = {
+                    val file = CrashReporter.getCrashLogFile(context)
+                    if (!file.exists()) return@DiagnosticsCard
+                    val uri =
+                        FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            file,
+                        )
+                    val intent =
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "GameHunter crash log")
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                    context.startActivity(
+                        Intent.createChooser(intent, "Compartilhar log de crash"),
+                    )
+                },
+                onClear = viewModel::onClearCrashLog,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
             // ── Notificações section ───────────────────────────────────────────
             Spacer(Modifier.height(8.dp))
             Text(
@@ -698,7 +730,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(
-                text = "GameHunter v1.25.0 — Rastreador de preços de jogos",
+                text = "GameHunter v1.25.3 — Rastreador de preços de jogos",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

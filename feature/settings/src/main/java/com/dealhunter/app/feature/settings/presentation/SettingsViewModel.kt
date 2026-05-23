@@ -16,6 +16,7 @@ import com.dealhunter.app.core.domain.usecase.SaveApiKeyUseCase
 import com.dealhunter.app.core.notifications.PriceAlertNotifier
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
 import com.dealhunter.app.core.notifications.PriceMonitorService
+import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -60,6 +61,7 @@ data class SettingsUiState(
     val twitchStreamsEnabled: Boolean = true,
     val steamPlayersEnabled: Boolean = true,
     val disabledStores: Set<String> = emptySet(),
+    val crashLog: String? = null,
 )
 
 @HiltViewModel
@@ -128,6 +130,7 @@ class SettingsViewModel
             }
             refreshStorageStats()
             refreshBatteryOptimizationStatus()
+            refreshCrashLog()
             notificationConfigDataStore.isPushEnabled().launchAndCollect { enabled ->
                 _uiState.update { it.copy(isBackgroundMonitoringEnabled = enabled) }
             }
@@ -287,6 +290,20 @@ class SettingsViewModel
             val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
             val isIgnoring = powerManager.isIgnoringBatteryOptimizations(appContext.packageName)
             _uiState.update { it.copy(isBatteryOptimizationDisabled = isIgnoring) }
+        }
+
+        fun refreshCrashLog() {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val log = CrashReporter.readCrashLog(appContext)
+                _uiState.update { it.copy(crashLog = log) }
+            }
+        }
+
+        fun onClearCrashLog() {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                CrashReporter.clearCrashLog(appContext)
+                _uiState.update { it.copy(crashLog = null) }
+            }
         }
 
         fun onToggleKeyshop(enabled: Boolean) {
