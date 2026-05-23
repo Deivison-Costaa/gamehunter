@@ -135,7 +135,11 @@ class GameRepositoryImpl
         private val coverSemaphore = Semaphore(3)
 
         private val storesMutex = Mutex()
-        private var cachedStores: Pair<List<Store>, Long>? = null
+
+        // Cache da lista RAW (sem filtro de disabledStores) — o filtro é aplicado a cada chamada,
+        // garantindo que toggles em Configurações se reflitam imediatamente no seletor de lojas
+        // mesmo dentro do TTL.
+        private var cachedStoresRaw: Pair<List<Store>, Long>? = null
 
         override suspend fun getGameCachedOnly(gameId: String): Game? = gameDao.getById(gameId)?.toDomain()
 
@@ -321,7 +325,7 @@ class GameRepositoryImpl
                 ?.filter { item ->
                     isShopAllowed(
                         shopName = item.shop.name,
-                        drmName = item.drm.firstOrNull()?.name ?: "",
+                        drmName = item.drm.joinToString(", ") { it.name },
                         disabledStores = disabledStores,
                     )
                 }?.map { item ->
@@ -333,7 +337,7 @@ class GameRepositoryImpl
                         storeName = item.shop.name,
                         storeId = item.shop.id.toString(),
                         url = item.url,
-                        drm = item.drm.firstOrNull()?.name ?: "",
+                        drm = item.drm.joinToString(", ") { it.name },
                         voucher = item.voucher,
                         storeLow = slPrice,
                         storeLowCut = slCut,
@@ -353,7 +357,7 @@ class GameRepositoryImpl
                             .filter { item ->
                                 isShopAllowed(
                                     shopName = item.shop.name,
-                                    drmName = item.drm.firstOrNull()?.name ?: "",
+                                    drmName = item.drm.joinToString(", ") { it.name },
                                     disabledStores = disabledStores,
                                 )
                             }.map { item ->
@@ -364,7 +368,7 @@ class GameRepositoryImpl
                                     storeName = item.shop.name,
                                     storeId = item.shop.id.toString(),
                                     url = item.url,
-                                    drm = item.drm.firstOrNull()?.name ?: "",
+                                    drm = item.drm.joinToString(", ") { it.name },
                                     voucher = item.voucher?.takeIf { it.isNotBlank() },
                                     currency = item.price.currency,
                                     flag = item.flag,
@@ -378,26 +382,37 @@ class GameRepositoryImpl
             }
         }
 
-        override suspend fun getAllTimeLow(gameId: String): AllTimeLow? = try {
-            val response = itadApiService.getHistoryLow(ids = listOf(gameId))
-            val low = response.firstOrNull { it.id == gameId }?.low ?: return null
-            AllTimeLow(
-                price = low.price.amount,
-                date = parseTimestamp(low.timestamp),
-                storeName = low.shop.name,
-                cut = low.cut,
-            )
-        } catch (e: Exception) {
-            Timber.e(e, "getAllTimeLow failed for id=$gameId")
-            null
+        override suspend fun getAllTimeLow(gameId: String): AllTimeLow? {
+            return try {
+                val response = itadApiService.getHistoryLow(ids = listOf(gameId))
+                val low = response.firstOrNull { it.id == gameId }?.low ?: return null
+                val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+                // ATL de loja desativada deixa de ser representativo para o usuário — esconde
+                // (UI exibe "—" quando AllTimeLow é null). Estratégia conservadora; alternativa
+                // futura seria buscar getStoreLow e pegar o menor entre lojas permitidas.
+                if (!isStoreNameAllowed(low.shop.name, disabledStores)) {
+                    return null
+                }
+                AllTimeLow(
+                    price = low.price.amount,
+                    date = parseTimestamp(low.timestamp),
+                    storeName = low.shop.name,
+                    cut = low.cut,
+                )
+            } catch (e: Exception) {
+                Timber.e(e, "getAllTimeLow failed for id=$gameId")
+                null
+            }
         }
 
         override suspend fun getPriceHistory(gameId: String): List<PriceHistory> = try {
             val response = itadApiService.getPriceHistory(id = gameId)
+            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             with(ItadMapper) {
                 response
                     .firstOrNull { it.id == gameId }
                     ?.toPriceHistoryList()
+                    ?.filter { isStoreNameAllowed(it.storeName, disabledStores) }
                     ?: emptyList()
             }
         } catch (e: Exception) {
@@ -976,7 +991,11 @@ class GameRepositoryImpl
             title: String,
         ): List<String> {
             return try {
-                val rawgKey = try { apiKeyDataStore.getRawgKey().first() } catch (_: java.io.IOException) { null } ?: return emptyList()
+                val rawgKey = try {
+                    apiKeyDataStore.getRawgKey().first()
+                } catch (_: java.io.IOException) {
+                    null
+                } ?: return emptyList()
                 val entity = gameDao.getById(gameId)
                 val rawgId =
                     entity?.rawgId ?: run {
@@ -1138,6 +1157,8 @@ class GameRepositoryImpl
             // 2. Fetch prices with deals=true and vouchers=true
             val pricesWithDeals = itadApiService.getPrices(deals = true, vouchers = true, ids = ids)
 
+            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+
             // 3. Convert to Deal domain objects, sorted by rank
             val deals =
                 pricesWithDeals
@@ -1146,8 +1167,11 @@ class GameRepositoryImpl
                         val bestDeal =
                             priceDto.deals
                                 .filter { d ->
-                                    !d.shop.name.contains("Epic", ignoreCase = true) &&
-                                        (d.drm.isEmpty() || d.drm.any { it.name.contains("Steam", ignoreCase = true) })
+                                    isShopAllowed(
+                                        shopName = d.shop.name,
+                                        drmName = d.drm.joinToString(", ") { it.name },
+                                        disabledStores = disabledStores,
+                                    )
                                 }.minByOrNull { it.price.amount } ?: return@mapNotNull null
                         Deal(
                             id = priceDto.id,
@@ -1210,35 +1234,33 @@ class GameRepositoryImpl
         }
 
         override suspend fun getStores(): List<Store> {
+            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+            val rawStores = getRawStoresCached()
+            return rawStores.filter { isStoreNameAllowed(it.name, disabledStores) }
+        }
+
+        private suspend fun getRawStoresCached(): List<Store> {
             val now = System.currentTimeMillis()
             // Leitura sem lock (fast-path): se cache é válido, retorna imediatamente.
-            cachedStores?.let { (stores, cachedAt) ->
+            cachedStoresRaw?.let { (stores, cachedAt) ->
                 if (now - cachedAt < GAME_TTL_MS) return stores
             }
             // Adquire lock antes de fazer fetch: evita que múltiplos coroutines concorrentes
             // em cache-miss façam N requisições simultâneas à API (request stampede).
             return storesMutex.withLock {
-                // Double-check dentro do lock: outro coroutine pode ter populado o cache.
-                cachedStores?.let { (stores, cachedAt) ->
+                cachedStoresRaw?.let { (stores, cachedAt) ->
                     if (now - cachedAt < GAME_TTL_MS) return@withLock stores
                 }
                 try {
-                    val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
                     val stores =
                         with(ItadMapper) {
-                            itadApiService
-                                .getShops()
-                                .map { it.toDomain() }
-                                .filter { store ->
-                                    // Usa variante por nome — sem DRM info no seletor de lojas.
-                                    isStoreNameAllowed(store.name, disabledStores)
-                                }
+                            itadApiService.getShops().map { it.toDomain() }
                         }
-                    cachedStores = stores to now
+                    cachedStoresRaw = stores to now
                     stores
                 } catch (e: Exception) {
                     Timber.e(e, "getStores failed")
-                    cachedStores?.first ?: emptyList()
+                    cachedStoresRaw?.first ?: emptyList()
                 }
             }
         }
@@ -1514,7 +1536,7 @@ class GameRepositoryImpl
         // Delega para isShopAllowed centralizado em StoreFilterUtil.
         private fun ItadDealDto.isSteamNonEpic(disabledStores: Set<String> = emptySet()): Boolean = isShopAllowed(
             shopName = deal.shop.name,
-            drmName = deal.drm.firstOrNull()?.name ?: "",
+            drmName = deal.drm.joinToString(", ") { it.name },
             disabledStores = disabledStores,
         )
 

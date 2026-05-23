@@ -104,7 +104,7 @@ class PopularDealsPagingSource(
                                 .filter { d ->
                                     isShopAllowed(
                                         shopName = d.shop.name,
-                                        drmName = d.drm.firstOrNull()?.name ?: "",
+                                        drmName = d.drm.joinToString(", ") { it.name },
                                         disabledStores = filter.disabledStores,
                                     )
                                 }.minByOrNull { it.price.amount }
@@ -218,8 +218,11 @@ class PopularDealsPagingSource(
 
         // Batch Room query instead of N sequential getById calls
         val nonIgnoredDealIds = deals.filter { it.id !in ignoredIds }.map { it.id }
-        val cachedGames = if (nonIgnoredDealIds.isEmpty()) emptyMap() else
+        val cachedGames = if (nonIgnoredDealIds.isEmpty()) {
+            emptyMap()
+        } else {
             runCatching { gameDao.getByIds(nonIgnoredDealIds).associateBy { it.id } }.getOrElse { emptyMap() }
+        }
 
         val steamAppIdToDealId = mutableMapOf<Int, String>()
         val missingFromRoom = mutableListOf<String>()

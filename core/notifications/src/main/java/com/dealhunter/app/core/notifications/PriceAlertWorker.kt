@@ -10,10 +10,12 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
+import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.dao.PriceUpdate
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
 import com.dealhunter.app.core.data.database.entity.AlertLogEntity
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices
 import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.KEYSHOP_STORE_ID
 import com.dealhunter.app.core.domain.model.Price
@@ -51,6 +53,7 @@ class PriceAlertWorker
         @Assisted context: Context,
         @Assisted params: WorkerParameters,
         private val savedGameDao: SavedGameDao,
+        private val gameDao: GameDao,
         private val priceAlertRepository: PriceAlertRepository,
         private val itadApiService: ItadApiService,
         private val alertLogDao: AlertLogDao,
@@ -106,6 +109,14 @@ class PriceAlertWorker
             }
             Timber.d("PriceAlertWorker: %d jogos salvos encontrados", allGames.size)
 
+            // Lookup de publishers para inferência de DRM quando o ITAD não declara
+            // (ex.: Humble vendendo GTA V Enhanced sem `drm` — assume Rockstar pelo publisher).
+            // Lookup tolerante a falha: jogos sem cache local ficam com publisher vazio
+            // (inferência simplesmente não dispara para eles).
+            val publisherByGameId = runCatching {
+                gameDao.getByIds(allGames.map { it.gameId }).associate { it.id to it.publisher }
+            }.getOrDefault(emptyMap())
+
             val globalAlert = priceAlertRepository.getGlobalAlert().first()
             val perGameAlerts =
                 priceAlertRepository
@@ -160,11 +171,13 @@ class PriceAlertWorker
                             for (priceDto in prices) {
                                 val alert = effectiveAlerts[priceDto.id] ?: continue
                                 val freshPrices =
-                                    priceDto
-                                        .toPriceList()
-                                        .filter { p ->
-                                            isShopAllowed(p.storeName, p.drm, disabledStores)
-                                        }
+                                    applyPublisherInferenceToPrices(
+                                        prices = priceDto
+                                            .toPriceList()
+                                            .filter { p -> isShopAllowed(p.storeName, p.drm, disabledStores) },
+                                        publisher = publisherByGameId[priceDto.id] ?: "",
+                                        disabledStores = disabledStores,
+                                    )
 
                                 if (freshPrices.isNotEmpty()) {
                                     priceUpdates += PriceUpdate(priceDto.id, serializePrices(freshPrices), now)
@@ -223,10 +236,13 @@ class PriceAlertWorker
                         val now = System.currentTimeMillis()
                         for (priceDto in batchPrices) {
                             val freshPrices =
-                                priceDto.toPriceList().filter { p ->
-                                    !p.storeName.contains("Epic", ignoreCase = true) &&
-                                        (p.drm.isEmpty() || p.drm.contains("Steam", ignoreCase = true))
-                                }
+                                applyPublisherInferenceToPrices(
+                                    prices = priceDto.toPriceList().filter { p ->
+                                        isShopAllowed(p.storeName, p.drm, disabledStores)
+                                    },
+                                    publisher = publisherByGameId[priceDto.id] ?: "",
+                                    disabledStores = disabledStores,
+                                )
                             if (freshPrices.isNotEmpty()) {
                                 priceUpdates += PriceUpdate(priceDto.id, serializePrices(freshPrices), now)
                             }

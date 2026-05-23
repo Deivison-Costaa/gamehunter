@@ -12,7 +12,11 @@ plugins {
 // Required keys: keystore.file, keystore.password, keystore.alias, keystore.keyPassword
 // See local.properties.example for the expected format.
 val localProps = Properties().apply {
-    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+    rootProject
+        .file("local.properties")
+        .takeIf { it.exists() }
+        ?.inputStream()
+        ?.use(::load)
 }
 val keystoreFilePath = localProps.getProperty("keystore.file")
 val keystoreFile = keystoreFilePath?.let { file(it) }
@@ -26,8 +30,8 @@ android {
         applicationId = "com.dealhunter.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 28
-        versionName = "1.25.3"
+        versionCode = 29
+        versionName = "1.25.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

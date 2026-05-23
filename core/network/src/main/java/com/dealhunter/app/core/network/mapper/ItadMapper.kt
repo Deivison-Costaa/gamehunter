@@ -39,7 +39,7 @@ object ItadMapper {
             storeName = item.shop.name,
             storeId = item.shop.id.toString(),
             url = item.url,
-            drm = item.drm.firstOrNull()?.name ?: "",
+            drm = item.drm.joinToString(", ") { it.name },
             voucher = item.voucher?.takeIf { it.isNotBlank() },
             currency = item.price.currency,
             flag = item.flag,

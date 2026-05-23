@@ -42,7 +42,7 @@ class HomeViewModel
         init {
             observeApiKeyStatus()
             loadContent()
-            observeKeyshopPreferences()
+            observeContentPreferences()
         }
 
         private fun observeApiKeyStatus() {
@@ -64,7 +64,7 @@ class HomeViewModel
             }
         }
 
-        private fun observeKeyshopPreferences() {
+        private fun observeContentPreferences() {
             viewModelScope.launch {
                 userPreferences
                     .getKeyshopEnabled()
@@ -77,6 +77,13 @@ class HomeViewModel
                     .getIgnoredKeyshopGameIds()
                     .drop(1)
                     .catch { Timber.e(it, "HomeViewModel: erro ao observar ignoredKeyshop") }
+                    .collect { loadContent() }
+            }
+            viewModelScope.launch {
+                userPreferences
+                    .getDisabledStores()
+                    .drop(1)
+                    .catch { Timber.e(it, "HomeViewModel: erro ao observar disabledStores") }
                     .collect { loadContent() }
             }
         }

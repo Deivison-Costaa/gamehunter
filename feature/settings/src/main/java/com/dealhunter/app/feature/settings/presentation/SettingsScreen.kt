@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BatteryAlert
@@ -23,11 +24,11 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +39,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -52,16 +52,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dealhunter.app.core.data.diagnostics.CrashReporter
+import com.dealhunter.app.core.data.util.ExcludedStoreKeys
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyCard
 import com.dealhunter.app.feature.settings.presentation.components.DiagnosticsCard
 import com.dealhunter.app.feature.settings.presentation.components.IgdbCredentialsCard
 import com.dealhunter.app.feature.settings.presentation.components.NotificationScheduleCard
 import com.dealhunter.app.feature.settings.presentation.components.OfflineStorageCard
 import com.dealhunter.app.feature.settings.presentation.components.RestartDialog
-import androidx.core.content.FileProvider
 import com.jakewharton.processphoenix.ProcessPhoenix
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -188,9 +189,7 @@ fun SettingsScreen(
                 onTest = viewModel::onTestIgdbCredentials,
             )
 
-
             Spacer(Modifier.height(8.dp))
-
 
             // ── Preços section ─────────────────────────────────────────────────
             Text(
@@ -393,16 +392,7 @@ fun SettingsScreen(
 
             // Card expansível — permite ativar/desativar cada plataforma individualmente.
             var platformExpanded by rememberSaveable { mutableStateOf(false) }
-            val excludedStores = remember {
-                listOf(
-                    "epic" to "Epic Games Store",
-                    "gog" to "GOG",
-                    "ubisoft" to "Ubisoft Connect",
-                    "ea" to "EA App / Origin",
-                    "blizzard" to "Battle.net",
-                    "microsoft" to "Microsoft Store",
-                )
-            }
+            val excludedStores = remember { ExcludedStoreKeys.ALL }
             val disabledCount = uiState.disabledStores.size
 
             Card(
@@ -730,7 +720,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             Text(
-                text = "GameHunter v1.25.3 — Rastreador de preços de jogos",
+                text = "GameHunter v1.25.4 — Rastreador de preços de jogos",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

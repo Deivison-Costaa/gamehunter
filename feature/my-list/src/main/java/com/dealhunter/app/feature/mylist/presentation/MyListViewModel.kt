@@ -3,6 +3,8 @@ package com.dealhunter.app.feature.mylist.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices
+import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.SavedGame
@@ -14,6 +16,9 @@ import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
 import com.dealhunter.app.core.domain.usecase.GetStoresUseCase
 import com.dealhunter.app.core.ui.components.ViewMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +55,7 @@ data class MyListUiState(
     val sortDirection: SortDirection = SortDirection.DESCENDING,
     val showSortMenu: Boolean = false,
     val keyshopEnabled: Boolean = true,
+    val disabledStores: Set<String> = emptySet(),
 )
 
 private val PRICE_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000L // 24h
@@ -75,6 +81,66 @@ class MyListViewModel
             observeViewMode()
             observeSort()
             observeKeyshopEnabled()
+            observeDisabledStores()
+        }
+
+        // Refiltra os preços em cache (SavedGameEntity.prices) quando o usuário toggla uma loja
+        // em Configurações. Sem isso, a tela continua mostrando preços de lojas desativadas até
+        // o próximo PriceAlertWorker rodar e popular o cache filtrado.
+        private fun observeDisabledStores() {
+            viewModelScope.launch {
+                userPreferences
+                    .getDisabledStores()
+                    .catch { Timber.e(it, "MyListViewModel: erro ao observar disabledStores") }
+                    .collect { disabled ->
+                        val current = _uiState.value
+                        val refiltered = applyStoreFilterToSavedGames(current.games, disabled)
+                        val sorted = sortGames(refiltered, current.sortField, current.sortDirection, current.keyshopEnabled)
+                        val matchingIds = computeMatchingIds(
+                            games = sorted,
+                            globalAlert = current.globalAlert,
+                            gameAlertsMap = current.gameAlerts,
+                            keyshopEnabled = current.keyshopEnabled,
+                        )
+                        _uiState.update {
+                            it.copy(
+                                disabledStores = disabled,
+                                games = sorted,
+                                matchingAlertGameIds = matchingIds,
+                            )
+                        }
+                    }
+            }
+        }
+
+        // Aplica isShopAllowed + applyPublisherInferenceToPrices a cada SavedGame.prices,
+        // buscando publisher do cache local (GameDao via getGameCachedOnly) em paralelo.
+        // Cobre cenários onde o cache tem preços de lojas que o usuário desativou
+        // depois do Worker rodar.
+        private suspend fun applyStoreFilterToSavedGames(
+            games: List<SavedGame>,
+            disabledStores: Set<String>,
+        ): List<SavedGame> {
+            if (disabledStores.isEmpty() || games.isEmpty()) return games
+            return coroutineScope {
+                games
+                    .map { game ->
+                        async {
+                            val publisher = runCatching {
+                                gameRepository.getGameCachedOnly(game.gameId)?.publisher ?: ""
+                            }.getOrDefault("")
+                            val filtered = game.prices.filter {
+                                isShopAllowed(it.storeName, it.drm, disabledStores)
+                            }
+                            val withInference = applyPublisherInferenceToPrices(
+                                prices = filtered,
+                                publisher = publisher,
+                                disabledStores = disabledStores,
+                            )
+                            game.copy(prices = withInference)
+                        }
+                    }.awaitAll()
+            }
         }
 
         private fun observeViewMode() {
@@ -145,16 +211,17 @@ class MyListViewModel
                         Timber.e(e, "Erro ao carregar jogos")
                         _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar jogos") }
                     }.collect { games ->
-                        _uiState.update { state ->
-                            val sorted = sortGames(games, state.sortField, state.sortDirection, state.keyshopEnabled)
-                            val matchingIds =
-                                computeMatchingIds(
-                                    games = sorted,
-                                    globalAlert = state.globalAlert,
-                                    gameAlertsMap = state.gameAlerts,
-                                    keyshopEnabled = state.keyshopEnabled,
-                                )
-                            state.copy(
+                        val current = _uiState.value
+                        val filtered = applyStoreFilterToSavedGames(games, current.disabledStores)
+                        val sorted = sortGames(filtered, current.sortField, current.sortDirection, current.keyshopEnabled)
+                        val matchingIds = computeMatchingIds(
+                            games = sorted,
+                            globalAlert = current.globalAlert,
+                            gameAlertsMap = current.gameAlerts,
+                            keyshopEnabled = current.keyshopEnabled,
+                        )
+                        _uiState.update {
+                            it.copy(
                                 games = sorted,
                                 isLoading = false,
                                 matchingAlertGameIds = matchingIds,

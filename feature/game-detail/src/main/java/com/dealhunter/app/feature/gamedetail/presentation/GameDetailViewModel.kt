@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -129,6 +130,48 @@ class GameDetailViewModel
             } else {
                 loadAll()
                 checkIfSaved()
+                observeStorePreferences()
+            }
+        }
+
+        // Recarrega preços + ATL + histórico de preços quando o usuário toggla uma loja em
+        // Configurações. Evita refazer chamadas pesadas (mídia, HLTB, ProtonDB, Twitch, etc.)
+        // mas garante coerência completa nos dados de preço apresentados ao usuário.
+        private fun observeStorePreferences() {
+            viewModelScope.launch {
+                userPreferences
+                    .getDisabledStores()
+                    .drop(1)
+                    .catch { Timber.e(it, "GameDetailViewModel: erro ao observar disabledStores") }
+                    .collect { reloadPriceData() }
+            }
+        }
+
+        private fun reloadPriceData() {
+            viewModelScope.launch {
+                val pricesResult = runCatching { gameRepository.getGamePrices(gameId) }
+                val atlDeferred = async { runCatching { gameRepository.getAllTimeLow(gameId) }.getOrNull() }
+                val historyDeferred = async {
+                    runCatching { gameRepository.getPriceHistory(gameId) }.getOrDefault(emptyList())
+                }
+
+                val rawPrices = pricesResult.getOrDefault(emptyList())
+                val publisher = _uiState.value.game?.publisher ?: ""
+                val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+                val filtered = com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices(
+                    prices = rawPrices,
+                    publisher = publisher,
+                    disabledStores = disabledStores,
+                )
+
+                _uiState.update {
+                    it.copy(
+                        prices = filtered,
+                        pricesError = pricesResult.isFailure,
+                        allTimeLow = atlDeferred.await(),
+                        priceHistory = historyDeferred.await(),
+                    )
+                }
             }
         }
 
@@ -267,11 +310,19 @@ class GameDetailViewModel
                     val subs = subsDeferred.await()
                     val bundles = bundlesDeferred.await()
 
+                    val rawPrices = pricesResult.getOrDefault(emptyList())
+                    val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+                    val filteredPrices = com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices(
+                        prices = rawPrices,
+                        publisher = game?.publisher ?: "",
+                        disabledStores = disabledStores,
+                    )
+
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             game = game,
-                            prices = pricesResult.getOrDefault(emptyList()),
+                            prices = filteredPrices,
                             pricesError = pricesResult.isFailure,
                             allTimeLow = atl,
                             priceHistory = history,

@@ -38,11 +38,13 @@ class FreeGamesViewModel
 
         fun onRefresh() = loadAll()
 
+        // Jogos gratuitos são exibidos independentemente do filtro de lojas desativadas:
+        // promoções de free-to-keep e giveaways não devem ser ocultadas porque o usuário
+        // desabilitou compras pagas em determinada loja.
         private fun loadAll() {
             viewModelScope.launch {
                 _uiState.update { it.copy(isRefreshing = true) }
 
-                // getFreeGames() returns Epic + GamerPower mixed; split by source
                 val allFreeDeferred =
                     async {
                         runCatching { gameRepository.getFreeGames() }
