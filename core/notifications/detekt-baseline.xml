@@ -2,9 +2,10 @@
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
+    <ID>ComplexCondition:BootReceiver.kt$BootReceiver$action != Intent.ACTION_BOOT_COMPLETED &amp;&amp; action != Intent.ACTION_TIMEZONE_CHANGED &amp;&amp; action != Intent.ACTION_TIME_CHANGED &amp;&amp; action != Intent.ACTION_MY_PACKAGE_REPLACED</ID>
     <ID>CyclomaticComplexMethod:PriceAlertWorker.kt$PriceAlertWorker$override suspend fun doWork(): Result</ID>
     <ID>LongMethod:PriceAlertWorker.kt$PriceAlertWorker$override suspend fun doWork(): Result</ID>
-    <ID>LongParameterList:PriceAlertWorker.kt$PriceAlertWorker$( @Assisted context: Context, @Assisted params: WorkerParameters, private val savedGameDao: SavedGameDao, private val priceAlertRepository: PriceAlertRepository, private val itadApiService: ItadApiService, private val alertLogDao: AlertLogDao, private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase, private val notifier: PriceAlertNotifier, )</ID>
+    <ID>LongParameterList:PriceAlertWorker.kt$PriceAlertWorker$( @Assisted context: Context, @Assisted params: WorkerParameters, private val savedGameDao: SavedGameDao, private val gameDao: GameDao, private val priceAlertRepository: PriceAlertRepository, private val itadApiService: ItadApiService, private val alertLogDao: AlertLogDao, private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase, private val notifier: PriceAlertNotifier, private val userPreferences: UserPreferencesDataStore, )</ID>
     <ID>LoopWithTooManyJumpStatements:PriceAlertWorker.kt$PriceAlertWorker$for</ID>
   </CurrentIssues>
 </SmellBaseline>

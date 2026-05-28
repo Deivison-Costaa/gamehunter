@@ -53,4 +53,8 @@ subprojects {
             sarif.required.set(false)
         }
     }
+
+    tasks.withType<io.gitlab.arturbosch.detekt.DetektCreateBaselineTask>().configureEach {
+        jvmTarget = "11"
+    }
 }

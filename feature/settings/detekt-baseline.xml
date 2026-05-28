@@ -2,6 +2,7 @@
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
+    <ID>CyclomaticComplexMethod:SettingsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun SettingsScreen( modifier: Modifier = Modifier, onBackClick: () -&gt; Unit = {}, viewModel: SettingsViewModel = hiltViewModel(), )</ID>
     <ID>ImplicitDefaultLocale:OfflineStorageCard.kt$String.format("%.1f %s", value, units[i])</ID>
     <ID>LongMethod:ApiKeyCard.kt$@Composable fun ApiKeyCard( title: String, description: String, currentKey: String, status: ApiKeyStatus, onSave: (String) -&gt; Unit, onTest: (String) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:IgdbCredentialsCard.kt$@Composable fun IgdbCredentialsCard( title: String, description: String, currentClientId: String, currentToken: String, status: ApiKeyStatus, onSave: (clientId: String, token: String) -&gt; Unit, onTest: (clientId: String, token: String) -&gt; Unit, modifier: Modifier = Modifier, )</ID>

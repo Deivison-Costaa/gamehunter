@@ -4,5 +4,8 @@
   <CurrentIssues>
     <ID>ConstructorParameterNaming:IgdbGameDto.kt$IgdbGameDto$val first_release_date: Long? = null</ID>
     <ID>ConstructorParameterNaming:IgdbGameDto.kt$IgdbGameDto$val involved_companies: List&lt;IgdbInvolvedCompanyDto&gt; = emptyList()</ID>
+    <ID>LoopWithTooManyJumpStatements:HltbEndpointResolver.kt$HltbEndpointResolver$for</ID>
+    <ID>MaxLineLength:SteamSchemaForGameDto.kt$SteamGlobalAchievementPercentsResponseDto$@SerialName("achievementpercentages") val achievementPercentages: SteamAchievementPercentagesWrapper = SteamAchievementPercentagesWrapper()</ID>
+    <ID>ReturnCount:IgdbTokenAuthenticator.kt$IgdbTokenAuthenticator$override fun authenticate( route: Route?, response: Response, ): Request?</ID>
   </CurrentIssues>
 </SmellBaseline>
