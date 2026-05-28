@@ -9,7 +9,7 @@ import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
 import com.dealhunter.app.core.network.dto.itad.ItadOverviewResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
-import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryResponseDto
+import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryEntryDto
 import com.dealhunter.app.core.network.dto.itad.ItadShopDto
 import com.dealhunter.app.core.network.dto.itad.ItadStoreLowResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadSubsResponseDto
@@ -69,12 +69,13 @@ interface ItadApiService {
         @Body ids: List<String>,
     ): List<ItadStoreLowResponseDto>
 
-    /** Full price-change history log (GET v2) */
+    /** Full price-change history log (GET v2). Retorna um array direto de datapoints. */
     @GET("games/history/v2")
     suspend fun getPriceHistory(
         @Query("id") id: String,
         @Query("country") country: String = "BR",
-    ): List<ItadPriceHistoryResponseDto>
+        @Query("since") since: String? = null,
+    ): List<ItadPriceHistoryEntryDto>
 
     /** Subscription services that include this game (Game Pass, EA Play, etc.) */
     @POST("games/subs/v1")

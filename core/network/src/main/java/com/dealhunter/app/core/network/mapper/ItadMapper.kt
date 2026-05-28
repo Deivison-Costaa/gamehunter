@@ -8,7 +8,7 @@ import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.network.dto.itad.ItadDealDto
 import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
-import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryResponseDto
+import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryEntryDto
 import com.dealhunter.app.core.network.dto.itad.ItadShopDto
 
 object ItadMapper {
@@ -56,14 +56,25 @@ object ItadMapper {
         )
     }
 
-    fun ItadPriceHistoryResponseDto.toPriceHistoryList(): List<PriceHistory> = history.mapNotNull { item ->
+    /**
+     * Mapeia datapoints do `/games/history/v2` filtrando por moeda. A ITAD ocasionalmente
+     * devolve histórico em USD para lojas/períodos que não têm cobertura BRL (ex: Humble
+     * Store no Cyberpunk 2077), o que produzia comparações catastróficas (USD 20.99 sendo
+     * tratado como R$ 20,99 → ATL falso). Aceita só entries cuja moeda bate com a esperada.
+     */
+    fun List<ItadPriceHistoryEntryDto>.toPriceHistoryList(
+        expectedCurrency: String,
+    ): List<PriceHistory> = mapNotNull { item ->
         val ts = item.timestamp ?: return@mapNotNull null
+        val currencyMatches = item.deal.price.currency
+            .equals(expectedCurrency, ignoreCase = true)
+        if (!currencyMatches) return@mapNotNull null
         PriceHistory(
-            price = item.price.amount,
+            price = item.deal.price.amount,
             date = parseTimestamp(ts),
             storeId = item.shop.id.toString(),
             storeName = item.shop.name,
-            cut = item.cut,
+            cut = item.deal.cut,
         )
     }
 

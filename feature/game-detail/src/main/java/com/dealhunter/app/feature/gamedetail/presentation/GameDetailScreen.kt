@@ -5,7 +5,6 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -75,15 +74,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -123,7 +116,6 @@ import com.dealhunter.app.core.domain.model.GameTrailer
 import com.dealhunter.app.core.domain.model.HltbTimes
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
-import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.ProtonDbReport
 import com.dealhunter.app.core.domain.model.SteamAchievements
 import com.dealhunter.app.core.domain.model.SteamPackage
@@ -301,7 +293,6 @@ fun GameDetailScreen(
                             prices = uiState.prices,
                             pricesError = uiState.pricesError,
                             allTimeLow = uiState.allTimeLow,
-                            priceHistory = uiState.priceHistory,
                             screenshots = uiState.screenshots,
                             trailers = uiState.trailers,
                             onMediaClick = onMediaClick,
@@ -352,7 +343,6 @@ private fun GameDetailContent(
     prices: List<Price>,
     pricesError: Boolean = false,
     allTimeLow: AllTimeLow?,
-    priceHistory: List<PriceHistory>,
     screenshots: List<String>,
     trailers: List<GameTrailer> = emptyList(),
     onMediaClick: (Int) -> Unit = {},
@@ -716,22 +706,6 @@ private fun GameDetailContent(
                     dlcs = dlcs,
                     isLoading = isDlcsLoading,
                     onDlcClick = onDlcClick,
-                )
-            }
-
-            // ── 10. Price history chart ────────────────────────────────────────
-
-            if (priceHistory.isNotEmpty()) {
-                Spacer(Modifier.height(20.dp))
-                SectionTitle("📈 Histórico de preços")
-                Spacer(Modifier.height(8.dp))
-                PriceHistoryChart(
-                    history = priceHistory,
-                    allTimeLowPrice = allTimeLow?.price,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(180.dp),
                 )
             }
 
@@ -1772,62 +1746,141 @@ private fun ZoomableDescriptionImage(
 
 @Composable
 private fun AllTimeLowCard(atl: AllTimeLow) {
-    Row(
+    val atlSubtitle = remember(atl.storeName, atl.date) {
+        if (atl.date > 0) {
+            val dateStr = Instant
+                .ofEpochMilli(atl.date)
+                .atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale("pt", "BR")))
+            "${atl.storeName} · $dateStr"
+        } else {
+            atl.storeName
+        }
+    }
+
+    Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Column {
+        Text(
+            text = "MÍNIMO HISTÓRICO",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(6.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+        Spacer(Modifier.height(12.dp))
+
+        HistoricalLowRow(
+            label = "Últimos 3 meses",
+            price = atl.last3MonthsLow?.price,
+            cut = computeWindowCut(atl.last3MonthsLow?.price, atl.regularPrice),
+            subtitle = buildWindowSubtitle(atl.last3MonthsLow),
+        )
+        Spacer(Modifier.height(6.dp))
+        HistoricalLowRow(
+            label = "Último ano",
+            price = atl.last1YearLow?.price,
+            cut = computeWindowCut(atl.last1YearLow?.price, atl.regularPrice),
+            subtitle = buildWindowSubtitle(atl.last1YearLow),
+        )
+        Spacer(Modifier.height(10.dp))
+        HistoricalLowRow(
+            label = "Todos os tempos",
+            price = atl.price,
+            // Recalcula cut contra o regular escolhido (Steam → ITAD prices/v3 → ATL regular),
+            // garantindo consistência com as janelas y1/m3. Cai pro cut nativo do ITAD apenas
+            // quando nenhum regular está disponível.
+            cut = computeWindowCut(atl.price, atl.regularPrice) ?: atl.cut.takeIf { it > 0 },
+            subtitle = atlSubtitle,
+        )
+    }
+}
+
+private fun buildWindowSubtitle(window: com.dealhunter.app.core.domain.model.WindowLow?): String? {
+    if (window == null) return null
+    val store = window.storeName?.takeIf { it.isNotBlank() }
+    val dateStr = window.date?.takeIf { it > 0 }?.let { ts ->
+        Instant
+            .ofEpochMilli(ts)
+            .atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale("pt", "BR")))
+    }
+    return when {
+        store != null && dateStr != null -> "$store · $dateStr"
+        store != null -> store
+        dateStr != null -> dateStr
+        else -> null
+    }
+}
+
+// Cut% calculado client-side a partir do preço base canônico (Steam Store quando disponível,
+// fallback ITAD). API ITAD não fornece cut para janelas y1/m3, e mesmo para o ATL preferimos
+// o cálculo uniforme contra o mesmo regular pra evitar inconsistências visuais.
+private fun computeWindowCut(
+    price: Double?,
+    regular: Double?,
+): Int? {
+    val safePrice = price ?: return null
+    val safeRegular = regular?.takeIf { it > 0.0 } ?: return null
+    if (safePrice >= safeRegular) return null
+    return kotlin.math.round((1.0 - safePrice / safeRegular) * 100.0).toInt()
+}
+
+@Composable
+private fun HistoricalLowRow(
+    label: String,
+    price: Double?,
+    cut: Int?,
+    subtitle: String?,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             Text(
-                text = "Mínimo histórico",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f),
             )
-            Text(
-                text = atl.storeName,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-            )
-            if (atl.date > 0) {
-                val dateStr =
-                    Instant
-                        .ofEpochMilli(atl.date)
-                        .atZone(ZoneId.systemDefault())
-                        .format(DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale("pt", "BR")))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
-                    text = dateStr,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f),
+                    text = price?.let { formatPrice(it) } ?: "—",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
                 )
+                if (cut != null) {
+                    Text(
+                        text = "-$cut%",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier =
+                            Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
             }
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (atl.cut > 0) {
-                Text(
-                    text = "-${atl.cut}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    modifier =
-                        Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-            }
+        if (subtitle != null) {
             Text(
-                text = formatPrice(atl.price),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
     }
@@ -1882,169 +1935,6 @@ private fun BestOfferCard(offer: BestOffer) {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary,
             )
-        }
-    }
-}
-
-// ── Price History Chart ───────────────────────────────────────────────────────
-
-@Composable
-private fun PriceHistoryChart(
-    history: List<PriceHistory>,
-    allTimeLowPrice: Double?,
-    modifier: Modifier = Modifier,
-) {
-    // Group by store, pick up to 3 stores with most data points
-    val storeLines =
-        history
-            .groupBy { it.storeId to it.storeName }
-            .entries
-            .sortedByDescending { it.value.size }
-            .take(3)
-            .map { (key, points) -> key.second to points.sortedBy { it.date } }
-
-    val allPrices = history.map { it.price }
-    if (allPrices.isEmpty()) return
-
-    val rawMin = allTimeLowPrice?.let { minOf(allPrices.min(), it) } ?: allPrices.min()
-    val rawMax = allPrices.max()
-    if (rawMax <= rawMin) return
-
-    val minP = rawMin * 0.92
-    val maxP = rawMax * 1.08
-    val priceRange = maxP - minP
-
-    val allDates = history.map { it.date }
-    val minD = allDates.min()
-    val maxD = allDates.max()
-    val dateRange = (maxD - minD).coerceAtLeast(1L).toFloat()
-
-    val lineColors =
-        listOf(
-            Color(0xFF00E5C8), // cyan
-            Color(0xFF7B61FF), // violet
-            Color(0xFFFF9800), // orange
-        )
-
-    val primary = MaterialTheme.colorScheme.primary
-    val onBg = MaterialTheme.colorScheme.onBackground
-
-    Column {
-        Canvas(modifier = modifier) {
-            val padL = 16f
-            val padR = 16f
-            val padT = 8f
-            val padB = 8f
-            val cW = size.width - padL - padR
-            val cH = size.height - padT - padB
-
-            fun xOf(date: Long) = padL + (date - minD) / dateRange * cW
-
-            fun yOf(price: Double) = padT + ((1.0 - (price - minP) / priceRange) * cH).toFloat()
-
-            // Background grid lines (4 horizontal)
-            repeat(5) { i ->
-                val y = padT + i * cH / 4f
-                drawLine(
-                    color = Color(0x12FFFFFF),
-                    start = Offset(padL, y),
-                    end = Offset(padL + cW, y),
-                    strokeWidth = 1f,
-                )
-            }
-
-            // ATL dashed line
-            if (allTimeLowPrice != null && allTimeLowPrice in minP..maxP) {
-                val y = yOf(allTimeLowPrice)
-                drawLine(
-                    color = primary.copy(alpha = 0.4f),
-                    start = Offset(padL, y),
-                    end = Offset(padL + cW, y),
-                    strokeWidth = 1.5f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 6f)),
-                )
-            }
-
-            // Draw each store line with gradient fill
-            storeLines.forEachIndexed { idx, (_, points) ->
-                if (points.size < 2) return@forEachIndexed
-                val color = lineColors.getOrElse(idx) { lineColors[0] }
-
-                // Fill path (under the line)
-                val fillPath =
-                    Path().apply {
-                        val first = points.first()
-                        moveTo(xOf(first.date), yOf(first.price))
-                        points.drop(1).forEach { p -> lineTo(xOf(p.date), yOf(p.price)) }
-                        val last = points.last()
-                        lineTo(xOf(last.date), padT + cH)
-                        lineTo(xOf(first.date), padT + cH)
-                        close()
-                    }
-                drawPath(
-                    fillPath,
-                    brush =
-                        Brush.verticalGradient(
-                            colors = listOf(color.copy(alpha = 0.3f), Color.Transparent),
-                            startY = padT,
-                            endY = padT + cH,
-                        ),
-                    style = Fill,
-                )
-
-                // Line path
-                val linePath =
-                    Path().apply {
-                        val first = points.first()
-                        moveTo(xOf(first.date), yOf(first.price))
-                        points.drop(1).forEach { p -> lineTo(xOf(p.date), yOf(p.price)) }
-                    }
-                drawPath(
-                    linePath,
-                    color = color,
-                    style =
-                        Stroke(
-                            width = 2.5f,
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round,
-                        ),
-                )
-
-                // Dots at each data point
-                points.forEach { p ->
-                    drawCircle(color, radius = 3.5f, center = Offset(xOf(p.date), yOf(p.price)))
-                }
-            }
-        }
-
-        // Legend
-        if (storeLines.size > 1) {
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-            ) {
-                storeLines.forEachIndexed { idx, (storeName, _) ->
-                    val color = lineColors.getOrElse(idx) { lineColors[0] }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(color),
-                        )
-                        Text(
-                            storeName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                        )
-                    }
-                }
-            }
         }
     }
 }

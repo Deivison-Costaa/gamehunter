@@ -21,6 +21,7 @@ import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamPlayerStats
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
+import com.dealhunter.app.core.domain.model.WindowLow
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.HltbLookupResult
 import com.dealhunter.app.core.domain.repository.HltbRepository
@@ -150,7 +151,15 @@ class GameDetailViewModel
         private fun reloadPriceData() {
             viewModelScope.launch {
                 val pricesResult = runCatching { gameRepository.getGamePrices(gameId) }
-                val atlDeferred = async { runCatching { gameRepository.getAllTimeLow(gameId) }.getOrNull() }
+                // Se reloadPriceData dispara durante a primeira carga (toggle de loja em Settings
+                // antes de loadGameData popular `game`), `_uiState.value.game` ainda é null —
+                // cair no Room antes de chamar getAllTimeLow garante que o Steam appdetails
+                // (regular canônico) seja usado mesmo nessa janela.
+                val steamAppId = _uiState.value.game?.steamAppId
+                    ?: runCatching { gameRepository.getGameCachedOnly(gameId)?.steamAppId }.getOrNull()
+                val atlDeferred = async {
+                    runCatching { gameRepository.getAllTimeLow(gameId, steamAppId = steamAppId) }.getOrNull()
+                }
                 val historyDeferred = async {
                     runCatching { gameRepository.getPriceHistory(gameId) }.getOrDefault(emptyList())
                 }
@@ -164,12 +173,14 @@ class GameDetailViewModel
                     disabledStores = disabledStores,
                 )
 
+                val atl = atlDeferred.await()
+                val history = historyDeferred.await()
                 _uiState.update {
                     it.copy(
                         prices = filtered,
                         pricesError = pricesResult.isFailure,
-                        allTimeLow = atlDeferred.await(),
-                        priceHistory = historyDeferred.await(),
+                        allTimeLow = enrichWindowsWithOccurrence(atl, history),
+                        priceHistory = history,
                     )
                 }
             }
@@ -296,9 +307,16 @@ class GameDetailViewModel
                     )
                 }
                 try {
+                    // Lookup local (Room, rápido) do steamAppId antes do paralelo — permite que
+                    // getAllTimeLow já chame Steam appdetails em paralelo desde a primeira carga
+                    // (sem esperar gameDeferred completar). Para jogos sem cache, fica null e o
+                    // fallback de regular (ITAD prices/v3 → historylow) cobre.
+                    val cachedSteamAppId = runCatching { gameRepository.getGameCachedOnly(gameId)?.steamAppId }.getOrNull()
                     val gameDeferred = async { gameRepository.getGame(gameId) }
                     val pricesDeferred = async { runCatching { gameRepository.getGamePrices(gameId) } }
-                    val atlDeferred = async { runCatching { gameRepository.getAllTimeLow(gameId) }.getOrNull() }
+                    val atlDeferred = async {
+                        runCatching { gameRepository.getAllTimeLow(gameId, steamAppId = cachedSteamAppId) }.getOrNull()
+                    }
                     val historyDeferred = async { runCatching { gameRepository.getPriceHistory(gameId) }.getOrDefault(emptyList()) }
                     val subsDeferred = async { runCatching { gameRepository.getSubscriptions(gameId) }.getOrDefault(emptyList()) }
                     val bundlesDeferred = async { runCatching { gameRepository.getBundles(gameId) }.getOrDefault(emptyList()) }
@@ -324,7 +342,7 @@ class GameDetailViewModel
                             game = game,
                             prices = filteredPrices,
                             pricesError = pricesResult.isFailure,
-                            allTimeLow = atl,
+                            allTimeLow = enrichWindowsWithOccurrence(atl, history),
                             priceHistory = history,
                             subscriptions = subs,
                             bundles = bundles,
@@ -485,6 +503,51 @@ class GameDetailViewModel
                 val dlcs = runCatching { gameRepository.getDlcs(gameId) }.getOrDefault(emptyList())
                 _uiState.update { it.copy(dlcs = dlcs, isDlcsLoading = false) }
             }
+        }
+
+        // Monta o AllTimeLow das 3 linhas (Todos os tempos / Último ano / Últimos 3 meses) a
+        // partir de uma fonte única — `priceHistory` filtrado por lojas permitidas. `minByOrNull`
+        // em lista cronológica decrescente da API ITAD → pega a última ocorrência cronológica
+        // do menor preço, consistente entre as 3 janelas.
+        // O `atl` placeholder recebido do repo só contribui com `regularPrice` (usado pra calcular
+        // o cut% uniformemente vs Steam Store / ITAD prices/v3). Se priceHistory vier vazio
+        // (jogo sem histórico nas lojas permitidas), retorna null → card escondido.
+        private fun enrichWindowsWithOccurrence(
+            atl: AllTimeLow?,
+            history: List<com.dealhunter.app.core.domain.model.PriceHistory>,
+        ): AllTimeLow? {
+            if (atl == null) return null
+            val allTimeWin = minInWindow(history, cutoff = 0L) ?: return null
+            val now = System.currentTimeMillis()
+            val cutoff3m = now - 90L * 24 * 60 * 60 * 1000
+            val cutoff1y = now - 365L * 24 * 60 * 60 * 1000
+            val regular = atl.regularPrice
+            val cut = if (regular != null && regular > 0.0 && allTimeWin.price < regular) {
+                kotlin.math.round((1.0 - allTimeWin.price / regular) * 100.0).toInt()
+            } else {
+                0
+            }
+            return AllTimeLow(
+                price = allTimeWin.price,
+                date = allTimeWin.date ?: 0L,
+                storeName = allTimeWin.storeName.orEmpty(),
+                cut = cut,
+                last1YearLow = minInWindow(history, cutoff1y),
+                last3MonthsLow = minInWindow(history, cutoff3m),
+                regularPrice = regular,
+            )
+        }
+
+        private fun minInWindow(
+            history: List<com.dealhunter.app.core.domain.model.PriceHistory>,
+            cutoff: Long,
+        ): WindowLow? {
+            val min = history
+                .asSequence()
+                .filter { it.date >= cutoff }
+                .minByOrNull { it.price }
+                ?: return null
+            return WindowLow(price = min.price, date = min.date, storeName = min.storeName)
         }
 
         private fun loadKeyshopPrice(steamAppId: Int) {

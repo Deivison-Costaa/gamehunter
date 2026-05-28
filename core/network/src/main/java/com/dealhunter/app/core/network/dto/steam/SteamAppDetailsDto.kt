@@ -33,6 +33,17 @@ data class SteamAppDetailsDataDto(
     val movies: List<SteamMovieDto> = emptyList(),
     val categories: List<SteamCategoryDto> = emptyList(),
     val achievements: SteamAppAchievementsDto? = null,
+    @SerialName("price_overview") val priceOverview: SteamPriceOverviewDto? = null,
+)
+
+@Serializable
+data class SteamPriceOverviewDto(
+    val currency: String = "",
+    /** Preço cheio em centavos da moeda local (ex: BRL 19990 = R$ 199,90). */
+    val initial: Int = 0,
+    /** Preço atual em centavos. `final` é reservada em Kotlin — mapeada via @SerialName. */
+    @SerialName("final") val finalPrice: Int = 0,
+    @SerialName("discount_percent") val discountPercent: Int = 0,
 )
 
 @Serializable

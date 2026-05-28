@@ -342,7 +342,9 @@ class MyListViewModel
                 // Atualizar allTimeLow para jogos refreshed
                 idsToRefresh.forEach { gameId ->
                     runCatching {
-                        val atl = gameRepository.getAllTimeLow(gameId)
+                        // withWindows=false: o card da MyList não exibe last1YearLow/last3MonthsLow
+                        // e o serializador os descarta — evita N chamadas extras a /games/prices/v3.
+                        val atl = gameRepository.getAllTimeLow(gameId, withWindows = false)
                         myListRepository.saveAllTimeLow(gameId, atl)
                     }
                 }

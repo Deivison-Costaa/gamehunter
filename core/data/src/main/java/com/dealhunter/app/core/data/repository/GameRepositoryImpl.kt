@@ -12,6 +12,7 @@ import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.repository.paging.DealsPagingSource
 import com.dealhunter.app.core.data.repository.paging.GameSearchPagingSource
 import com.dealhunter.app.core.data.repository.paging.PopularDealsPagingSource
+import com.dealhunter.app.core.data.util.isInCurrency
 import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.data.util.isStoreNameAllowed
 import com.dealhunter.app.core.domain.model.AchievementsHighlight
@@ -80,6 +81,16 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private val json = Json { ignoreUnknownKeys = true }
+
+/**
+ * Moeda esperada em todos os retornos de preço da ITAD. As chamadas usam `country=BR`, então
+ * a maioria das lojas devolve `BRL`. Entries em outras moedas (ex: Humble Store que não tem
+ * cobertura BRL pra alguns jogos retorna USD) são silenciosamente descartadas para evitar
+ * comparações aritméticas catastróficas (US$ 20.99 sendo lido como R$ 20,99 daria ATL fantasma).
+ */
+private const val EXPECTED_CURRENCY = "BRL"
+
+private fun String?.isExpectedCurrency(): Boolean = isInCurrency(EXPECTED_CURRENCY)
 
 // DTOs internos para serializar modelos de domínio como JSON em colunas TEXT do Room.
 
@@ -323,11 +334,12 @@ class GameRepositoryImpl
                 .firstOrNull { it.id == gameId }
                 ?.deals
                 ?.filter { item ->
-                    isShopAllowed(
+                    val shopOk = isShopAllowed(
                         shopName = item.shop.name,
                         drmName = item.drm.joinToString(", ") { it.name },
                         disabledStores = disabledStores,
                     )
+                    shopOk && item.price.currency.isExpectedCurrency()
                 }?.map { item ->
                     val (slPrice, slCut) = storeLowMap[item.shop.id] ?: (null to 0)
                     Price(
@@ -355,11 +367,12 @@ class GameRepositoryImpl
                     val prices =
                         priceDto.deals
                             .filter { item ->
-                                isShopAllowed(
+                                val shopOk = isShopAllowed(
                                     shopName = item.shop.name,
                                     drmName = item.drm.joinToString(", ") { it.name },
                                     disabledStores = disabledStores,
                                 )
+                                shopOk && item.price.currency.isExpectedCurrency()
                             }.map { item ->
                                 Price(
                                     current = item.price.amount,
@@ -382,38 +395,112 @@ class GameRepositoryImpl
             }
         }
 
-        override suspend fun getAllTimeLow(gameId: String): AllTimeLow? {
-            return try {
-                val response = itadApiService.getHistoryLow(ids = listOf(gameId))
-                val low = response.firstOrNull { it.id == gameId }?.low ?: return null
-                val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
-                // ATL de loja desativada deixa de ser representativo para o usuário — esconde
-                // (UI exibe "—" quando AllTimeLow é null). Estratégia conservadora; alternativa
-                // futura seria buscar getStoreLow e pegar o menor entre lojas permitidas.
-                if (!isStoreNameAllowed(low.shop.name, disabledStores)) {
-                    return null
-                }
-                AllTimeLow(
-                    price = low.price.amount,
-                    date = parseTimestamp(low.timestamp),
-                    storeName = low.shop.name,
-                    cut = low.cut,
-                )
-            } catch (e: Exception) {
-                Timber.e(e, "getAllTimeLow failed for id=$gameId")
-                null
+        override suspend fun getAllTimeLow(
+            gameId: String,
+            withWindows: Boolean,
+            steamAppId: Int?,
+        ): AllTimeLow? {
+            // Dois modos:
+            //  • withWindows=true (GameDetail): retorna placeholder com apenas `regularPrice` para
+            //    calcular o cut% no card. O ViewModel preenche price/date/storeName/janelas a partir
+            //    do priceHistory (fonte única para Todos os tempos / Último ano / Últimos 3 meses).
+            //  • withWindows=false (MyListViewModel.refreshPrices): retorna o ATL all-time tradicional
+            //    via /games/historylow/v1 (1 request, sem priceHistory). MyList só exibe o ATL no card
+            //    e não usa janelas.
+            return if (withWindows) {
+                fetchAtlPlaceholderWithRegular(gameId, steamAppId)
+            } else {
+                fetchAtlTraditional(gameId)
             }
         }
 
+        private suspend fun fetchAtlTraditional(gameId: String): AllTimeLow? = try {
+            val response = itadApiService.getHistoryLow(ids = listOf(gameId))
+            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }
+                .getOrDefault(emptySet())
+            // Filtro de loja desativada preserva o comportamento original do getAllTimeLow:
+            // se o ATL all-time é de uma loja que o usuário desabilitou, retorna null para
+            // o MyList card (consistente com a tela de detalhes). Filtro de moeda evita que
+            // entries em USD/EUR (lojas sem cobertura BRL) virem ATL falso.
+            val low = response
+                .firstOrNull { it.id == gameId }
+                ?.low
+                ?.takeIf { isStoreNameAllowed(it.shop.name, disabledStores) }
+                ?.takeIf { it.price.currency.isExpectedCurrency() }
+            low?.let {
+                AllTimeLow(
+                    price = it.price.amount,
+                    date = parseTimestamp(it.timestamp),
+                    storeName = it.shop.name,
+                    cut = it.cut,
+                )
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "fetchAtlTraditional failed for id=$gameId")
+            null
+        }
+
+        private suspend fun fetchAtlPlaceholderWithRegular(
+            gameId: String,
+            steamAppId: Int?,
+        ): AllTimeLow? = try {
+            coroutineScope {
+                val pricesDeferred = async {
+                    runCatching { itadApiService.getPrices(ids = listOf(gameId)) }.getOrNull()
+                }
+                val steamDetailsDeferred = if (steamAppId != null) {
+                    async {
+                        runCatching {
+                            steamStoreApiService.getAppDetails(steamAppId.toString())
+                        }.getOrNull()
+                    }
+                } else {
+                    null
+                }
+
+                val steamPriceOverview = steamDetailsDeferred
+                    ?.await()
+                    ?.get(steamAppId.toString())
+                    ?.takeIf { it.success }
+                    ?.data
+                    ?.priceOverview
+                    ?.takeIf { it.currency.isExpectedCurrency() }
+                val regularFromSteam = steamPriceOverview
+                    ?.initial
+                    ?.takeIf { it > 0 }
+                    ?.let { it / 100.0 }
+                val regularFromPrices = pricesDeferred
+                    .await()
+                    ?.firstOrNull { it.id == gameId }
+                    ?.deals
+                    ?.firstOrNull { it.regular.amount > 0.0 && it.regular.currency.isExpectedCurrency() }
+                    ?.regular
+                    ?.amount
+                val regularPrice = regularFromSteam ?: regularFromPrices
+
+                AllTimeLow(price = 0.0, date = 0L, storeName = "", cut = 0, regularPrice = regularPrice)
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "fetchAtlPlaceholderWithRegular failed for id=$gameId")
+            null
+        }
+
         override suspend fun getPriceHistory(gameId: String): List<PriceHistory> = try {
-            val response = itadApiService.getPriceHistory(id = gameId)
+            // Pedimos `since` bem antigo (2010-01-01) para cobrir o histórico ATL completo —
+            // o AllTimeLowCard usa essa série única como fonte para as 3 linhas (Todos os
+            // tempos / Último ano / Últimos 3 meses), uniformizando a mecânica.
+            // ITAD aceita o range arbitrário e devolve tudo que tem (jogos antigos retornam
+            // centenas de datapoints). Default da API é só ~3 meses, então o `since` é
+            // necessário. Formato: ISO-8601 sem fracionários (API rejeita microsegundos).
+            val since = "2010-01-01T00:00:00Z"
+            val response = itadApiService.getPriceHistory(id = gameId, since = since)
             val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+            // País BR → esperamos preços em BRL. Entradas em outras moedas (USD, EUR) são
+            // ignoradas para evitar comparação aritmética entre moedas diferentes.
             with(ItadMapper) {
                 response
-                    .firstOrNull { it.id == gameId }
-                    ?.toPriceHistoryList()
-                    ?.filter { isStoreNameAllowed(it.storeName, disabledStores) }
-                    ?: emptyList()
+                    .toPriceHistoryList(expectedCurrency = "BRL")
+                    .filter { isStoreNameAllowed(it.storeName, disabledStores) }
             }
         } catch (e: Exception) {
             Timber.e(e, "getPriceHistory failed for id=$gameId")
@@ -445,9 +532,13 @@ class GameRepositoryImpl
                     val gameCount =
                         bundle.counts?.games
                             ?: bundle.tiers.sumOf { it.games.size }
+                    // Filtra tiers em moeda BRL antes de extrair amounts — Humble Bundle e similares
+                    // ocasionalmente retornam preços em USD para alguns países sem cobertura BRL,
+                    // e exibir esses valores como `R$ X` resultaria em ofertas fantasma muito baratas.
                     val lowestPrice =
                         bundle.tiers
                             .filter { tier -> tier.games.any { it.id == gameId } }
+                            .filter { it.price?.currency.isExpectedCurrency() }
                             .mapNotNull { it.price?.amount }
                             .minOrNull()
                     GameBundle(
@@ -610,7 +701,7 @@ class GameRepositoryImpl
                                 .mapNotNull { priceDto ->
                                     val best =
                                         priceDto.deals
-                                            .filter { it.price.currency == "BRL" }
+                                            .filter { it.price.currency.isExpectedCurrency() }
                                             .minByOrNull { it.price.amount } ?: return@mapNotNull null
                                     priceDto.id to PkgItadPrice(best.price.amount, best.cut, best.flag)
                                 }.toMap()
@@ -716,7 +807,7 @@ class GameRepositoryImpl
                                     val best =
                                         priceDto.deals
                                             .filter { deal ->
-                                                deal.price.currency == "BRL" &&
+                                                deal.price.currency.isExpectedCurrency() &&
                                                     !deal.shop.name.contains("Epic", ignoreCase = true) &&
                                                     deal.drm.any { it.name.contains("Steam", ignoreCase = true) }
                                             }.minByOrNull { it.price.amount } ?: return@mapNotNull null
@@ -744,7 +835,7 @@ class GameRepositoryImpl
                                 .mapNotNull { (k, v) ->
                                     val id = k.toIntOrNull() ?: return@mapNotNull null
                                     val prices = v?.prices ?: return@mapNotNull null
-                                    if (prices.currency != "BRL") return@mapNotNull null
+                                    if (!prices.currency.isInCurrency("BRL")) return@mapNotNull null
                                     val keyshop = prices.currentKeyshops?.toDoubleOrNull() ?: return@mapNotNull null
                                     val retail = prices.currentRetail?.toDoubleOrNull()
                                     id to Pair(keyshop, retail)
@@ -1088,8 +1179,10 @@ class GameRepositoryImpl
             val deals =
                 with(ItadMapper) {
                     response.list
-                        .filter { it.isSteamNonEpic(disabledStores) }
-                        .sortedByDescending { it.deal.timestamp }
+                        .filter {
+                            val priceCurrency = it.deal.price.currency
+                            priceCurrency.isExpectedCurrency() && it.isSteamNonEpic(disabledStores)
+                        }.sortedByDescending { it.deal.timestamp }
                         .take(limit)
                         .map { it.toDomain() }
                 }
@@ -1105,8 +1198,12 @@ class GameRepositoryImpl
             val deals =
                 with(ItadMapper) {
                     response.list
-                        .filter { it.deal.price.amount > 0 && it.isSteamNonEpic(disabledStores) }
-                        .take(limit)
+                        .filter {
+                            val priceCurrency = it.deal.price.currency
+                            it.deal.price.amount > 0 &&
+                                priceCurrency.isExpectedCurrency() &&
+                                it.isSteamNonEpic(disabledStores)
+                        }.take(limit)
                         .map { it.toDomain() }
                 }
             return enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
@@ -1128,8 +1225,12 @@ class GameRepositoryImpl
                 val deals =
                     with(ItadMapper) {
                         response.list
-                            .filter { it.deal.cut >= 50 && it.isSteamNonEpic(disabledStores) }
-                            .take(limit)
+                            .filter {
+                                val priceCurrency = it.deal.price.currency
+                                it.deal.cut >= 50 &&
+                                    priceCurrency.isExpectedCurrency() &&
+                                    it.isSteamNonEpic(disabledStores)
+                            }.take(limit)
                             .map { it.toDomain() }
                     }
                 val enriched = enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
@@ -1167,11 +1268,12 @@ class GameRepositoryImpl
                         val bestDeal =
                             priceDto.deals
                                 .filter { d ->
-                                    isShopAllowed(
+                                    val shopOk = isShopAllowed(
                                         shopName = d.shop.name,
                                         drmName = d.drm.joinToString(", ") { it.name },
                                         disabledStores = disabledStores,
                                     )
+                                    shopOk && d.price.currency.isExpectedCurrency()
                                 }.minByOrNull { it.price.amount } ?: return@mapNotNull null
                         Deal(
                             id = priceDto.id,
@@ -1565,6 +1667,10 @@ class GameRepositoryImpl
                 }
             return deals.map { deal ->
                 val low = historyLows[deal.gameId] ?: return@map deal
+                // Só compara aritmética se ambos os preços estão na mesma moeda.
+                if (!low.price.currency.isExpectedCurrency() || !deal.currency.isExpectedCurrency()) {
+                    return@map deal
+                }
                 val lowPrice = low.price.amount
                 if (deal.salePrice <= lowPrice && !deal.isAllTimeLow && !deal.isHotDeal) {
                     if (deal.salePrice < lowPrice) {
@@ -1613,12 +1719,13 @@ class GameRepositoryImpl
                 val steamAppId =
                     runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId
                         ?: return@map deal
+                // GG.deals pode retornar `currency = "USD"` quando o jogo não tem cobertura no
+                // mercado keyshop BR — mesmo guard usado em getDlcs (linha ~834). Sem isso, um
+                // keyshop em US$ 20 venceria deal Steam BR R$ 50 silenciosamente.
+                val ggPrices = keyshopData[steamAppId.toString()]?.prices ?: return@map deal
+                if (!ggPrices.currency.isInCurrency("BRL")) return@map deal
                 val keyshopPrice =
-                    keyshopData[steamAppId.toString()]
-                        ?.prices
-                        ?.currentKeyshops
-                        ?.toDoubleOrNull()
-                        ?: return@map deal
+                    ggPrices.currentKeyshops?.toDoubleOrNull() ?: return@map deal
                 if (keyshopPrice < deal.salePrice) {
                     val newSavings =
                         if (deal.normalPrice > 0) {

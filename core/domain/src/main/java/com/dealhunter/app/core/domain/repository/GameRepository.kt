@@ -30,7 +30,11 @@ interface GameRepository {
 
     suspend fun getGamePricesBatch(gameIds: List<String>): Map<String, List<Price>>
 
-    suspend fun getAllTimeLow(gameId: String): AllTimeLow?
+    suspend fun getAllTimeLow(
+        gameId: String,
+        withWindows: Boolean = true,
+        steamAppId: Int? = null,
+    ): AllTimeLow?
 
     suspend fun getPriceHistory(gameId: String): List<PriceHistory>
 

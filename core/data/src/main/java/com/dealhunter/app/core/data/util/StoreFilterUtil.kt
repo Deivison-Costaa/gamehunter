@@ -2,6 +2,17 @@ package com.dealhunter.app.core.data.util
 
 import com.dealhunter.app.core.domain.model.Price
 
+/**
+ * Verifica se a string de moeda (vinda de DTOs ITAD/Steam) bate com a esperada.
+ * Aceita case-insensitive. `null` ou vazio retorna `false` — entries sem moeda declarada
+ * são tratadas como inválidas pra evitar comparações aritméticas ambíguas.
+ *
+ * Uso: filtrar deals/lows da ITAD que ocasionalmente vêm em USD quando uma loja não tem
+ * cobertura BRL (ex: Humble Store no Cyberpunk 2077). Tratá-los como BRL produziria ATL
+ * fantasma (US$ 20.99 lido como R$ 20,99).
+ */
+fun String?.isInCurrency(expected: String): Boolean = expected.equals(this, ignoreCase = true)
+
 /** Chaves das lojas controladas pelo usuário em Configurações → Lojas e Plataformas. */
 object ExcludedStoreKeys {
     const val EPIC = "epic"

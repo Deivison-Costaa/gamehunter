@@ -33,4 +33,19 @@ data class AllTimeLow(
     val date: Long,
     val storeName: String,
     val cut: Int,
+    val last1YearLow: WindowLow? = null,
+    val last3MonthsLow: WindowLow? = null,
+    val regularPrice: Double? = null,
+)
+
+/**
+ * Menor preço observado em uma janela de tempo. `date`/`storeName` ficam null quando
+ * não há ocorrência identificável no `priceHistory` cacheado (ex.: janela cobre período
+ * fora dos ~1 ano que o `/games/history/v2` retorna).
+ */
+@Immutable
+data class WindowLow(
+    val price: Double,
+    val date: Long? = null,
+    val storeName: String? = null,
 )
