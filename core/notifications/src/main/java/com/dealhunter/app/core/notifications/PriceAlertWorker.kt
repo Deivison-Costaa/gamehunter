@@ -10,13 +10,16 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
+import com.dealhunter.app.core.data.database.dao.AllTimeLowUpdate
 import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.dao.PriceUpdate
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
 import com.dealhunter.app.core.data.database.entity.AlertLogEntity
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices
+import com.dealhunter.app.core.data.util.isInCurrency
 import com.dealhunter.app.core.data.util.isShopAllowed
+import com.dealhunter.app.core.data.util.isStoreNameAllowed
 import com.dealhunter.app.core.domain.model.KEYSHOP_STORE_ID
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
@@ -33,6 +36,14 @@ import timber.log.Timber
 
 private const val BATCH_SIZE = 200
 private const val DEDUP_WINDOW_MS = 22 * 60 * 60 * 1000L
+
+/**
+ * Moeda esperada para alertas e preços salvos no cache da MyList. As chamadas usam
+ * `country=BR`, mas a ITAD ocasionalmente retorna entries em USD para lojas sem cobertura
+ * BRL (ex: Humble Store em alguns jogos). Tratá-las como BRL dispararia alertas falsos
+ * (`MAX_PRICE=50` matchando US$ 19.99 como se fosse R$ 19,99) e mostraria ATL fantasma.
+ */
+private const val EXPECTED_CURRENCY = "BRL"
 
 data class MatchingDeal(
     val gameId: String,
@@ -174,7 +185,10 @@ class PriceAlertWorker
                                     applyPublisherInferenceToPrices(
                                         prices = priceDto
                                             .toPriceList()
-                                            .filter { p -> isShopAllowed(p.storeName, p.drm, disabledStores) },
+                                            .filter { p ->
+                                                p.currency.isInCurrency(EXPECTED_CURRENCY) &&
+                                                    isShopAllowed(p.storeName, p.drm, disabledStores)
+                                            },
                                         publisher = publisherByGameId[priceDto.id] ?: "",
                                         disabledStores = disabledStores,
                                     )
@@ -238,7 +252,8 @@ class PriceAlertWorker
                             val freshPrices =
                                 applyPublisherInferenceToPrices(
                                     prices = priceDto.toPriceList().filter { p ->
-                                        isShopAllowed(p.storeName, p.drm, disabledStores)
+                                        p.currency.isInCurrency(EXPECTED_CURRENCY) &&
+                                            isShopAllowed(p.storeName, p.drm, disabledStores)
                                     },
                                     publisher = publisherByGameId[priceDto.id] ?: "",
                                     disabledStores = disabledStores,
@@ -252,31 +267,42 @@ class PriceAlertWorker
                 }
             }
 
-            // 3) Atualizar allTimeLow de todos os jogos — processar por batch para evitar OOM
+            // 3) Atualizar allTimeLow de todos os jogos — processar por batch para evitar OOM.
+            // Filtra moeda BRL e loja permitida para manter consistência com a UI (MyList card
+            // exibe esse ATL salvo); ATL em USD ou de loja desativada seria fantasma.
+            // Updates colecionados e aplicados via `updateAllTimeLowBatch` (1 transação por chunk)
+            // pra evitar N emissões no Flow `getAll()` durante recomposição do MyList.
             val allIds = allGames.map { it.gameId }
             allIds.chunked(BATCH_SIZE).forEach { chunk ->
                 runCatching {
                     val historyLows = itadApiService.getHistoryLow(ids = chunk)
-                    for (hl in historyLows) {
-                        val low = hl.low ?: continue
-                        val dateMs =
-                            try {
-                                java.time.Instant
-                                    .parse(low.timestamp)
-                                    .toEpochMilli()
-                            } catch (_: Exception) {
-                                0L
-                            }
-                        val atlJson =
-                            Json.encodeToString(
-                                mapOf(
-                                    "price" to low.price.amount.toString(),
-                                    "date" to dateMs.toString(),
-                                    "storeName" to low.shop.name,
-                                    "cut" to low.cut.toString(),
-                                ),
-                            )
-                        savedGameDao.updateAllTimeLow(hl.id, atlJson)
+                    val atlUpdates = buildList<AllTimeLowUpdate> {
+                        for (hl in historyLows) {
+                            val low = hl.low ?: continue
+                            if (!low.price.currency.isInCurrency(EXPECTED_CURRENCY)) continue
+                            if (!isStoreNameAllowed(low.shop.name, disabledStores)) continue
+                            val dateMs =
+                                try {
+                                    java.time.Instant
+                                        .parse(low.timestamp)
+                                        .toEpochMilli()
+                                } catch (_: Exception) {
+                                    0L
+                                }
+                            val atlJson =
+                                Json.encodeToString(
+                                    mapOf(
+                                        "price" to low.price.amount.toString(),
+                                        "date" to dateMs.toString(),
+                                        "storeName" to low.shop.name,
+                                        "cut" to low.cut.toString(),
+                                    ),
+                                )
+                            add(AllTimeLowUpdate(hl.id, atlJson))
+                        }
+                    }
+                    if (atlUpdates.isNotEmpty()) {
+                        savedGameDao.updateAllTimeLowBatch(atlUpdates)
                     }
                 }.onFailure { Timber.w(it, "Erro ao atualizar allTimeLow para batch $chunk") }
             }

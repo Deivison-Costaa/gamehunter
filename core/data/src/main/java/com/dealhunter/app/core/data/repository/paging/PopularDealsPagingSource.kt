@@ -6,6 +6,7 @@ import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.data.util.isInCurrency
 import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.repository.DealsFilter
@@ -302,6 +303,10 @@ class PopularDealsPagingSource(
             }
         return deals.map { deal ->
             val low = historyLows[deal.gameId] ?: return@map deal
+            // Só compara aritmética se ambos os preços estão na mesma moeda — evita marcar
+            // tags HOT/ATL falsas quando a ITAD retorna deal em USD/EUR (ex: Humble sem
+            // cobertura BRL para alguns jogos) sendo comparado com historylow em BRL.
+            if (!low.price.currency.isInCurrency(deal.currency)) return@map deal
             val lowPrice = low.price.amount
             if (deal.salePrice <= lowPrice && !deal.isAllTimeLow && !deal.isHotDeal) {
                 if (deal.salePrice < lowPrice) {

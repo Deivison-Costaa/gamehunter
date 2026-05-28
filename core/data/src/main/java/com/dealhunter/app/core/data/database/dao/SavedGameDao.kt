@@ -15,6 +15,11 @@ data class PriceUpdate(
     val updatedAt: Long,
 )
 
+data class AllTimeLowUpdate(
+    val gameId: String,
+    val atlJson: String?,
+)
+
 @Dao
 interface SavedGameDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -69,6 +74,16 @@ interface SavedGameDao {
         gameId: String,
         atlJson: String?,
     )
+
+    /**
+     * Versão batch — uma única transação para N updates, evitando N notificações ao Flow
+     * `getAll()` durante a fase 3 do `PriceAlertWorker` (que atualiza ATL de todos os jogos
+     * salvos em sequência). Mesmo padrão de `updatePricesBatch`.
+     */
+    @Transaction
+    suspend fun updateAllTimeLowBatch(updates: List<AllTimeLowUpdate>) {
+        updates.forEach { (gameId, json) -> updateAllTimeLow(gameId, json) }
+    }
 
     @Query("UPDATE saved_games SET localCoverPath = :path WHERE gameId = :gameId")
     suspend fun updateCoverPath(
