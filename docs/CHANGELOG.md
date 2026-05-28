@@ -13,6 +13,64 @@
 
 ---
 
+## [v1.25.8] — 2026-05-28
+
+### Corrigido
+- **PriceAlertWorker disparava alertas falsos com preço em moeda errada:** `CheckPriceAlertsUseCase` compara `price.current <= alert.threshold` aritmeticamente, mas `Price.current` podia vir em USD/EUR (ITAD retorna entries em outras moedas quando a loja não tem cobertura BRL — ex: Humble Store em alguns jogos). Resultado: alerta `MAX_PRICE=R$ 50` disparava se Humble oferecesse o jogo por US$ 19,99 (lido como se fosse R$ 19,99). Mesma classe de bug que já corrigimos no GameDetail e Home. Fix: `PriceAlertWorker.toPriceList()` agora filtra `currency.isInCurrency("BRL")` antes de chegar no use case nas duas fases (jogos com alerta + atualização de cache para jogos sem alerta)
+- **PriceAlertWorker salvava ATL em moeda errada e de lojas desativadas:** Fase 3 do worker (atualização de `allTimeLow` no cache do Room) chamava `getHistoryLow` e salvava sem filtros — cache da MyList passava a exibir ATL fantasma em USD ou de loja que o usuário desabilitou em Configurações. Fix: filtros de moeda BRL e `isStoreNameAllowed(disabledStores)` aplicados antes do `savedGameDao.updateAllTimeLow`, consistente com `fetchAtlTraditional` em `GameRepositoryImpl`
+- **Paging sources marcavam tags HOT/ATL falsas:** `DealsPagingSource.applyAtl` e `PopularDealsPagingSource.enrichWithVoucherAtl` comparavam `deal.salePrice` (qualquer moeda) com `low.price.amount` (BRL) sem checar — deals em USD podiam ser marcados como ATL/HOT incorretamente. Fix: guard `low.price.currency.isInCurrency(deal.currency)` antes do reconcile, mesmo padrão do `enrichDealsWithVoucherAtl` no GameRepositoryImpl
+- **`getBundles` exibia preço fantasma de bundles em moeda errada:** `GameRepositoryImpl.getBundles` lia `tier.price.amount` sem validar `tier.price.currency`. Humble Bundle ocasionalmente retorna preço em USD para alguns jogos sem cobertura BRL — `lowestTierPrice` exibido como `R$ 19,99` quando era `US$ 19,99`. Fix: `.filter { it.price?.currency.isExpectedCurrency() }` antes do `mapNotNull { it.price?.amount }`, consistente com o resto do `GameRepositoryImpl`
+- **`enrichDealsWithKeyshopPrice` substituía deal Steam por keyshop em moeda errada:** GG.deals pode retornar `currency = "USD"` quando o jogo não tem cobertura keyshop BR. Sem guard, um keyshop em US$ 20 vencia deal Steam BR R$ 50 silenciosamente, e o card "Melhor Oferta" mostrava o preço USD como se fosse BRL. Fix: validar `ggPrices.currency.isInCurrency("BRL")` antes de comparar com `deal.salePrice`, mesmo padrão já aplicado em `getDlcs` (linha ~834)
+- **`reloadPriceData` perdia Steam priceOverview quando disparado durante a primeira carga:** ao togglar loja em Configurações antes de `loadGameData` popular `uiState.game`, `steamAppId` era null → `getAllTimeLow` caía no fallback ITAD (sem regular canônico Steam). Fix: fallback para `getGameCachedOnly(gameId)?.steamAppId` quando o uiState ainda não tem game
+
+### Refatorado
+- **`getSteamPackages` e `getDlcs` unificados ao helper `isInCurrency("BRL")`:** três comparações `== "BRL"` case-sensitive em `GameRepositoryImpl` (linhas ~700, 806, 834) trocadas pelo helper case-insensitive, padronizando com o resto do código. ITAD retorna uppercase consistentemente, risco era baixo, mas inconsistência convidava regressões futuras
+- **`SavedGameDao.updateAllTimeLowBatch`:** novo método `@Transaction` que aplica N updates de ATL em uma única transação, análogo a `updatePricesBatch`. `PriceAlertWorker` fase 3 agora coleta os updates e aplica via batch — evita N emissões no Flow `getAll()` que disparariam recomposição em cascata no MyList enquanto o worker termina
+
+---
+
+## [v1.25.7] — 2026-05-28
+
+### Alterado
+- **Card "Mínimo histórico" totalmente refatorado:** layout reorganizado em lista compacta de 3 linhas (Últimos 3 meses → Último ano → Todos os tempos), cada linha mostrando preço, cut% e — quando há match no histórico — loja+data da última ocorrência. A fonte das 3 linhas foi unificada: todas vêm do `priceHistory` (`/games/history/v2`) processado client-side com `minByOrNull` em janelas crescentes (cutoff 90d, 365d, 0d para all-time). A ordem natural decrescente do response da ITAD garante que `minByOrNull` retorna a **última ocorrência cronológica** do menor preço — comportamento consistente entre as 3 linhas, satisfazendo a relação matemática `ATL ≤ 1y ≤ 3m` por construção. Os agregados `historyLow.y1/m3` do `/games/prices/v3` deixaram de ser usados para os preços das janelas (não retornavam loja/data e podiam incluir lojas desabilitadas pelo usuário). O `since` do `getPriceHistory` foi ampliado para `2010-01-01` cobrindo o histórico ATL completo
+- **Cut% calculado contra preço cheio canônico da Steam:** o cut das 3 linhas agora usa o `price_overview.initial` do `store.steampowered.com/api/appdetails` como base, com fallback para o `regular` do primeiro deal atual em `/games/prices/v3`. `SteamPriceOverviewDto` adicionado, com `@SerialName("final")` para mapear o campo reservado do Kotlin. Garante consistência visual entre as 3 linhas e bate com o cut "atual" exibido por outros sites
+- **`getAllTimeLow` simplificado:** removidas as chamadas a `/games/historylow/v1` e `/games/storelow/v2` no caminho `withWindows=true` (GameDetail) — função agora só busca o `regularPrice` (Steam + ITAD prices/v3) e retorna placeholder; o ViewModel monta o ATL completo do priceHistory. Caminho `withWindows=false` (MyListViewModel.refreshPrices) preservado via `/games/historylow/v1` em método separado `fetchAtlTraditional`, mantendo MyList funcionando sem chamadas extras
+
+### Corrigido
+- **Card de "Mínimo histórico" sumia ao desativar a loja do ATL:** quando o ATL principal era de loja desativada (ex: GOG no Cyberpunk 2077), `getAllTimeLow` retornava `null` e o card desaparecia. Refator unificado resolve por construção — `priceHistory` já é filtrado por lojas permitidas em `getPriceHistory` (via `isStoreNameAllowed`), então o card sempre mostra o melhor preço entre lojas que o usuário aceita
+- **Preços fantasma em USD sendo lidos como BRL:** Humble Store retornava deals do Cyberpunk em USD no `/games/history/v2` (sem cobertura BRL para algumas lojas/jogos). O mapper lia `amount=20.99` como R$ 20,99 quando era US$ 20,99 (~R$ 105), produzindo ATL falso. **Correção sistêmica**: helper `String?.isExpectedCurrency()` filtra entries com moeda diferente de BRL em todos os pontos onde preços ITAD são comparados aritmeticamente — `getAllTimeLow` (4 fontes: primaryLow, fallbackLow, regularFromPrices, Steam priceOverview), `getGamePrices`/`getGamePricesBatch` (card de preços atuais), todos os deals listings (`getDeals`, `getLowestPriceDeals`, `getAllTimeLowDeals`, `getPopularDeals`), `enrichDealsWithVoucherAtl` (tags HOT/ATL re-marcadas), e mapper `toPriceHistoryList(expectedCurrency)`. Lojas sem cobertura BRL simplesmente ficam ausentes da seleção
+- **Gráfico de histórico de preços com gráficos removido:** seção "📈 Histórico de preços" (composable `PriceHistoryChart` + uso, ~165 linhas) deletada por completo. O endpoint `/games/history/v2` continua sendo usado, agora como fonte única do card de mínimos
+- **DTO de `/games/history/v2` corrigido:** o response tem estrutura `{timestamp, shop, deal: {price, regular, cut}}` com `deal` aninhado, diferente do `ItadDealItemDto` que assume nível raiz. Novo `ItadPriceHistoryEntryDto` modela corretamente, evitando preços virem como `0.00` por defaults silenciosos do parser. Combinado com `truncatedTo(SECONDS)` no `since` para evitar HTTP 400 da API por microsegundos
+- **`getPriceHistory` rejeitado com HTTP 400 ao usar `since`:** API ITAD rejeitava timestamps com fracionários (`2025-05-28T06:12:43.463002Z`). Usado formato simples ISO-8601 (`2010-01-01T00:00:00Z`)
+- **MyList podia salvar ATL de loja desativada:** durante o refactor do `getAllTimeLow`, a nova função `fetchAtlTraditional` (caminho `withWindows=false` usado pelo `MyListViewModel.refreshPrices`) perdeu temporariamente o filtro `isStoreNameAllowed(disabledStores)` que existia no método original. Restaurado para preservar o comportamento histórico — MyList card continua respeitando lojas desativadas em Configurações
+
+### Refatorado
+- **Helper `String?.isInCurrency(expected)`** extraído para `core/data/util/StoreFilterUtil.kt`, compartilhado entre `GameRepositoryImpl` e qualquer caller futuro que precise validar moeda de DTOs ITAD/Steam. Documenta o motivo (entries USD da ITAD quando lojas sem cobertura BRL)
+
+### Removido
+- `PriceHistoryChart` composable (~165 linhas) e imports relacionados (`Canvas`, `Offset`, `Path`, `PathEffect`, `StrokeJoin`, `Fill`, `Stroke`)
+- Lógica de fallback `historylow/v1` + `storelow/v2` em `getAllTimeLow` para GameDetail (substituída por priceHistory unificado)
+- Data class interna `ResolvedAtl` (não necessária após refator)
+- Função `reconcileAtlWithHistory` no ViewModel (não necessária após unificação)
+- Função interna `enrichWindow` por preço alvo (substituída por `minInWindow`)
+
+---
+
+## [v1.25.6] — 2026-05-28
+
+### Corrigido
+- **Gráfico "📈 Histórico de preços" nunca renderizava:** o DTO do response de `/games/history/v2` (ITAD) estava modelado como `List<ItadPriceHistoryResponseDto>` com wrapper `{id, history}` que **não existe na API** — o endpoint retorna um array direto de datapoints `{timestamp, shop, deal}`. Com `ignoreUnknownKeys=true` + `isLenient=true` + `coerceInputValues=true` no Json config, o parser produzia silenciosamente N wrappers vazios (`id=""`, `history=[]`), o `firstOrNull { it.id == gameId }` no repositório retornava `null`, e a seção do gráfico ficava oculta sem nenhum log/erro. Bug silencioso que existia desde a primeira versão do feature — nunca foi detectado porque não havia testes para esses DTOs. **Correção**: `ItadApiService.getPriceHistory` agora retorna `List<ItadDealItemDto>` direto; mapper `toPriceHistoryList` virou extensão de `List<ItadDealItemDto>`; `GameRepositoryImpl.getPriceHistory` remove o `firstOrNull` desnecessário; arquivo `ItadPriceHistoryDto.kt` removido por inteiro (modelo obsoleto)
+- **Diagnóstico do AllTimeLowCard:** adicionado `Timber.d` em `getAllTimeLow` registrando os valores finais de `last1YearLow` e `last3MonthsLow` recebidos da ITAD — facilita debug de casos onde uma das janelas vem `null` por ausência de dados naquele país/jogo
+
+---
+
+## [v1.25.5] — 2026-05-28
+
+### Adicionado
+- **Card "Mínimo histórico" agora exibe 3 janelas:** abaixo do ATL all-time, foram adicionadas duas faixas secundárias com o menor preço no **último ano** e nos **últimos 3 meses**, alinhado com o que o próprio site isthereanydeal.com mostra. Valores vêm dos agregados nativos `historyLow.y1` e `historyLow.m3` retornados por `/games/prices/v3` (ITAD) — `ItadPriceDto` ganhou o campo `historyLow` e `GameRepositoryImpl.getAllTimeLow` agora chama `/games/historylow/v1` e `/games/prices/v3` em paralelo via `coroutineScope` (mantém latência total = `max(t1, t2)`). Quando uma janela não tem dados (jogos sem histórico longo), exibe "—" para preservar o layout. Edge case: se o ATL foi recente, as três janelas mostram o mesmo valor por design (mais previsível para o usuário do que ocultar duplicatas)
+
+---
+
 ## [v1.25.4] — 2026-05-23
 
 ### Adicionado
