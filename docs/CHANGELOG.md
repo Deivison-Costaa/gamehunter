@@ -13,6 +13,11 @@
 
 ---
 
+## [v1.25.9] — 2026-06-03
+
+### Corrigido
+- **Keyshop de DRM proprietário vazava no "Mínimo histórico" mesmo com a loja desativada:** com Rockstar e Epic desativados em Configurações, o card "Mínimo histórico" do Red Dead Redemption 2 ainda exibia GreenManGaming. Causa: o datapoint do `/games/history/v2` **não carrega `drm`** (ver `ItadPriceHistoryEntryDto`), então o filtro de `getPriceHistory` só consegue agir por `shop.name` (`isStoreNameAllowed`) — e "GreenManGaming" não casa com nenhuma chave de loja. Diferente das ofertas atuais, o histórico não passava pela inferência por publisher. Fix: novo `applyPublisherInferenceToHistory` em `StoreFilterUtil` (predicado `survivesPublisherInference` compartilhado com `applyPublisherInferenceToPrices`), aplicado às duas superfícies do `GameDetailViewModel` (`loadGameData` e `reloadPriceData`). Para um jogo com publisher proprietário (RDR2 → Rockstar), keyshops genéricas sem DRM declarado herdam o launcher inferido e são removidas das 3 janelas (3m/1y/all-time) e do `priceHistory` — consistente com a lista de ofertas atuais. `reloadPriceData` ganhou fallback de publisher via `getGameCachedOnly` para cobrir o toggle durante a primeira carga. Coberto por `StoreFilterUtilTest` (6 casos)
+
 ## [v1.25.8] — 2026-05-28
 
 ### Corrigido

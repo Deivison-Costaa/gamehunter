@@ -153,10 +153,11 @@ class GameDetailViewModel
                 val pricesResult = runCatching { gameRepository.getGamePrices(gameId) }
                 // Se reloadPriceData dispara durante a primeira carga (toggle de loja em Settings
                 // antes de loadGameData popular `game`), `_uiState.value.game` ainda é null —
-                // cair no Room antes de chamar getAllTimeLow garante que o Steam appdetails
-                // (regular canônico) seja usado mesmo nessa janela.
-                val steamAppId = _uiState.value.game?.steamAppId
-                    ?: runCatching { gameRepository.getGameCachedOnly(gameId)?.steamAppId }.getOrNull()
+                // cair no Room garante que o Steam appdetails (regular canônico) e o publisher
+                // (usado na inferência de DRM por publisher) estejam disponíveis mesmo nessa janela.
+                val cachedGame = _uiState.value.game
+                    ?: runCatching { gameRepository.getGameCachedOnly(gameId) }.getOrNull()
+                val steamAppId = cachedGame?.steamAppId
                 val atlDeferred = async {
                     runCatching { gameRepository.getAllTimeLow(gameId, steamAppId = steamAppId) }.getOrNull()
                 }
@@ -165,7 +166,7 @@ class GameDetailViewModel
                 }
 
                 val rawPrices = pricesResult.getOrDefault(emptyList())
-                val publisher = _uiState.value.game?.publisher ?: ""
+                val publisher = cachedGame?.publisher ?: ""
                 val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
                 val filtered = com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices(
                     prices = rawPrices,
@@ -175,12 +176,17 @@ class GameDetailViewModel
 
                 val atl = atlDeferred.await()
                 val history = historyDeferred.await()
+                val filteredHistory = com.dealhunter.app.core.data.util.applyPublisherInferenceToHistory(
+                    history = history,
+                    publisher = publisher,
+                    disabledStores = disabledStores,
+                )
                 _uiState.update {
                     it.copy(
                         prices = filtered,
                         pricesError = pricesResult.isFailure,
-                        allTimeLow = enrichWindowsWithOccurrence(atl, history),
-                        priceHistory = history,
+                        allTimeLow = enrichWindowsWithOccurrence(atl, filteredHistory),
+                        priceHistory = filteredHistory,
                     )
                 }
             }
@@ -330,9 +336,15 @@ class GameDetailViewModel
 
                     val rawPrices = pricesResult.getOrDefault(emptyList())
                     val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+                    val publisher = game?.publisher ?: ""
                     val filteredPrices = com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices(
                         prices = rawPrices,
-                        publisher = game?.publisher ?: "",
+                        publisher = publisher,
+                        disabledStores = disabledStores,
+                    )
+                    val filteredHistory = com.dealhunter.app.core.data.util.applyPublisherInferenceToHistory(
+                        history = history,
+                        publisher = publisher,
                         disabledStores = disabledStores,
                     )
 
@@ -342,8 +354,8 @@ class GameDetailViewModel
                             game = game,
                             prices = filteredPrices,
                             pricesError = pricesResult.isFailure,
-                            allTimeLow = enrichWindowsWithOccurrence(atl, history),
-                            priceHistory = history,
+                            allTimeLow = enrichWindowsWithOccurrence(atl, filteredHistory),
+                            priceHistory = filteredHistory,
                             subscriptions = subs,
                             bundles = bundles,
                         )

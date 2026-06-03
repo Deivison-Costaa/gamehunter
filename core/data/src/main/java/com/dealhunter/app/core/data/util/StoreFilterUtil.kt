@@ -1,6 +1,7 @@
 package com.dealhunter.app.core.data.util
 
 import com.dealhunter.app.core.domain.model.Price
+import com.dealhunter.app.core.domain.model.PriceHistory
 
 /**
  * Verifica se a string de moeda (vinda de DTOs ITAD/Steam) bate com a esperada.
@@ -119,19 +120,71 @@ fun applyPublisherInferenceToPrices(
 ): List<Price> {
     if (disabledStores.isEmpty()) return prices
     val inferredDrm = publisherInferredDrm(publisher) ?: return prices
-    return prices.filter { price ->
-        if (price.drm.isNotBlank()) return@filter true
-        // Lojas canônicas: DRM vazio é o caso default seguro — não infere.
-        // Steam não está em `shopNameToStoreKey` (sempre permitida), então tem check explícito.
-        val name = price.storeName.lowercase()
-        if (name.contains("steam") || shopNameToStoreKey(name) != null) return@filter true
-        // Keyshop genérica + DRM vazio + publisher conhecido → assume DRM do publisher.
-        isShopAllowed(
-            shopName = price.storeName,
-            drmName = inferredDrm,
+    return prices.filter {
+        survivesPublisherInference(
+            storeName = it.storeName,
+            declaredDrm = it.drm,
+            inferredDrm = inferredDrm,
             disabledStores = disabledStores,
         )
     }
+}
+
+/**
+ * Variante de [applyPublisherInferenceToPrices] para a série de histórico de preços.
+ *
+ * **Por que é necessária:** o endpoint `/games/history/v2` da ITAD **não** retorna `drm` por
+ * datapoint (ver `ItadPriceHistoryEntryDto`), então o filtro padrão por nome de loja
+ * ([isStoreNameAllowed], aplicado em `GameRepositoryImpl.getPriceHistory`) deixa passar
+ * keyshops genéricas que revendem chaves de plataforma proprietária. Caso real: RDR2
+ * (publisher Rockstar) com Rockstar+Epic desativados ainda exibia GreenManGaming no
+ * "Mínimo histórico" — `shop.name = "GreenManGaming"` não casa com nenhuma chave, e sem DRM
+ * declarado não há como bloquear via [isShopAllowed]. A inferência por publisher cobre o vão.
+ *
+ * Como o histórico nunca traz DRM, todas as entradas entram com `declaredDrm = ""` — ou seja,
+ * keyshops não-canônicas sempre passam pela inferência (lojas canônicas seguem confiáveis pelo
+ * nome). Mantém o "Mínimo histórico" consistente com a lista de ofertas atuais.
+ */
+fun applyPublisherInferenceToHistory(
+    history: List<PriceHistory>,
+    publisher: String,
+    disabledStores: Set<String>,
+): List<PriceHistory> {
+    if (disabledStores.isEmpty()) return history
+    val inferredDrm = publisherInferredDrm(publisher) ?: return history
+    return history.filter {
+        survivesPublisherInference(
+            storeName = it.storeName,
+            declaredDrm = "",
+            inferredDrm = inferredDrm,
+            disabledStores = disabledStores,
+        )
+    }
+}
+
+/**
+ * Decide se uma entrada (oferta ou datapoint de histórico) sobrevive à inferência por publisher.
+ *
+ * - `declaredDrm` não-vazio → confia no DRM declarado (a inferência só cobre o caso de DRM ausente).
+ * - Loja canônica (Steam ou qualquer mapeada em [shopNameToStoreKey]) → DRM vazio é o default
+ *   seguro; o DRM implícito é a própria plataforma, então não infere.
+ * - Keyshop genérica + DRM ausente + publisher conhecido → assume o DRM do publisher e reaplica
+ *   [isShopAllowed], removendo a entrada se aquele launcher estiver desativado.
+ */
+private fun survivesPublisherInference(
+    storeName: String,
+    declaredDrm: String,
+    inferredDrm: String,
+    disabledStores: Set<String>,
+): Boolean {
+    if (declaredDrm.isNotBlank()) return true
+    val name = storeName.lowercase()
+    if (name.contains("steam") || shopNameToStoreKey(name) != null) return true
+    return isShopAllowed(
+        shopName = storeName,
+        drmName = inferredDrm,
+        disabledStores = disabledStores,
+    )
 }
 
 /**
