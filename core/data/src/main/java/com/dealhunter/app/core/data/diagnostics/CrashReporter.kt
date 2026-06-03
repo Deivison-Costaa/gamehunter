@@ -23,6 +23,10 @@ object CrashReporter {
     private const val MAX_FILE_BYTES = 256 * 1024
     private val SEPARATOR = "=".repeat(40)
 
+    // Formato pedido: "HH:MM - DD-MM-AAAA" em 24h (HH = 0-23, mm = minutos).
+    private val TIMESTAMP_FORMATTER: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("HH:mm - dd-MM-yyyy").withZone(ZoneId.systemDefault())
+
     fun install(context: Context) {
         val appContext = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -79,10 +83,7 @@ object CrashReporter {
         thread: Thread,
         throwable: Throwable,
     ): String {
-        val timestamp =
-            DateTimeFormatter.ISO_OFFSET_DATE_TIME
-                .withZone(ZoneId.systemDefault())
-                .format(Instant.now())
+        val timestamp = TIMESTAMP_FORMATTER.format(Instant.now())
         val (versionName, versionCode) = readVersionInfo(context)
         return buildString {
             append("\n$SEPARATOR\n")
@@ -92,7 +93,57 @@ object CrashReporter {
             append("android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\n")
             append("thread: ${thread.name}\n")
             append("\n")
-            append(throwable.stackTraceToString())
+            append(throwable.fullStackTraceString())
+        }
+    }
+
+    /**
+     * Serializa o throwable com **todas** as frames de cada causa/suppressed, sem o "... N more"
+     * que `Throwable.stackTraceToString()`/`printStackTrace` usa para colapsar frames comuns ao
+     * trace anterior.
+     *
+     * Motivo: o usuário copia/compartilha o log inteiro como texto para colar adiante — o
+     * colapso "... N more" obriga a remontar o trace mentalmente. Aqui imprimimos cada frame
+     * de cada nível da cadeia. Um `IdentityHashMap`-backed set guarda contra ciclos de `cause`
+     * (mesma proteção que o `printStackTrace` da JVM, que marca `[CIRCULAR REFERENCE]`).
+     */
+    internal fun Throwable.fullStackTraceString(): String = buildString {
+        appendFullTrace(this@fullStackTraceString, this, java.util.Collections.newSetFromMap(java.util.IdentityHashMap()))
+    }
+
+    private fun appendFullTrace(
+        throwable: Throwable,
+        sb: StringBuilder,
+        seen: MutableSet<Throwable>,
+        indent: String = "",
+        caption: String = "",
+    ) {
+        if (!seen.add(throwable)) {
+            sb
+                .append(indent)
+                .append(caption)
+                .append("[CIRCULAR REFERENCE: ")
+                .append(throwable)
+                .append("]\n")
+            return
+        }
+        sb
+            .append(indent)
+            .append(caption)
+            .append(throwable.toString())
+            .append('\n')
+        for (element in throwable.stackTrace) {
+            sb
+                .append(indent)
+                .append("\tat ")
+                .append(element)
+                .append('\n')
+        }
+        for (suppressed in throwable.suppressed) {
+            appendFullTrace(suppressed, sb, seen, "$indent\t", "Suppressed: ")
+        }
+        throwable.cause?.let { cause ->
+            appendFullTrace(cause, sb, seen, indent, "Caused by: ")
         }
     }
 

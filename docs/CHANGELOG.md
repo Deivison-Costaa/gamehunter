@@ -13,6 +13,17 @@
 
 ---
 
+## [v1.25.10] — 2026-06-03
+
+### Alterado
+- **Timestamp do log de crash agora em `HH:mm - dd-MM-yyyy` (24h):** antes saía em ISO-8601 (`2026-06-03T14:23:45.123-03:00`). `CrashReporter` passou a formatar via `DateTimeFormatter.ofPattern("HH:mm - dd-MM-yyyy")` no fuso do dispositivo — ex.: `14:23 - 03-06-2026`
+
+### Adicionado
+- **Botão "Copiar" no card de Diagnóstico (Settings):** copia o log de crash **inteiro** para a área de transferência, para colar em qualquer lugar (chat, e-mail). Disponível tanto na linha de ações do card quanto dentro do diálogo "Ver" ("Copiar tudo"). Em Android < 13 mostra um Toast de confirmação; em 13+ o sistema já exibe seu próprio aviso de cópia. A linha de ações virou `FlowRow` para os 4 botões (Ver/Copiar/Compartilhar/Limpar) quebrarem linha em telas estreitas
+
+### Corrigido
+- **Log de crash truncava o stack trace com "... N more":** `CrashReporter` gravava o trace via `Throwable.stackTraceToString()`, que colapsa frames comuns das causas em "... N more" — tanto a cópia quanto o compartilhamento saíam incompletos. Novo `fullStackTraceString()` expande **todas** as frames de cada `cause`/`suppressed` (com guarda de referência circular, à la `printStackTrace` da JVM). Vale para crashes registrados a partir desta versão; logs já gravados permanecem como estavam. Coberto por `CrashReporterTest` (3 casos)
+
 ## [v1.25.9] — 2026-06-03
 
 ### Corrigido

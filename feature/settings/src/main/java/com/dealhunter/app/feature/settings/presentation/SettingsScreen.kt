@@ -1,9 +1,13 @@
 package com.dealhunter.app.feature.settings.presentation
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -560,6 +564,20 @@ fun SettingsScreen(
                     context.startActivity(
                         Intent.createChooser(intent, "Compartilhar log de crash"),
                     )
+                },
+                onCopy = {
+                    val log = uiState.crashLog
+                    if (!log.isNullOrBlank()) {
+                        val clipboard =
+                            context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(
+                            ClipData.newPlainText("GameHunter crash log", log),
+                        )
+                        // Android 13+ exibe sua própria confirmação de cópia; evita Toast duplicado.
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                            Toast.makeText(context, "Log copiado", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 },
                 onClear = viewModel::onClearCrashLog,
                 modifier = Modifier.fillMaxWidth(),

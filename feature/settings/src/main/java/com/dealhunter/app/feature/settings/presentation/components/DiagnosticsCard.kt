@@ -2,6 +2,8 @@ package com.dealhunter.app.feature.settings.presentation.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,11 +30,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiagnosticsCard(
     hasCrashLog: Boolean,
     crashLogPreview: String?,
     onShare: () -> Unit,
+    onCopy: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -43,6 +47,9 @@ fun DiagnosticsCard(
             onDismissRequest = { showLogDialog = false },
             confirmButton = {
                 TextButton(onClick = { showLogDialog = false }) { Text("Fechar") }
+            },
+            dismissButton = {
+                TextButton(onClick = onCopy) { Text("Copiar tudo") }
             },
             title = { Text("Log do último crash") },
             text = {
@@ -92,8 +99,9 @@ fun DiagnosticsCard(
 
             if (hasCrashLog) {
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { showLogDialog = true }) { Text("Ver") }
+                    TextButton(onClick = onCopy) { Text("Copiar") }
                     TextButton(onClick = onShare) { Text("Compartilhar") }
                     TextButton(onClick = onClear) {
                         Text("Limpar", color = MaterialTheme.colorScheme.error)
