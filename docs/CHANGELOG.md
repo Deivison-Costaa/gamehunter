@@ -13,6 +13,11 @@
 
 ---
 
+## [v1.25.11] — 2026-06-03
+
+### Corrigido
+- **Crash `ForegroundServiceDidNotStopInTimeException` no Android 15+ (visto em Samsung Android 16):** o `PriceMonitorService` é um Foreground Service do tipo `dataSync`, que no Android 15+ (API 35) tem timeout cumulativo (~6h/24h). Ao atingir o limite, o sistema chama `Service.onTimeout(...)` e, se o serviço não parar em segundos, mata o app com essa exceção. O serviço não tratava `onTimeout`. Fix: override de `onTimeout(startId, fgsType)` (`@RequiresApi(35)`) que faz `stopForeground` + `stopSelf` de forma limpa. Os alertas de preço não dependem do serviço — rodam via `AlarmManager.setExactAndAllowWhileIdle` → `PriceAlertAlarmReceiver` → `PriceAlertWorker`, que acordam o app mesmo com o processo morto; o serviço é reiniciado por `MainActivity.onStart()` quando o usuário reabre o app
+
 ## [v1.25.10] — 2026-06-03
 
 ### Alterado
