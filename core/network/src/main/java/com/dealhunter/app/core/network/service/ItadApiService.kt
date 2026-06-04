@@ -89,6 +89,15 @@ interface ItadApiService {
         @Query("appid") appId: Int,
     ): ItadGameLookupDto
 
+    /**
+     * Look up a game by exact title. Diferente de [searchGames], encontra jogos deslistados
+     * (ex.: Jump Force) que o índice de busca do ITAD omite por não terem disponibilidade atual.
+     */
+    @GET("games/lookup/v1")
+    suspend fun lookupGameByTitle(
+        @Query("title") title: String,
+    ): ItadGameLookupDto
+
     /** Converte IDs específicos de loja (ex: "sub/123", "app/456") para ITAD game UUIDs — batch */
     @POST("lookup/id/shop/{shopId}/v1")
     suspend fun lookupGameIdsByShopIds(

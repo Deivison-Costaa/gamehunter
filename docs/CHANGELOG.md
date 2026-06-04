@@ -13,6 +13,12 @@
 
 ---
 
+## [v1.25.12] — 2026-06-03
+
+### Adicionado
+- **Keyshop e features Steam voltam para jogos deslistados da Steam (ex.: Rocket League):** o bloco "Keyshop" (GG.deals), reviews Steam, ProtonDB, jogadores online e conquistas são todos indexados por **Steam App ID**. Em jogos deslistados da Steam (Rocket League virou F2P/exclusivo Epic em 2020), o ITAD `games/info/v2` devolve `appid = null` e a busca da Steam não lista o título — então `game.steamAppId` ficava null e o `GameDetailViewModel` pulava `loadKeyshopPrice()` e todas as demais chamadas Steam (gating em `game.steamAppId?.let { … }`). Fix: novo `DelistedSteamAppIds` (`core/data/util`) com **3860** mapeamentos `título → Steam App ID` (fonte: lista completa "delisted from Steam" da PCGamingWiki via query Cargo, campo `Steam_AppID`; dedup estrutural descarta appid usado por mais de um título — classe de erro de wiki, ex.: NBA 2K13/2K15 e Marvel UA com appid de outro jogo). Os dados ficam em `core/data/resources/delisted_steam_appids.tsv` (carregado em runtime via classloader), fora do código para não estourar o limite de bytecode por método da JVM. `GameRepositoryImpl.getGame`/`getGameCachedOnly`/`getKeyshopPricesBatch` aplicam o override quando o ITAD não traz appid e **persistem no Room**, então todos os consumidores (keyshop no detalhe e na lista, DLCs, packages, reviews, ProtonDB, players, conquistas) herdam. O override só é consultado quando o ITAD não traz appid, logo jogos ativos não são afetados (o appid do ITAD tem precedência). Coberto por `DelistedSteamAppIdsTest`. Nota: keyshop de F2P pode ser revenda de chave legada (Rocket League → R$ 3.227); o valor é exibido como a GG.deals retorna, sem filtro de sanidade
+- **Busca encontra jogos deslistados da Steam (ex.: Jump Force):** o `games/search/v1` do ITAD omite jogos sem disponibilidade atual — buscar "Jump Force" retornava só matches fuzzy (Jump King, Jump Space…), nunca o jogo. A busca do app não filtrava nada; o índice do ITAD é que não os indexa. Fix: `GameSearchPagingSource` agora complementa o `searchGames` com `lookupGameByTitle` (`games/lookup/v1?title=`), que faz match **exato** de título contra o catálogo inteiro e encontra os deslistados; o resultado é mesclado no topo (deduplicado por id). Cobre quando o usuário digita o título completo — buscas parciais continuam só com o search (lookup é exato). Coberto por `GameSearchMergeTest` (3 casos). Reaproveita o `ItadGameLookupDto` já existente (usado por `lookupGameByAppId`)
+
 ## [v1.25.11] — 2026-06-03
 
 ### Corrigido

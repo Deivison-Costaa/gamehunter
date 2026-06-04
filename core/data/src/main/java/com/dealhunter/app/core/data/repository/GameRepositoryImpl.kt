@@ -12,6 +12,7 @@ import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.repository.paging.DealsPagingSource
 import com.dealhunter.app.core.data.repository.paging.GameSearchPagingSource
 import com.dealhunter.app.core.data.repository.paging.PopularDealsPagingSource
+import com.dealhunter.app.core.data.util.DelistedSteamAppIds
 import com.dealhunter.app.core.data.util.isInCurrency
 import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.data.util.isStoreNameAllowed
@@ -152,10 +153,30 @@ class GameRepositoryImpl
         // mesmo dentro do TTL.
         private var cachedStoresRaw: Pair<List<Store>, Long>? = null
 
-        override suspend fun getGameCachedOnly(gameId: String): Game? = gameDao.getById(gameId)?.toDomain()
+        override suspend fun getGameCachedOnly(gameId: String): Game? = gameDao.getById(gameId)?.toDomain()?.withDelistedSteamAppId()
+
+        // Jogos deslistados da Steam (Rocket League etc.) não trazem appid do ITAD; recupera
+        // do override em memória para que keyshop e demais features Steam voltem a funcionar.
+        private fun Game.withDelistedSteamAppId(): Game = if (steamAppId == null) {
+            DelistedSteamAppIds.lookup(title)?.let { copy(steamAppId = it) } ?: this
+        } else {
+            this
+        }
 
         override suspend fun getGame(gameId: String): Game? {
-            val cached = gameDao.getById(gameId)
+            val cached =
+                gameDao.getById(gameId)?.let { entity ->
+                    // Deslistado já em cache com appid null: recupera do override e persiste,
+                    // para keyshop/reviews/ProtonDB voltarem sem esperar o TTL expirar.
+                    if (entity.steamAppId == null) {
+                        DelistedSteamAppIds.lookup(entity.title)?.let { appId ->
+                            runCatching { gameDao.updateSteamAppIdIfMissing(gameId, appId) }
+                            entity.copy(steamAppId = appId)
+                        } ?: entity
+                    } else {
+                        entity
+                    }
+                }
             // cachedAt=0 marca entidade parcial (inserida por deals enrichment sem dados completos).
             // Só serve o cache se veio de um fetch completo (cachedAt > 0) e ainda não expirou.
             if (cached != null && cached.cachedAt > 0L && !isCacheExpired(cached.cachedAt, GAME_TTL_MS)) {
@@ -236,7 +257,7 @@ class GameRepositoryImpl
                         genres = json.encodeToString(info.tags),
                         tags = json.encodeToString(info.tags),
                         criticScore = openCriticScore,
-                        steamAppId = info.appid,
+                        steamAppId = info.appid ?: DelistedSteamAppIds.lookup(info.title),
                         releaseDate = parsedDate,
                         screenshotUrls = existing?.screenshotUrls ?: "[]",
                         trailerUrls = existing?.trailerUrls ?: "[]",
@@ -1499,7 +1520,8 @@ class GameRepositoryImpl
 
             // Fetch steamAppId via ITAD for games not in DB cache
             for (gameId in missingGameIds) {
-                val appId = runCatching { itadApiService.getGameInfo(gameId).appid }.getOrNull() ?: continue
+                val info = runCatching { itadApiService.getGameInfo(gameId) }.getOrNull() ?: continue
+                val appId = info.appid ?: DelistedSteamAppIds.lookup(info.title) ?: continue
                 steamAppIdToGameId[appId] = gameId
                 runCatching { gameDao.updateSteamAppIdIfMissing(gameId, appId) }
             }
@@ -1607,7 +1629,7 @@ class GameRepositoryImpl
                                                     id = deal.id,
                                                     title = deal.title,
                                                     coverUrl = coverUrl,
-                                                    steamAppId = info.appid,
+                                                    steamAppId = info.appid ?: DelistedSteamAppIds.lookup(info.title),
                                                     // cachedAt=0 → entidade parcial, força getGameInfo()
                                                     // completo quando o usuário abre o detalhe do jogo.
                                                     cachedAt = 0L,
