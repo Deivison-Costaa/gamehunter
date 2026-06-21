@@ -13,6 +13,11 @@
 
 ---
 
+## [v1.25.14] — 2026-06-21
+
+### Corrigido
+- **Edições/Pacotes e DLCs com foto errada e que não abriam (ex.: "Street Fighter™ 6 Years 1-2 Fighters Edition" na aba do SF6):** o card de uma edição mostrava a capa do jogo base e, ao tocar, voltava pro próprio jogo base em vez de abrir a edição. Causa: tanto `getSteamPackages` quanto `getDlcs` resolviam o ITAD UUID de **todos** os itens com **uma única** chamada batch (`lookup/id/shop/61` para `sub/{id}`/`app/{id}`), embrulhada em `getOrDefault(emptyMap())`. Isso criava dois modos de falha: **(A)** um Sub/App ID que o ITAD não indexa (caso de várias edições) ficava sem `itadGameId` permanentemente; **(B)** se a chamada batch falhasse (timeout/rate-limit), **todos** os itens da seção perdiam o UUID de uma vez. Sem `itadGameId`, `onPackageClick` caía no fallback `?: gameId` (voltava ao jogo base) e a imagem caía no `header.jpg` do app base (a "foto errada"). Fix: novo `resolveShopIdsToItadUuids` faz o batch e, para cada item ainda sem UUID, **fallback por título exato** (`games/lookup/v1?title=`, mesmo recurso que acha jogos deslistados como Jump Force) — um por item, com `Semaphore(3)` e teto `MAX_TITLE_FALLBACKS=25` (logado quando excede) para não disparar uma tempestade de chamadas quando o batch falha num jogo com muitas DLCs. Assim um item resolve sempre que o ITAD tiver o jogo por título, independente de indexação por Sub/App ID, e uma falha transitória do batch deixa de zerar a seção inteira. Aplicado às duas superfícies (Edições e Pacotes + DLCs)
+
 ## [v1.25.13] — 2026-06-21
 
 ### Corrigido

@@ -141,6 +141,7 @@ class GameRepositoryImpl
             const val STORE_PAGE_MAX_BYTES = 512 * 1024 // 512 KB — suficiente para o carousel no topo
             const val MAX_COVER_ENRICHMENTS = 5
             const val STEAM_SHOP_ID = 61 // ID da loja Steam no ITAD
+            const val MAX_TITLE_FALLBACKS = 25 // teto de lookups por título quando o batch sub/app não resolve
             const val FRONTPAGE_HTML_MAX_BYTES = 512 * 1024 // 512 KiB — suficiente para o topo onde o banner aparece
         }
 
@@ -650,6 +651,54 @@ class GameRepositoryImpl
             null
         }
 
+        // Resolve Steam shop IDs (ex.: "sub/123", "app/456") para ITAD game UUIDs.
+        // Batch primeiro (uma chamada). Para os itens que ficam sem UUID — seja porque o ITAD não
+        // indexa aquele Sub/App ID, seja porque o batch inteiro falhou (timeout/rate-limit) — faz
+        // fallback por título exato (lookup/v1?title=), um item por vez e throttled. Sem isso, uma
+        // única falha de rede zerava a seção inteira de Edições/DLCs (card que não abre + imagem do
+        // app base no lugar). O teto MAX_TITLE_FALLBACKS evita uma tempestade de chamadas quando o
+        // batch falha num jogo com muitas DLCs. Retorna apenas os pares resolvidos.
+        private suspend fun resolveShopIdsToItadUuids(
+            shopIdsWithTitle: List<Pair<String, String>>,
+        ): Map<String, String> = coroutineScope {
+            val batch =
+                runCatching {
+                    itadApiService.lookupGameIdsByShopIds(STEAM_SHOP_ID, shopIdsWithTitle.map { it.first })
+                }.getOrDefault(emptyMap())
+
+            val resolved = batch.filterValues { it != null }.mapValues { it.value!! }.toMutableMap()
+
+            val unresolved = shopIdsWithTitle.filter { it.first !in resolved && it.second.isNotBlank() }
+            if (unresolved.isNotEmpty()) {
+                if (unresolved.size > MAX_TITLE_FALLBACKS) {
+                    Timber.w(
+                        "resolveShopIdsToItadUuids: %d IDs sem UUID via batch; fallback por título limitado a %d",
+                        unresolved.size,
+                        MAX_TITLE_FALLBACKS,
+                    )
+                }
+                val semaphore = Semaphore(3)
+                unresolved
+                    .take(MAX_TITLE_FALLBACKS)
+                    .map { (shopId, title) ->
+                        async {
+                            semaphore.withPermit {
+                                delay(100)
+                                val uuid =
+                                    runCatching { itadApiService.lookupGameByTitle(title = title) }
+                                        .getOrNull()
+                                        ?.takeIf { it.found }
+                                        ?.game
+                                        ?.id
+                                shopId to uuid
+                            }
+                        }
+                    }.awaitAll()
+                    .forEach { (shopId, uuid) -> if (uuid != null) resolved[shopId] = uuid }
+            }
+            resolved
+        }
+
         override suspend fun getSteamPackages(gameId: String): List<SteamPackage> {
             val steamAppId = gameDao.getById(gameId)?.steamAppId ?: return emptyList()
             return try {
@@ -699,15 +748,12 @@ class GameRepositoryImpl
 
                 if (rawPackages.isEmpty()) return emptyList()
 
-                // 3. Batch lookup ITAD: "sub/{packageId}" → ITAD UUID (uma única chamada para todos)
-                val shopIds = rawPackages.map { "sub/${it.packageId}" }
-                val itadUuidMap: Map<String, String?> =
-                    runCatching {
-                        itadApiService.lookupGameIdsByShopIds(STEAM_SHOP_ID, shopIds)
-                    }.getOrDefault(emptyMap())
+                // 3. Resolver "sub/{packageId}" → ITAD UUID (batch + fallback por título exato)
+                val itadUuidMap: Map<String, String> =
+                    resolveShopIdsToItadUuids(rawPackages.map { "sub/${it.packageId}" to it.name })
 
                 // 4. Batch de preços BRL para UUIDs resolvidos — getPrices com country=BR garante moeda correta
-                val resolvedIds = itadUuidMap.values.filterNotNull().distinct()
+                val resolvedIds = itadUuidMap.values.distinct()
 
                 data class PkgItadPrice(
                     val price: Double,
@@ -799,15 +845,12 @@ class GameRepositoryImpl
 
                 if (rawDlcs.isEmpty()) return emptyList()
 
-                // 3. Batch lookup ITAD: "app/{dlcAppId}" → ITAD UUID (uma única chamada para todas as DLCs)
-                val dlcShopIds = rawDlcs.map { "app/${it.appId}" }
-                val itadUuidMap: Map<String, String?> =
-                    runCatching {
-                        itadApiService.lookupGameIdsByShopIds(STEAM_SHOP_ID, dlcShopIds)
-                    }.getOrDefault(emptyMap())
+                // 3. Resolver "app/{dlcAppId}" → ITAD UUID (batch + fallback por título exato)
+                val itadUuidMap: Map<String, String> =
+                    resolveShopIdsToItadUuids(rawDlcs.map { "app/${it.appId}" to it.name })
 
                 // 4. Batch de preços BRL para UUIDs resolvidos — getPrices com country=BR garante moeda correta
-                val resolvedIds = itadUuidMap.values.filterNotNull().distinct()
+                val resolvedIds = itadUuidMap.values.distinct()
 
                 data class DlcItadPrice(
                     val price: Double,
