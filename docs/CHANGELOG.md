@@ -13,6 +13,11 @@
 
 ---
 
+## [v1.25.13] — 2026-06-21
+
+### Corrigido
+- **"Mínimo histórico" podia ficar ACIMA da "Melhor oferta" (keyshop que historiza em USD mas vende em BRL):** no Street Fighter V: Champion Edition + Season 5 Premium Pass Bundle, a melhor oferta era a PlanetPlay a **R$ 51,46** (deal vigente já convertido para BRL pelo ITAD), mas o card "Mínimo histórico (Todos os tempos)" exibia **R$ 66,08** (Steam) — um mínimo histórico *maior* que o preço de hoje. Causa: a PlanetPlay registra todo o seu histórico no `/games/history/v2` em **USD** (US$ 8,80, 9,99…), que o filtro de moeda BRL descarta corretamente (evita ATL fantasma de tratar US$ como R$); como o histórico-BRL passa a "enxergar" só até a Steam, o ATL recalculado client-side ficava acima da oferta atual. Fix: `enrichWindowsWithOccurrence` (`GameDetailViewModel`) agora recebe os preços atuais já filtrados (BRL + lojas permitidas + inferência por publisher) e injeta a **melhor oferta atual como piso** das 3 janelas (3m/1y/all-time) via `lowerOf` — a oferta vigente é uma observação válida de "hoje", dentro de todas as janelas, então o ATL nunca fica acima dela. Mantém o filtro estrito de moeda no histórico e o respeito a `disabledStores` (decisão da v1.25.7). Sem histórico nas lojas permitidas, o card continua escondido (não fabrica ATL só com a oferta atual). Resultado no exemplo: ATL e janelas 1y/3m passam a **R$ 51,46 (−75%)**, consistente com a Melhor oferta
+
 ## [v1.25.12] — 2026-06-03
 
 ### Adicionado

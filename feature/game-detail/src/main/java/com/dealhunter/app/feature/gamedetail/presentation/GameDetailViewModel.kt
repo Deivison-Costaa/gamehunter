@@ -185,7 +185,7 @@ class GameDetailViewModel
                     it.copy(
                         prices = filtered,
                         pricesError = pricesResult.isFailure,
-                        allTimeLow = enrichWindowsWithOccurrence(atl, filteredHistory),
+                        allTimeLow = enrichWindowsWithOccurrence(atl, filteredHistory, filtered),
                         priceHistory = filteredHistory,
                     )
                 }
@@ -354,7 +354,7 @@ class GameDetailViewModel
                             game = game,
                             prices = filteredPrices,
                             pricesError = pricesResult.isFailure,
-                            allTimeLow = enrichWindowsWithOccurrence(atl, filteredHistory),
+                            allTimeLow = enrichWindowsWithOccurrence(atl, filteredHistory, filteredPrices),
                             priceHistory = filteredHistory,
                             subscriptions = subs,
                             bundles = bundles,
@@ -518,21 +518,35 @@ class GameDetailViewModel
         }
 
         // Monta o AllTimeLow das 3 linhas (Todos os tempos / Último ano / Últimos 3 meses) a
-        // partir de uma fonte única — `priceHistory` filtrado por lojas permitidas. `minByOrNull`
-        // em lista cronológica decrescente da API ITAD → pega a última ocorrência cronológica
-        // do menor preço, consistente entre as 3 janelas.
-        // O `atl` placeholder recebido do repo só contribui com `regularPrice` (usado pra calcular
-        // o cut% uniformemente vs Steam Store / ITAD prices/v3). Se priceHistory vier vazio
-        // (jogo sem histórico nas lojas permitidas), retorna null → card escondido.
+        // partir do `priceHistory` filtrado por lojas permitidas. `minByOrNull` na lista
+        // cronológica decrescente da API ITAD → última ocorrência do menor preço, consistente
+        // entre as 3 janelas.
+        //
+        // Piso pela oferta atual: keyshops (ex.: PlanetPlay) historizam na ITAD em USD — que o
+        // filtro de moeda descarta — mas precificam o deal vigente já convertido em BRL. Sem este
+        // piso, o histórico-BRL pode ficar ACIMA da melhor oferta atual (um "mínimo histórico"
+        // maior que o preço de hoje). A oferta atual já vem em BRL e filtrada por lojas permitidas;
+        // é uma observação válida de "hoje", dentro das 3 janelas, então entra como candidata e
+        // garante ATL ≤ melhor oferta.
+        //
+        // O `atl` placeholder do repo só contribui com `regularPrice` (cut% uniforme vs Steam
+        // Store / ITAD prices/v3). Sem histórico nas lojas permitidas, retorna null → card
+        // escondido (não fabrica um ATL só com a oferta atual).
         private fun enrichWindowsWithOccurrence(
             atl: AllTimeLow?,
             history: List<com.dealhunter.app.core.domain.model.PriceHistory>,
+            prices: List<Price>,
         ): AllTimeLow? {
             if (atl == null) return null
-            val allTimeWin = minInWindow(history, cutoff = 0L) ?: return null
+            val historyAllTime = minInWindow(history, cutoff = 0L) ?: return null
             val now = System.currentTimeMillis()
             val cutoff3m = now - 90L * 24 * 60 * 60 * 1000
             val cutoff1y = now - 365L * 24 * 60 * 60 * 1000
+            val currentOffer = prices
+                .filter { it.current > 0.0 }
+                .minByOrNull { it.current }
+                ?.let { WindowLow(price = it.current, date = now, storeName = it.storeName) }
+            val allTimeWin = lowerOf(historyAllTime, currentOffer) ?: historyAllTime
             val regular = atl.regularPrice
             val cut = if (regular != null && regular > 0.0 && allTimeWin.price < regular) {
                 kotlin.math.round((1.0 - allTimeWin.price / regular) * 100.0).toInt()
@@ -544,10 +558,21 @@ class GameDetailViewModel
                 date = allTimeWin.date ?: 0L,
                 storeName = allTimeWin.storeName.orEmpty(),
                 cut = cut,
-                last1YearLow = minInWindow(history, cutoff1y),
-                last3MonthsLow = minInWindow(history, cutoff3m),
+                last1YearLow = lowerOf(minInWindow(history, cutoff1y), currentOffer),
+                last3MonthsLow = lowerOf(minInWindow(history, cutoff3m), currentOffer),
                 regularPrice = regular,
             )
+        }
+
+        // Menor preço entre dois WindowLow (qualquer um pode ser null). Empate mantém `a`
+        // (ocorrência histórica) sobre `b` (oferta atual) — preserva a data/loja real do histórico.
+        private fun lowerOf(
+            a: WindowLow?,
+            b: WindowLow?,
+        ): WindowLow? {
+            if (a == null) return b
+            if (b == null) return a
+            return if (b.price < a.price) b else a
         }
 
         private fun minInWindow(
