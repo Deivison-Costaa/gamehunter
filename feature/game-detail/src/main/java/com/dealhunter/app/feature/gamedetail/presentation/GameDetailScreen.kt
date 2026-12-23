@@ -129,6 +129,7 @@ import com.dealhunter.app.core.ui.components.PriceTagType
 import com.dealhunter.app.core.ui.util.BestOffer
 import com.dealhunter.app.core.ui.util.PriceFormatter
 import com.dealhunter.app.core.ui.util.ShareUtil
+import com.dealhunter.app.core.ui.util.openWebUri
 import com.dealhunter.app.core.ui.util.resolveBestOffer
 import com.dealhunter.app.feature.gamedetail.presentation.components.AchievementsBottomSheet
 import com.dealhunter.app.feature.gamedetail.presentation.components.CategoryChip
@@ -179,7 +180,7 @@ fun GameDetailScreen(
                 runCatching {
                     when (event) {
                         is DlcNavEvent.InApp -> onGameClick(event.gameId)
-                        is DlcNavEvent.External -> uriHandler.openUri(event.url)
+                        is DlcNavEvent.External -> uriHandler.openWebUri(event.url)
                     }
                 }.onFailure { Timber.e(it, "dlcNavEvent handler falhou") }
             }
@@ -813,7 +814,7 @@ private fun KeyshopPriceSection(
             }
         }
         OutlinedButton(
-            onClick = { runCatching { uriHandler.openUri(keyshopPrice.gameUrl) } },
+            onClick = { uriHandler.openWebUri(keyshopPrice.gameUrl) },
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.OpenInNew,
@@ -852,7 +853,7 @@ private fun KeyshopPriceSection(
 
     Spacer(Modifier.height(6.dp))
     TextButton(
-        onClick = { runCatching { uriHandler.openUri("https://gg.deals") } },
+        onClick = { uriHandler.openWebUri("https://gg.deals") },
         contentPadding = androidx.compose.foundation.layout
             .PaddingValues(0.dp),
     ) {
@@ -2025,7 +2026,7 @@ private fun PriceRow(price: Price) {
 
                 if (price.url.isNotEmpty()) {
                     IconButton(
-                        onClick = { runCatching { uriHandler.openUri(price.url) } },
+                        onClick = { uriHandler.openWebUri(price.url) },
                         modifier = Modifier.size(36.dp),
                     ) {
                         Icon(
@@ -2157,7 +2158,7 @@ private fun BundlesSection(bundles: List<GameBundle>) {
                         .clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .clickable(enabled = bundle.url.isNotEmpty()) {
-                            runCatching { uriHandler.openUri(bundle.url) }
+                            uriHandler.openWebUri(bundle.url)
                         }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,

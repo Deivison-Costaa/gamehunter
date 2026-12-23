@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.dealhunter.app.core.ui.util.openWebUri
 
 /**
  * Card específico pra credenciais IGDB/Twitch (Client ID + access token).
@@ -115,7 +116,7 @@ fun IgdbCredentialsCard(
                     Spacer(Modifier.height(4.dp))
                     TextButton(
                         onClick = {
-                            runCatching { uriHandler.openUri("https://dev.twitch.tv/console/apps") }
+                            uriHandler.openWebUri("https://dev.twitch.tv/console/apps")
                         },
                     ) {
                         Text("Como obter →")
