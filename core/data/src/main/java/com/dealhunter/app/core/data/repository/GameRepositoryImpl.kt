@@ -80,6 +80,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import timber.log.Timber
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -136,6 +137,7 @@ class GameRepositoryImpl
         private val gameDao: GameDao,
         private val dealDao: DealDao,
         private val userPreferences: UserPreferencesDataStore,
+        private val clock: Clock,
     ) : GameRepository {
         private companion object {
             const val DEALS_TTL_MS = 5 * 60 * 1_000L // 5 min
@@ -276,7 +278,7 @@ class GameRepositoryImpl
                         steamScore = steamReview?.score?.takeIf { it > 0 } ?: existing?.steamScore,
                         steamText = steamReview?.score?.takeIf { it > 0 }?.let { steamScoreText(it) } ?: existing?.steamText,
                         steamReviewCount = steamReview?.count?.takeIf { it > 0 } ?: existing?.steamReviewCount,
-                        cachedAt = System.currentTimeMillis(),
+                        cachedAt = clock.millis(),
                     )
                 gameDao.upsert(entity)
 
@@ -555,7 +557,7 @@ class GameRepositoryImpl
         override suspend fun getBundles(gameId: String): List<GameBundle> = try {
             itadApiService
                 .getBundles(id = gameId)
-                .filter { it.expiry == null || parseIsoInstantMillis(it.expiry) > System.currentTimeMillis() }
+                .filter { it.expiry == null || parseIsoInstantMillis(it.expiry) > clock.millis() }
                 .map { bundle ->
                     val gameCount =
                         bundle.counts?.games
@@ -1413,7 +1415,7 @@ class GameRepositoryImpl
         }
 
         private suspend fun getRawStoresCached(): List<Store> {
-            val now = System.currentTimeMillis()
+            val now = clock.millis()
             // Leitura sem lock (fast-path): se cache é válido, retorna imediatamente.
             cachedStoresRaw?.let { (stores, cachedAt) ->
                 if (now - cachedAt < GAME_TTL_MS) return stores
@@ -1717,7 +1719,7 @@ class GameRepositoryImpl
         private fun isCacheExpired(
             cachedAt: Long,
             ttlMs: Long,
-        ): Boolean = System.currentTimeMillis() - cachedAt > ttlMs
+        ): Boolean = clock.millis() - cachedAt > ttlMs
 
         /**
          * Enriquece deals com informação de ATL considerando preço com voucher.

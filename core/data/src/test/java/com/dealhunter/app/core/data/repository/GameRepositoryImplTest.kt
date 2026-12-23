@@ -29,12 +29,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 class GameRepositoryImplTest {
     private val itad = mockk<ItadApiService>()
     private val gameDao = mockk<GameDao>(relaxed = true)
     private val apiKeys = mockk<ApiKeyDataStore>(relaxed = true)
     private val prefs = mockk<UserPreferencesDataStore>(relaxed = true)
+    private val clock: Clock = Clock.fixed(Instant.parse("2026-05-01T10:00:00Z"), ZoneOffset.UTC)
 
     private fun repo() = GameRepositoryImpl(
         itadApiService = itad,
@@ -49,6 +53,7 @@ class GameRepositoryImplTest {
         gameDao = gameDao,
         dealDao = mockk<DealDao>(relaxed = true),
         userPreferences = prefs,
+        clock = clock,
     )
 
     private fun entity(cachedAt: Long) = GameEntity(id = "g1", title = "Jogo em cache", coverUrl = null, cachedAt = cachedAt)
@@ -75,7 +80,7 @@ class GameRepositoryImplTest {
 
     @Test
     fun `getGame com cache valido nao chama a rede`() = runTest {
-        coEvery { gameDao.getById("g1") } returns entity(cachedAt = System.currentTimeMillis())
+        coEvery { gameDao.getById("g1") } returns entity(cachedAt = clock.millis() - 1_000L)
 
         val jogo = repo().getGame("g1")
 

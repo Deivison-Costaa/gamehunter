@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.time.Clock
 import javax.inject.Inject
 
 enum class SortField { DISCOUNT, PRICE, ALPHABETICAL }
@@ -71,6 +72,7 @@ class MyListViewModel
         private val getStoresUseCase: GetStoresUseCase,
         private val gameRepository: GameRepository,
         private val userPreferences: UserPreferencesDataStore,
+        private val clock: Clock,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(MyListUiState())
         val uiState: StateFlow<MyListUiState> = _uiState.asStateFlow()
@@ -319,7 +321,7 @@ class MyListViewModel
                 runCatching { myListRepository.getSavedGames().first() }.getOrNull()
                     ?: return
 
-            val now = System.currentTimeMillis()
+            val now = clock.millis()
             val idsToRefresh =
                 if (forceAll) {
                     games.map { it.gameId }
