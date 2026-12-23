@@ -53,7 +53,7 @@ class PriceAlertWorker
             .setSilent(true)
             .build()
 
-        override suspend fun doWork(): Result = runCatching {
+        override suspend fun doWork(): Result = suspendRunCatching {
             // Cap de tentativas: evita retry infinito em outage prolongado da API.
             if (runAttemptCount >= MAX_ATTEMPTS) {
                 Timber.w("PriceAlertWorker: máximo de tentativas atingido, desistindo")

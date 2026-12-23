@@ -33,6 +33,7 @@ import timber.log.Timber
 import java.time.Clock
 import java.time.ZonedDateTime
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 private const val BATCH_SIZE = 200
 
@@ -401,6 +402,8 @@ class PriceAlertRunner
             val logIds = if (bypassDedup) emptyList() else alertLogDao.insertAll(allMatches.map { it.toLog() })
             try {
                 notifier.notifyDeals(allMatches)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (logIds.isNotEmpty()) alertLogDao.deleteByIds(logIds)
                 throw e

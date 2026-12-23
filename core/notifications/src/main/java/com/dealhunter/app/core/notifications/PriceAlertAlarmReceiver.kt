@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Receiver disparado pelo [AlarmManager] no horário exato configurado pelo usuário.
@@ -32,6 +33,8 @@ class PriceAlertAlarmReceiver : BroadcastReceiver() {
 
                 scheduler.enqueueWorker()
                 scheduler.schedule()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "PriceAlertAlarmReceiver falhou")
             } finally {

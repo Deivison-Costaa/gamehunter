@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import kotlin.coroutines.cancellation.CancellationException
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(
@@ -36,6 +37,8 @@ class BootReceiver : BroadcastReceiver() {
                     )
 
                 entryPoint.priceAlertScheduler().schedule()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "BootReceiver falhou")
             } finally {
