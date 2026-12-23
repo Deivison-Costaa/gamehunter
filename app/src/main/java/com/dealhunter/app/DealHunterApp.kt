@@ -11,6 +11,7 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.dealhunter.app.core.data.database.DatabaseCleanup
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
+import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
 import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.notifications.PriceAlertNotificationChannel
@@ -50,6 +51,8 @@ class DealHunterApp :
     @Inject lateinit var priceAlertScheduler: PriceAlertScheduler
 
     @Inject lateinit var myListRepository: MyListRepository
+
+    @Inject lateinit var notificationConfigDataStore: NotificationConfigDataStore
 
     @Inject lateinit var recentGameShortcutUpdater: RecentGameShortcutUpdater
 
@@ -100,6 +103,16 @@ class DealHunterApp :
                 .onFailure { Timber.e(it, "DealHunterApp: falha ao agendar alarme") }
         }
         appScope.launch { databaseCleanup.pruneOldData() }
+        // Apaga chaves de configurações antigas de e-mail/WhatsApp (a senha SMTP ficava em texto puro).
+        appScope.launch {
+            try {
+                notificationConfigDataStore.purgeLegacyKeys()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "DealHunterApp: falha ao limpar chaves legadas")
+            }
+        }
         // Mantém o atalho dinâmico do jogo mais recente da Minha Lista em sincronia.
         // distinctUntilChanged em (gameId, title) ignora updates de pricesUpdatedAt.
         appScope.launch {

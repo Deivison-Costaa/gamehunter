@@ -4,7 +4,6 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import com.dealhunter.app.core.data.database.dao.GameDao
-import com.dealhunter.app.core.data.database.entity.DealEntity
 import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
@@ -1746,22 +1745,4 @@ class GameRepositoryImpl
             }
             return parsed
         }
-
-        private fun DealEntity.toDomain(): Deal = Deal(
-            id = id,
-            gameId = gameId,
-            title = title,
-            coverUrl = coverUrl,
-            salePrice = salePrice,
-            normalPrice = normalPrice,
-            savings = savings,
-            storeName = storeName,
-            storeId = storeId,
-            dealUrl = dealUrl,
-            isAllTimeLow = isATL,
-            isFree = isFree,
-            isHotDeal = isHot,
-            currency = currency,
-            voucher = voucher,
-        )
     }

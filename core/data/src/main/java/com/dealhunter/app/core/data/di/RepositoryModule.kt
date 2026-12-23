@@ -10,7 +10,6 @@ import com.dealhunter.app.core.data.repository.PriceAlertRepositoryImpl
 import com.dealhunter.app.core.data.repository.ProtonDbRepositoryImpl
 import com.dealhunter.app.core.data.repository.SteamPlayersRepositoryImpl
 import com.dealhunter.app.core.data.repository.TwitchRepositoryImpl
-import com.dealhunter.app.core.data.repository.WishlistRepositoryImpl
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.repository.EventCalendarRepository
 import com.dealhunter.app.core.domain.repository.GameRepository
@@ -21,7 +20,6 @@ import com.dealhunter.app.core.domain.repository.ProtonDbRepository
 import com.dealhunter.app.core.domain.repository.SteamPlayersRepository
 import com.dealhunter.app.core.domain.repository.TwitchRepository
 import com.dealhunter.app.core.domain.repository.UserDataBackupRepository
-import com.dealhunter.app.core.domain.repository.WishlistRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -33,9 +31,6 @@ import javax.inject.Singleton
 abstract class RepositoryModule {
     @Binds @Singleton
     abstract fun bindGameRepository(impl: GameRepositoryImpl): GameRepository
-
-    @Binds @Singleton
-    abstract fun bindWishlistRepository(impl: WishlistRepositoryImpl): WishlistRepository
 
     @Binds @Singleton
     abstract fun bindMyListRepository(impl: MyListRepositoryImpl): MyListRepository

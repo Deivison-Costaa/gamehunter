@@ -4,10 +4,7 @@ import android.content.Context
 import coil3.SingletonImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
-import com.dealhunter.app.core.data.database.dao.DealDao
 import com.dealhunter.app.core.data.database.dao.GameDao
-import com.dealhunter.app.core.data.database.dao.PriceHistoryDao
-import com.dealhunter.app.core.data.database.dao.SearchHistoryDao
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,10 +19,7 @@ class DatabaseCleanup
     constructor(
         @ApplicationContext private val context: Context,
         private val gameDao: GameDao,
-        private val dealDao: DealDao,
-        private val priceHistoryDao: PriceHistoryDao,
         private val alertLogDao: AlertLogDao,
-        private val searchHistoryDao: SearchHistoryDao,
     ) {
         suspend fun pruneOldData() = withContext(Dispatchers.IO) {
             runCatching {
@@ -33,8 +27,6 @@ class DatabaseCleanup
                 val thirtyDaysAgo = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
 
                 gameDao.deleteCachedBefore(sevenDaysAgo)
-                dealDao.deleteOlderThan(sevenDaysAgo)
-                priceHistoryDao.deleteOlderThan(thirtyDaysAgo)
                 alertLogDao.deleteOlderThan(thirtyDaysAgo)
 
                 Timber.d("Database cleanup completed")
@@ -42,16 +34,13 @@ class DatabaseCleanup
         }
 
         /**
-         * Clears all caches without touching user data (saved games, price alerts, wishlist,
-         * price history). Removes cached game/deal metadata, search history and the Coil image
-         * cache (memory + disk). O `alert_log` fica: ele evita repetir avisos já enviados no ciclo.
+         * Clears all caches without touching user data (saved games, price alerts). Removes cached
+         * game metadata and the Coil image cache (memory + disk). O `alert_log` fica: ele evita repetir avisos já enviados no ciclo.
          */
         @OptIn(ExperimentalCoilApi::class)
         suspend fun clearCache() = withContext(Dispatchers.IO) {
             runCatching {
                 gameDao.deleteAll()
-                dealDao.deleteAll()
-                searchHistoryDao.clear()
 
                 val loader = SingletonImageLoader.get(context)
                 loader.memoryCache?.clear()

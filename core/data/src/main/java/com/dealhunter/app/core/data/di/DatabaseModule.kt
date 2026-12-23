@@ -7,15 +7,11 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dealhunter.app.core.data.database.DealHunterDatabase
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
-import com.dealhunter.app.core.data.database.dao.DealDao
 import com.dealhunter.app.core.data.database.dao.EventCalendarCacheDao
 import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.dao.HltbCacheDao
 import com.dealhunter.app.core.data.database.dao.PriceAlertDao
-import com.dealhunter.app.core.data.database.dao.PriceHistoryDao
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
-import com.dealhunter.app.core.data.database.dao.SearchHistoryDao
-import com.dealhunter.app.core.data.database.dao.WishlistDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -337,17 +333,9 @@ object DatabaseModule {
 
     @Provides fun provideGameDao(db: DealHunterDatabase): GameDao = db.gameDao()
 
-    @Provides fun provideDealDao(db: DealHunterDatabase): DealDao = db.dealDao()
-
-    @Provides fun provideWishlistDao(db: DealHunterDatabase): WishlistDao = db.wishlistDao()
-
     @Provides fun provideSavedGameDao(db: DealHunterDatabase): SavedGameDao = db.savedGameDao()
 
-    @Provides fun provideSearchHistoryDao(db: DealHunterDatabase): SearchHistoryDao = db.searchHistoryDao()
-
     @Provides fun provideAlertLogDao(db: DealHunterDatabase): AlertLogDao = db.alertLogDao()
-
-    @Provides fun providePriceHistoryDao(db: DealHunterDatabase): PriceHistoryDao = db.priceHistoryDao()
 
     @Provides fun providePriceAlertDao(db: DealHunterDatabase): PriceAlertDao = db.priceAlertDao()
 
