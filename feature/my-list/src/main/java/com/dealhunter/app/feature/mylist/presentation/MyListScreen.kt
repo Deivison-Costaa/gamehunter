@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.NotificationAdd
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,6 +79,7 @@ import com.dealhunter.app.core.ui.theme.PriceCardSmallTextStyle
 import com.dealhunter.app.core.ui.theme.PriceCardTextStyle
 import com.dealhunter.app.core.ui.theme.SurfaceVariant
 import com.dealhunter.app.core.ui.util.PriceFormatter
+import com.dealhunter.app.feature.mylist.R
 import com.dealhunter.app.feature.mylist.presentation.components.PriceAlertDialog
 
 private val CyanAccent = Color(0xFF00E5C8)
@@ -417,7 +420,9 @@ private fun SavedGameCard(
                 .fillMaxWidth()
                 .combinedClickable(
                     onClick = onClick,
+                    onClickLabel = stringResource(R.string.a11y_open_game),
                     onLongClick = onAlertClick,
+                    onLongClickLabel = stringResource(R.string.a11y_configure_alert),
                 ),
         shape = RoundedCornerShape(12.dp),
         colors =
@@ -494,20 +499,25 @@ private fun SavedGameCard(
                                 .padding(8.dp),
                     )
                 }
-                // Alert indicator bottom-right
-                if (hasMatchingAlert) {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = "Promoção no seu alerta",
-                        tint = CyanAccent,
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(6.dp)
-                                .size(26.dp)
-                                .background(Color(0xCC080B14), CircleShape)
-                                .padding(4.dp),
-                    )
+                // Botão de alerta (sempre visível): antes só havia o toque longo, invisível e inacessível.
+                IconButton(
+                    onClick = onAlertClick,
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                ) {
+                    Box(
+                        modifier = Modifier.size(28.dp).background(Color(0xCC080B14), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (hasMatchingAlert) Icons.Default.Notifications else Icons.Default.NotificationsNone,
+                            contentDescription =
+                                stringResource(
+                                    if (hasMatchingAlert) R.string.a11y_matching_alert else R.string.a11y_configure_alert,
+                                ),
+                            tint = if (hasMatchingAlert) CyanAccent else Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
 

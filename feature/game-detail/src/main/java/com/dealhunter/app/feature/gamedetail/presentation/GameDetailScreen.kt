@@ -85,6 +85,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -134,6 +138,7 @@ import com.dealhunter.app.core.ui.components.PriceTagType
 import com.dealhunter.app.core.ui.util.PriceFormatter
 import com.dealhunter.app.core.ui.util.ShareUtil
 import com.dealhunter.app.core.ui.util.openWebUri
+import com.dealhunter.app.feature.gamedetail.R
 import com.dealhunter.app.feature.gamedetail.presentation.components.AchievementsBottomSheet
 import com.dealhunter.app.feature.gamedetail.presentation.components.CategoryChip
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatErrorChip
@@ -402,7 +407,7 @@ private fun GameDetailContent(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clickable { onDescriptionImageClick(coverUrl) },
+                        .clickable(onClickLabel = stringResource(R.string.a11y_zoom_cover)) { onDescriptionImageClick(coverUrl) },
                     placeholder = androidx.compose.ui.graphics.painter
                         .ColorPainter(
                             androidx.compose.ui.graphics
@@ -508,7 +513,13 @@ private fun GameDetailContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { categoriesExpanded = !categoriesExpanded },
+                        .clickable(
+                            onClickLabel =
+                                stringResource(
+                                    if (categoriesExpanded) R.string.a11y_collapse_categories else R.string.a11y_expand_categories,
+                                ),
+                            role = Role.Button,
+                        ) { categoriesExpanded = !categoriesExpanded },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -903,7 +914,7 @@ private fun MediaCarousel(
                     Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.surface)
-                        .clickable { onItemClick(page) },
+                        .clickable(onClickLabel = stringResource(R.string.a11y_open_media)) { onItemClick(page) },
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
@@ -1448,7 +1459,7 @@ private fun DescriptionSection(
                                 .fillMaxWidth()
                                 .then(aspectMod)
                                 .clip(RoundedCornerShape(4.dp))
-                                .clickable { onImageClick(block.url) },
+                                .clickable(onClickLabel = stringResource(R.string.a11y_zoom_image)) { onImageClick(block.url) },
                         )
                     }
                     is DescriptionBlock.Video ->
@@ -1500,7 +1511,10 @@ private fun SystemRequirementsSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { expanded = !expanded },
+                .clickable(
+                    onClickLabel = stringResource(if (expanded) R.string.a11y_collapse_section else R.string.a11y_expand_section),
+                    role = Role.Button,
+                ) { expanded = !expanded },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -2219,7 +2233,11 @@ private fun BundlesSection(bundles: List<GameBundle>) {
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surface)
-                        .clickable(enabled = bundle.url.isNotEmpty()) {
+                        .clickable(
+                            enabled = bundle.url.isNotEmpty(),
+                            onClickLabel = stringResource(R.string.a11y_open_bundle),
+                            role = Role.Button,
+                        ) {
                             uriHandler.openWebUri(bundle.url)
                         }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -2416,7 +2434,7 @@ private fun DlcCard(
                 .width(180.dp)
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(8.dp))
-                .clickable { onClick() },
+                .clickable(onClickLabel = stringResource(R.string.a11y_open_dlc)) { onClick() },
     ) {
         AsyncImage(
             model =
@@ -2522,6 +2540,8 @@ private fun DlcCard(
 @Composable
 private fun SectionTitle(text: String) {
     Text(
+        // heading(): o TalkBack passa a navegar por seções ("próximo título").
+        modifier = Modifier.semantics { heading() },
         text = text,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,

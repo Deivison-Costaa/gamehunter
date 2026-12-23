@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rótulos de acessibilidade (TalkBack) dos elementos clicáveis da tela de detalhe. -->
+    <string name="a11y_zoom_cover">Ampliar capa</string>
+    <string name="a11y_zoom_image">Ampliar imagem</string>
+    <string name="a11y_expand_categories">Expandir categorias</string>
+    <string name="a11y_collapse_categories">Recolher categorias</string>
+    <string name="a11y_expand_section">Expandir seção</string>
+    <string name="a11y_collapse_section">Recolher seção</string>
+    <string name="a11y_open_media">Abrir em tela cheia</string>
+    <string name="a11y_open_bundle">Abrir oferta do pacote</string>
+    <string name="a11y_open_dlc">Abrir detalhes do DLC</string>
+</resources>
