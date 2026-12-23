@@ -19,8 +19,11 @@ import java.time.format.DateTimeFormatter
  */
 object CrashReporter {
     const val CRASH_LOG_FILE = "crash_log.txt"
+
+    /** Pasta própria dentro de `filesDir`: é a única exposta pelo FileProvider (`file_paths.xml`). */
+    const val DIAGNOSTICS_DIR = "diagnostics"
     private const val MAX_CRASHES_RETAINED = 5
-    private const val MAX_FILE_BYTES = 256 * 1024
+    internal const val MAX_FILE_BYTES = 256 * 1024
     private val SEPARATOR = "=".repeat(40)
 
     // Formato pedido: "HH:MM - DD-MM-AAAA" em 24h (HH = 0-23, mm = minutos).
@@ -29,6 +32,7 @@ object CrashReporter {
 
     fun install(context: Context) {
         val appContext = context.applicationContext
+        migrateLegacyLog(appContext)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             runCatching { writeCrashEntry(appContext, thread, throwable) }
@@ -36,10 +40,12 @@ object CrashReporter {
         }
     }
 
-    fun getCrashLogFile(context: Context): File = File(context.filesDir, CRASH_LOG_FILE)
+    fun getCrashLogFile(context: Context): File = File(File(context.filesDir, DIAGNOSTICS_DIR), CRASH_LOG_FILE)
 
-    fun readCrashLog(context: Context): String? {
-        val file = getCrashLogFile(context)
+    fun readCrashLog(context: Context): String? = readLogFile(getCrashLogFile(context))
+
+    /** Lê o log ignorando qualquer `.tmp` deixado por uma gravação interrompida. */
+    internal fun readLogFile(file: File): String? {
         if (!file.exists() || file.length() == 0L) return null
         return runCatching { file.readText() }.getOrNull()
     }
@@ -56,16 +62,55 @@ object CrashReporter {
         throwable: Throwable,
     ) {
         val file = getCrashLogFile(context)
-        val existing = if (file.exists()) file.readText() else ""
+        file.parentFile?.mkdirs()
+        val existing = readLogFile(file).orEmpty()
+        writeAtomically(file, combineEntries(existing, buildEntry(context, thread, throwable)))
+    }
+
+    /**
+     * Junta o crash novo ao log existente (no máximo [MAX_CRASHES_RETAINED] entradas) e, se passar de
+     * [MAX_FILE_BYTES], descarta o **início**: o crash mais recente é o que importa e nunca é cortado.
+     */
+    internal fun combineEntries(
+        existing: String,
+        entry: String,
+    ): String {
         val rotated = rotateOldest(existing)
-        val entry = buildEntry(context, thread, throwable)
-        val combined =
-            if (rotated.isBlank()) {
-                entry
-            } else {
-                rotated.trimEnd() + "\n\n" + entry
-            }
-        file.writeText(combined.take(MAX_FILE_BYTES))
+        val combined = if (rotated.isBlank()) entry else rotated.trimEnd() + "\n\n" + entry
+        return combined.takeLast(MAX_FILE_BYTES)
+    }
+
+    /**
+     * Grava num arquivo temporário, força a escrita em disco e só então troca pelo definitivo, para
+     * que um processo morto no meio da escrita (o caso de um crash) não deixe o log truncado.
+     */
+    internal fun writeAtomically(
+        file: File,
+        text: String,
+    ) {
+        val tmp = File(file.path + ".tmp")
+        java.io.FileOutputStream(tmp).use { out ->
+            out.write(text.toByteArray(Charsets.UTF_8))
+            out.fd.sync()
+        }
+        java.nio.file.Files.move(
+            tmp.toPath(),
+            file.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+        )
+    }
+
+    /** Leva o log da versão antiga (`filesDir/crash_log.txt`) para a pasta `diagnostics`. */
+    private fun migrateLegacyLog(context: Context) {
+        val legacy = File(context.filesDir, CRASH_LOG_FILE)
+        if (!legacy.exists()) return
+        val target = getCrashLogFile(context)
+        runCatching {
+            target.parentFile?.mkdirs()
+            if (!target.exists()) legacy.copyTo(target)
+            legacy.delete()
+        }
     }
 
     private fun rotateOldest(existing: String): String {
