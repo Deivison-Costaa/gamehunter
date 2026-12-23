@@ -406,7 +406,7 @@ class SettingsViewModel
 
         fun refreshCrashLog() {
             viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                val log = CrashReporter.readCrashLog(appContext)
+                val log = CrashReporter.readDiagnostics(appContext)
                 _uiState.update { it.copy(crashLog = log) }
             }
         }

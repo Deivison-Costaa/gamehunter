@@ -13,6 +13,8 @@ import com.dealhunter.app.core.data.database.DatabaseCleanup
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
 import com.dealhunter.app.core.data.diagnostics.CrashReporter
+import com.dealhunter.app.core.data.diagnostics.ExitReasonRecorder
+import com.dealhunter.app.core.data.diagnostics.LogBuffer
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.notifications.PriceAlertNotificationChannel
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
@@ -91,6 +93,8 @@ class DealHunterApp :
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
+        // Também em release: guarda os últimos avisos e erros (sem chaves de API) para o diagnóstico.
+        Timber.plant(LogBuffer.Tree())
         PriceAlertNotificationChannel.createChannel(this)
         // warmup() é aguardado antes de schedule() e de qualquer ViewModel que possa
         // disparar requests de rede — interceptors leem snapshot em memória e retornam
@@ -103,6 +107,16 @@ class DealHunterApp :
                 .onFailure { Timber.e(it, "DealHunterApp: falha ao agendar alarme") }
         }
         appScope.launch { databaseCleanup.pruneOldData() }
+        // ANR e crash nativo de execuções anteriores entram no log de crash.
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                ExitReasonRecorder.record(this@DealHunterApp)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "DealHunterApp: falha ao registrar saídas anteriores")
+            }
+        }
         // Apaga chaves de configurações antigas de e-mail/WhatsApp (a senha SMTP ficava em texto puro).
         appScope.launch {
             try {

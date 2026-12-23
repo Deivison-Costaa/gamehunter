@@ -51,7 +51,7 @@ fun DiagnosticsCard(
             dismissButton = {
                 TextButton(onClick = onCopy) { Text("Copiar tudo") }
             },
-            title = { Text("Log do último crash") },
+            title = { Text("Diagnóstico") },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
@@ -89,9 +89,10 @@ fun DiagnosticsCard(
             Text(
                 text =
                     if (hasCrashLog) {
-                        "Foi registrado um log de crash. Compartilhe com o desenvolvedor para ajudar a corrigir o problema."
+                        "Há informações de diagnóstico (crashes e avisos recentes, sem suas chaves de API). " +
+                            "Compartilhe com o desenvolvedor para ajudar a corrigir o problema."
                     } else {
-                        "Nenhum crash registrado. Se o app fechar inesperadamente, o log aparece aqui."
+                        "Nada registrado. Se o app fechar inesperadamente ou algo falhar, o diagnóstico aparece aqui."
                     },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

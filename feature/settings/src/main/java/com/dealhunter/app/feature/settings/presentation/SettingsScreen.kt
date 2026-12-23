@@ -612,8 +612,7 @@ fun SettingsScreen(
                 hasCrashLog = !uiState.crashLog.isNullOrBlank(),
                 crashLogPreview = uiState.crashLog,
                 onShare = {
-                    val file = CrashReporter.getCrashLogFile(context)
-                    if (!file.exists()) return@DiagnosticsCard
+                    val file = CrashReporter.writeDiagnosticsFile(context) ?: return@DiagnosticsCard
                     val uri =
                         FileProvider.getUriForFile(
                             context,
@@ -623,7 +622,7 @@ fun SettingsScreen(
                     val intent =
                         Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "GameHunter crash log")
+                            putExtra(Intent.EXTRA_SUBJECT, "GameHunter diagnóstico")
                             putExtra(Intent.EXTRA_STREAM, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }

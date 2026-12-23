@@ -1,6 +1,7 @@
 package com.dealhunter.app.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDeepLink
 import androidx.navigation.NavHostController
@@ -9,6 +10,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.feature.deals.presentation.DealsScreen
 import com.dealhunter.app.feature.events.presentation.EventsScreen
 import com.dealhunter.app.feature.freegames.presentation.FreeGamesScreen
@@ -34,6 +36,11 @@ fun DealHunterNavGraph(
     onHideBottomBar: () -> Unit = {},
     onShowBottomBar: () -> Unit = {},
 ) {
+    // Registra a tela atual (só a rota, sem argumentos) para o log de crash dizer onde o app estava.
+    LaunchedEffect(navController) {
+        navController.currentBackStackEntryFlow.collect { CrashReporter.lastRoute = it.destination.route }
+    }
+
     NavHost(
         navController = navController,
         startDestination = Screen.Home.route,

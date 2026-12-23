@@ -3,8 +3,7 @@ package com.dealhunter.app.core.data.diagnostics
 import android.content.Context
 import android.os.Build
 import java.io.File
-import java.time.Instant
-import java.time.ZoneId
+import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 
 /**
@@ -23,12 +22,15 @@ object CrashReporter {
     /** Pasta própria dentro de `filesDir`: é a única exposta pelo FileProvider (`file_paths.xml`). */
     const val DIAGNOSTICS_DIR = "diagnostics"
     private const val MAX_CRASHES_RETAINED = 5
+    private const val RECENT_LINES_IN_CRASH = 40
     internal const val MAX_FILE_BYTES = 256 * 1024
     private val SEPARATOR = "=".repeat(40)
 
-    // Formato pedido: "HH:MM - DD-MM-AAAA" em 24h (HH = 0-23, mm = minutos).
-    private val TIMESTAMP_FORMATTER: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("HH:mm - dd-MM-yyyy").withZone(ZoneId.systemDefault())
+    /** Última tela aberta (rota do Navigation, sem argumentos), para dizer onde o app estava ao falhar. */
+    @Volatile
+    var lastRoute: String? = null
+
+    const val DIAGNOSTICS_FILE = "diagnostico.txt"
 
     fun install(context: Context) {
         val appContext = context.applicationContext
@@ -51,9 +53,49 @@ object CrashReporter {
     }
 
     fun clearCrashLog(context: Context): Boolean {
+        LogBuffer.clear()
         val file = getCrashLogFile(context)
         if (!file.exists()) return true
         return runCatching { file.delete() }.getOrDefault(false)
+    }
+
+    /**
+     * Texto do "Compartilhar diagnóstico": o log de crash (se houver) e os avisos e erros recentes desta
+     * sessão (`LogBuffer`, sem chaves de API). `null` quando não há nada a mostrar.
+     */
+    fun readDiagnostics(context: Context): String? = composeDiagnostics(readCrashLog(context), LogBuffer.snapshot())
+
+    internal fun composeDiagnostics(
+        crashLog: String?,
+        recent: List<String>,
+    ): String? {
+        val parts =
+            buildList {
+                if (!crashLog.isNullOrBlank()) add(crashLog.trim())
+                if (recent.isNotEmpty()) add("Avisos e erros recentes (do mais antigo ao mais novo):\n" + recent.joinToString("\n"))
+            }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
+    }
+
+    /** Grava o diagnóstico completo na pasta exposta pelo FileProvider e devolve o arquivo (ou `null`). */
+    fun writeDiagnosticsFile(context: Context): File? {
+        val text = readDiagnostics(context) ?: return null
+        val file = File(File(context.filesDir, DIAGNOSTICS_DIR), DIAGNOSTICS_FILE)
+        return runCatching {
+            file.parentFile?.mkdirs()
+            writeAtomically(file, text)
+            file
+        }.getOrNull()
+    }
+
+    /** Acrescenta uma entrada ao log de crash (usado para ANR e crash nativo de execuções anteriores). */
+    fun appendEntry(
+        context: Context,
+        entry: String,
+    ) {
+        val file = getCrashLogFile(context)
+        file.parentFile?.mkdirs()
+        writeAtomically(file, combineEntries(readLogFile(file).orEmpty(), entry))
     }
 
     private fun writeCrashEntry(
@@ -128,18 +170,27 @@ object CrashReporter {
         thread: Thread,
         throwable: Throwable,
     ): String {
-        val timestamp = TIMESTAMP_FORMATTER.format(Instant.now())
+        val timestamp = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(OffsetDateTime.now())
         val (versionName, versionCode) = readVersionInfo(context)
         return buildString {
             append("\n$SEPARATOR\n")
             append("timestamp: $timestamp\n")
+            append("route: ${lastRoute ?: "?"}\n")
             append("app: $versionName ($versionCode)\n")
             append("device: ${Build.MANUFACTURER} ${Build.MODEL}\n")
             append("android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\n")
             append("thread: ${thread.name}\n")
             append("\n")
             append(throwable.fullStackTraceString())
+            appendRecentLog()
         }
+    }
+
+    private fun StringBuilder.appendRecentLog() {
+        val recent = LogBuffer.snapshot().takeLast(RECENT_LINES_IN_CRASH)
+        if (recent.isEmpty()) return
+        append("\nÚltimos avisos e erros antes do crash:\n")
+        recent.forEach { append(it).append('\n') }
     }
 
     /**
