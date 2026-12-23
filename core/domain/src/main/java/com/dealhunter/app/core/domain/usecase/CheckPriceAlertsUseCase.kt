@@ -36,7 +36,9 @@ class CheckPriceAlertsUseCase
 
             return storeFiltered.filter { price ->
                 when (alert.alertType) {
-                    AlertType.PERCENTAGE -> price.cut >= alert.threshold.toInt()
+                    // Limite <= 0 nunca dispara: alertas gravados por versões antigas (slider começava em 0)
+                    // virariam "avisar de qualquer preço" e notificariam todo jogo da lista.
+                    AlertType.PERCENTAGE -> alert.threshold >= 1.0 && price.cut >= alert.threshold.toInt()
                     AlertType.MAX_PRICE -> price.current > 0 && price.current <= alert.threshold
                 }
             }

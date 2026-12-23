@@ -44,6 +44,10 @@ import java.time.Instant
 
 private val CyanAccent = Color(0xFF00E5C8)
 
+// Desconto mínimo do alerta: 0% avisaria de qualquer preço, então o slider começa em 5%.
+private const val MIN_DISCOUNT = 5f
+private const val DEFAULT_DISCOUNT = 50f
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PriceAlertDialog(
@@ -65,7 +69,7 @@ fun PriceAlertDialog(
             ?.threshold
             ?.takeIf { currentAlert.alertType == AlertType.PERCENTAGE }
             ?.toFloat()
-            ?.coerceIn(0f, 100f) ?: 0f
+            ?.coerceIn(MIN_DISCOUNT, 100f) ?: DEFAULT_DISCOUNT
     var discountSlider by rememberSaveable(gameId) { mutableFloatStateOf(initialDiscount) }
     var priceText by rememberSaveable(gameId) {
         mutableStateOf(
@@ -159,8 +163,8 @@ fun PriceAlertDialog(
                     Slider(
                         value = discountSlider,
                         onValueChange = { discountSlider = (it / 5f).toInt() * 5f },
-                        valueRange = 0f..100f,
-                        steps = 19,
+                        valueRange = MIN_DISCOUNT..100f,
+                        steps = 18,
                         colors =
                             SliderDefaults.colors(
                                 thumbColor = CyanAccent,
