@@ -1,0 +1,287 @@
+package com.dealhunter.app.core.notifications
+
+import com.dealhunter.app.core.data.database.dao.AlertLogDao
+import com.dealhunter.app.core.data.database.dao.AllTimeLowUpdate
+import com.dealhunter.app.core.data.database.dao.GameDao
+import com.dealhunter.app.core.data.database.dao.PriceUpdate
+import com.dealhunter.app.core.data.database.dao.SavedGameDao
+import com.dealhunter.app.core.data.database.entity.AlertLogEntity
+import com.dealhunter.app.core.data.database.entity.SavedGameEntity
+import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.domain.model.AlertType
+import com.dealhunter.app.core.domain.model.PriceAlert
+import com.dealhunter.app.core.domain.repository.PriceAlertRepository
+import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
+import com.dealhunter.app.core.network.dto.itad.ItadAmountDto
+import com.dealhunter.app.core.network.dto.itad.ItadDealItemDto
+import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
+import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowItemDto
+import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
+import com.dealhunter.app.core.network.dto.itad.ItadShopRefDto
+import com.dealhunter.app.core.network.service.ItadApiService
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+/** Caracterização da verificação de alertas: o que a regra faz hoje, com DAOs e ITAD falsos. */
+class PriceAlertRunnerTest {
+    private val savedGameDao = mockk<SavedGameDao>(relaxed = true)
+    private val gameDao = mockk<GameDao>(relaxed = true)
+    private val alertRepo = mockk<PriceAlertRepository>()
+    private val itad = mockk<ItadApiService>()
+    private val alertLogDao = mockk<AlertLogDao>(relaxed = true)
+    private val prefs = mockk<UserPreferencesDataStore>()
+    private val enviadas = mutableListOf<List<MatchingDeal>>()
+    private val notifier = AlertNotifier { enviadas += it }
+    private val clock: Clock = Clock.fixed(Instant.parse("2026-05-01T10:00:00Z"), ZoneOffset.UTC)
+
+    private fun runner() = PriceAlertRunner(
+        savedGameDao = savedGameDao,
+        gameDao = gameDao,
+        priceAlertRepository = alertRepo,
+        itadApiService = itad,
+        alertLogDao = alertLogDao,
+        checkPriceAlertsUseCase = CheckPriceAlertsUseCase(),
+        notifier = notifier,
+        userPreferences = prefs,
+        clock = clock,
+    )
+
+    private fun jogo(
+        id: String,
+        keyshop: Double? = null,
+    ) = SavedGameEntity(
+        id = id,
+        gameId = id,
+        title = "Jogo $id",
+        coverUrl = null,
+        savedAt = 0L,
+        keyshopPrice = keyshop,
+        keyshopCurrency = "BRL",
+    )
+
+    private fun oferta(
+        preco: Double,
+        loja: String = "Steam",
+        lojaId: Int = 61,
+        moeda: String = "BRL",
+        corte: Int = 50,
+    ) = ItadDealItemDto(
+        shop = ItadShopRefDto(lojaId, loja),
+        price = ItadAmountDto(amount = preco, currency = moeda),
+        regular = ItadAmountDto(amount = 100.0, currency = moeda),
+        cut = corte,
+        url = "https://loja/$loja",
+    )
+
+    private fun alerta(
+        tipo: AlertType,
+        limite: Double,
+        lojas: List<Int> = emptyList(),
+    ) = PriceAlert("", tipo, limite, lojas, true, Instant.EPOCH)
+
+    private fun preparar(
+        jogos: List<SavedGameEntity>,
+        alertaGlobal: PriceAlert? = null,
+        alertasPorJogo: List<PriceAlert> = emptyList(),
+        recentes: List<AlertLogEntity> = emptyList(),
+        lojasDesativadas: Set<String> = emptySet(),
+        keyshopLigado: Boolean = true,
+    ) {
+        coEvery { savedGameDao.getAllOnce() } returns jogos
+        every { alertRepo.getGlobalAlert() } returns flowOf(alertaGlobal)
+        coEvery { alertRepo.getAllGameAlertsOnce() } returns alertasPorJogo
+        coEvery { alertLogDao.getRecent(any()) } returns recentes
+        every { prefs.getDisabledStores() } returns flowOf(lojasDesativadas)
+        every { prefs.getKeyshopEnabled() } returns flowOf(keyshopLigado)
+        coEvery { itad.getHistoryLow(any(), any()) } returns emptyList()
+    }
+
+    private fun precos(
+        id: String,
+        vararg itens: ItadDealItemDto,
+    ) = ItadPriceDto(id = id, deals = itens.toList())
+
+    @Test
+    fun `sem jogos salvos nao consulta a ITAD nem notifica`() = runTest {
+        preparar(jogos = emptyList())
+
+        runner().run(bypassDedup = false)
+
+        coVerify(exactly = 0) { itad.getPrices(any(), any(), any(), any(), any()) }
+        assertTrue(enviadas.isEmpty())
+    }
+
+    @Test
+    fun `alerta de preco maximo atingido notifica e grava o log de envio`() = runTest {
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0), oferta(70.0, "GOG", 35)))
+
+        runner().run(bypassDedup = false)
+
+        val envio = enviadas.single().single()
+        assertEquals("a", envio.gameId)
+        assertEquals(40.0, envio.price, 0.001)
+        assertEquals("Steam", envio.storeName)
+        val log = slot<AlertLogEntity>()
+        coVerify { alertLogDao.insert(capture(log)) }
+        assertEquals("a", log.captured.gameId)
+        assertEquals(40.0, log.captured.currentPrice, 0.001)
+    }
+
+    @Test
+    fun `preco acima do limite nao notifica mas atualiza o cache de precos`() = runTest {
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 30.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertTrue(enviadas.isEmpty())
+        val updates = slot<List<PriceUpdate>>()
+        coVerify { savedGameDao.updatePricesBatch(capture(updates)) }
+        assertEquals("a", updates.captured.single().gameId)
+        assertTrue(
+            updates.captured
+                .single()
+                .pricesJson
+                .contains("Steam"),
+        )
+    }
+
+    @Test
+    fun `jogo notificado nas ultimas 22h nao notifica de novo`() = runTest {
+        val recente = AlertLogEntity(gameId = "a", gameName = "Jogo a", currentPrice = 40.0)
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0), recentes = listOf(recente))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertTrue(enviadas.isEmpty())
+        coVerify { savedGameDao.updatePricesBatch(any()) }
+    }
+
+    @Test
+    fun `bypassDedup notifica mesmo com envio recente e nao grava o log`() = runTest {
+        val recente = AlertLogEntity(gameId = "a", gameName = "Jogo a", currentPrice = 40.0)
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0), recentes = listOf(recente))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        runner().run(bypassDedup = true)
+
+        assertEquals(1, enviadas.size)
+        coVerify(exactly = 0) { alertLogDao.insert(any()) }
+    }
+
+    @Test
+    fun `alerta por jogo tem prioridade sobre o global`() = runTest {
+        val doJogo = PriceAlert("a", AlertType.MAX_PRICE, 10.0, emptyList(), true, Instant.EPOCH)
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0), alertasPorJogo = listOf(doJogo))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertTrue("limite do jogo (10) vale mais que o global (50)", enviadas.isEmpty())
+    }
+
+    @Test
+    fun `jogo sem alerta so tem o cache de precos atualizado`() = runTest {
+        preparar(listOf(jogo("a")))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertTrue(enviadas.isEmpty())
+        coVerify { itad.getPrices(any(), deals = true, any(), any(), any()) }
+        coVerify { savedGameDao.updatePricesBatch(any()) }
+    }
+
+    @Test
+    fun `falha de rede num lote nao derruba a execucao`() = runTest {
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } throws IOException("sem rede")
+
+        runner().run(bypassDedup = false)
+
+        assertTrue(enviadas.isEmpty())
+    }
+
+    @Test
+    fun `keyshop mais barato dispara o alerta quando a moeda e a mesma`() = runTest {
+        preparar(listOf(jogo("a", keyshop = 40.0)), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(60.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertEquals("Keyshop", enviadas.single().single().storeName)
+    }
+
+    @Test
+    fun `keyshop desligado nas preferencias e ignorado`() = runTest {
+        preparar(listOf(jogo("a", keyshop = 40.0)), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0), keyshopLigado = false)
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(60.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertTrue(enviadas.isEmpty())
+    }
+
+    @Test
+    fun `preco em dolar nao entra no alerta nem no cache`() = runTest {
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(5.0, "Humble", 1, "USD")))
+
+        runner().run(bypassDedup = false)
+
+        assertTrue(enviadas.isEmpty())
+        coVerify(exactly = 0) { savedGameDao.updatePricesBatch(any()) }
+    }
+
+    @Test
+    fun `loja desativada nao dispara alerta`() = runTest {
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0), lojasDesativadas = setOf("epic"))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(20.0, "Epic Games Store", 16)))
+
+        runner().run(bypassDedup = false)
+
+        assertTrue(enviadas.isEmpty())
+    }
+
+    @Test
+    fun `menor preco historico em reais e gravado e em dolar e ignorado`() = runTest {
+        preparar(listOf(jogo("a"), jogo("b")))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns emptyList()
+
+        fun baixa(
+            id: String,
+            moeda: String,
+        ) = ItadHistoryLowDto(
+            id,
+            ItadHistoryLowItemDto(shop = ItadShopRefDto(61, "Steam"), price = ItadAmountDto(9.9, currency = moeda), cut = 80),
+        )
+        coEvery { itad.getHistoryLow(any(), any()) } returns listOf(baixa("a", "BRL"), baixa("b", "USD"))
+
+        runner().run(bypassDedup = false)
+
+        val updates = slot<List<AllTimeLowUpdate>>()
+        coVerify { savedGameDao.updateAllTimeLowBatch(capture(updates)) }
+        assertEquals(listOf("a"), updates.captured.map { it.gameId })
+        assertFalse(
+            updates.captured
+                .single()
+                .atlJson
+                .isNullOrBlank(),
+        )
+    }
+}

@@ -18,7 +18,7 @@ class PriceAlertNotifier
     @Inject
     constructor(
         @ApplicationContext private val context: Context,
-    ) {
+    ) : AlertNotifier {
         private companion object {
             const val NOTIFICATION_ID_TEST = 1002
         }
@@ -40,7 +40,7 @@ class PriceAlertNotifier
             notificationManager.notify(NOTIFICATION_ID_TEST, notification)
         }
 
-        fun notifyDeals(matches: List<MatchingDeal>) {
+        override fun notifyDeals(matches: List<MatchingDeal>) {
             if (matches.isEmpty()) return
 
             val isSingle = matches.size == 1
