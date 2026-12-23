@@ -63,3 +63,12 @@ fun dealBadges(
     val isAtl = !isHot && (ItadFlag.HISTORICAL_LOW in flags || atLow)
     return DealBadges(isHot = isHot, isAtl = isAtl)
 }
+
+/**
+ * Oferta grátis de verdade: preço zero **e** desconto de 100%. Preço zero sozinho também aparece
+ * quando a resposta da ITAD não traz o valor (o DTO assume 0,0), e isso não pode virar "GRÁTIS".
+ */
+fun isFreeOffer(
+    amount: Double,
+    cut: Int,
+): Boolean = amount == 0.0 && cut == 100

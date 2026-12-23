@@ -85,4 +85,12 @@ class DealPricingTest {
         assertEquals(DealBadges(isHot = true, isAtl = false), dealBadges(50.0, 50.0, listOf("N", "H")))
         assertEquals(DealBadges(false, false), dealBadges(null, 50.0))
     }
+
+    @Test
+    fun `gratis exige preco zero e desconto de 100 por cento`() {
+        assertTrue(isFreeOffer(0.0, 100))
+        assertFalse("preço ausente (0,0 por padrão do DTO) não é jogo grátis", isFreeOffer(0.0, 0))
+        assertFalse(isFreeOffer(0.0, 50))
+        assertFalse(isFreeOffer(9.99, 100))
+    }
 }

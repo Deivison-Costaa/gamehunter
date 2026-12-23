@@ -11,6 +11,7 @@ import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.pricing.ItadFlag
 import com.dealhunter.app.core.domain.pricing.KeyshopStore
+import com.dealhunter.app.core.domain.pricing.isFreeOffer
 import com.dealhunter.app.core.domain.pricing.withHistoryLow
 import com.dealhunter.app.core.domain.pricing.withKeyshopOffer
 import com.dealhunter.app.core.domain.repository.DealsFilter
@@ -148,7 +149,7 @@ class PopularDealsPagingSource(
                             storeId = bestDeal.shop.id.toString(),
                             dealUrl = bestDeal.url,
                             isAllTimeLow = bestDeal.flag == ItadFlag.HISTORICAL_LOW,
-                            isFree = bestDeal.price.amount == 0.0,
+                            isFree = isFreeOffer(bestDeal.price.amount, bestDeal.cut),
                             isHotDeal = bestDeal.flag == ItadFlag.NEW_HISTORICAL_LOW,
                             lastChange = parseIsoInstantMillis(bestDeal.timestamp),
                             currency = bestDeal.price.currency,
