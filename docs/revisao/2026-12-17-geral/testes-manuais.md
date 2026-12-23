@@ -53,3 +53,8 @@ Cada item cita o passo do plano e o apontamento. O que falhar vira ocorrência n
 - [ ] **3.13 `OBS-002` — falha visível.** Com o modo avião ligado, toque em "Testar alertas…": o cartão deve mostrar "parcial" ou "falhou" com o motivo, e voltar a "concluída" depois de religar a rede (a nova tentativa ocorre sozinha em alguns minutos).
 - [ ] **3.13 `ASY-004` — recuperação de ciclo perdido.** Defina a agenda para 2h ou mais atrás do horário atual, force a parada do app (Info do app → Forçar parada) e abra o app. Esperado: a verificação roda sozinha logo depois da abertura (o cartão atualiza a data) quando nenhuma verificação concluiu desde o horário agendado do dia; se já concluiu hoje, não roda.
 - [ ] **3.13 `ASY-004` — reinício do aparelho.** Reinicie o aparelho com o ciclo do dia ainda sem verificação e mais de 2h depois do horário: após o boot a verificação deve rodar sozinha.
+
+## Onda 4 — Chaves de API e segurança
+
+- [ ] **4.1 `SEG-001` — debug e release lado a lado.** Instale o APK debug (`./gradlew installDebug`) e o release no mesmo aparelho. Esperado: dois apps ("GameHunter" duas vezes), com dados independentes; o debug precisa das chaves de API configuradas de novo (é outro app). Atenção: o app que você usa no dia a dia deve ser o **release** assinado com a sua chave; instalar o release por cima do APK debug antigo (mesmo package, outra assinatura) exige desinstalar o antigo antes, o que apaga os dados dele (exporte antes, se importar).
+- [ ] **4.1 `SEG-001` — chave de release.** Se algum dia o `.jks` de release tiver sido compartilhado ou copiado para outras máquinas, avalie rotacionar (D4: você decidiu "só eu", sem rotação). Nada a fazer agora.

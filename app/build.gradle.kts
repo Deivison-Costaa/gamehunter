@@ -50,9 +50,10 @@ android {
     buildTypes {
         debug {
             isDebuggable = true
-            // Sem applicationIdSuffix: mesmo package ID em debug e release, permitindo
-            // instalar qualquer build como update sem conflito de pacote ou certificado.
-            if (hasKeystore) signingConfig = signingConfigs.getByName("app")
+            // O debug usa a chave debug padrão do Android de cada máquina e outro package
+            // (com.dealhunter.app.debug): assim a chave de release nunca assina um APK
+            // depurável e os dois builds convivem no mesmo aparelho, com dados separados.
+            applicationIdSuffix = ".debug"
         }
         release {
             isMinifyEnabled = true
