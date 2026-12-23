@@ -131,12 +131,6 @@
             android:name="com.dealhunter.app.core.notifications.PriceAlertAlarmReceiver"
             android:exported="false" />
 
-        <!-- Foreground service que mantém o processo vivo para notificações -->
-        <service
-            android:name="com.dealhunter.app.core.notifications.PriceMonitorService"
-            android:foregroundServiceType="dataSync"
-            android:exported="false" />
-
         <!-- Declara foregroundServiceType para o WorkManager (obrigatório no Android 14+ / API 34+) -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

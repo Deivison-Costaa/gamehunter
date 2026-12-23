@@ -89,8 +89,6 @@ class DealHunterApp :
             runCatching { priceAlertScheduler.schedule() }
                 .onFailure { Timber.e(it, "DealHunterApp: falha ao agendar alarme") }
         }
-        // PriceMonitorService é iniciado pela MainActivity quando o app está em foreground —
-        // evita ForegroundServiceStartNotAllowedException ao reiniciar processo em background.
         appScope.launch { databaseCleanup.pruneOldData() }
         // Mantém o atalho dinâmico do jogo mais recente da Minha Lista em sincronia.
         // distinctUntilChanged em (gameId, title) ignora updates de pricesUpdatedAt.

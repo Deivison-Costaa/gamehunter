@@ -29,13 +29,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
-import com.dealhunter.app.core.notifications.PriceMonitorService
 import com.dealhunter.app.core.ui.theme.DealHunterTheme
 import com.dealhunter.app.navigation.BottomNavBar
 import com.dealhunter.app.navigation.DealHunterNavGraph
@@ -47,22 +44,16 @@ import com.google.accompanist.permissions.shouldShowRationale
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var userPreferences: UserPreferencesDataStore
 
-    @Inject lateinit var notificationConfigDataStore: NotificationConfigDataStore
-
     // Exposto para que o Composable registre o NavController — necessário para
     // onNewIntent propagar deep links com o app já aberto.
     var appNavController: NavHostController? = null
-
-    private var onStartJob: kotlinx.coroutines.Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -86,18 +77,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         appNavController?.handleDeepLink(intent)
-    }
-
-    override fun onStart() {
-        super.onStart()
-        // Cancela job anterior antes de criar novo — onStart pode ser chamado várias
-        // vezes (rotação, background→foreground) e acumular coroutines paralelas que
-        // chamariam startForegroundService simultaneamente.
-        onStartJob?.cancel()
-        onStartJob = lifecycleScope.launch {
-            val pushEnabled = runCatching { notificationConfigDataStore.isPushEnabled().first() }.getOrDefault(false)
-            if (pushEnabled) PriceMonitorService.start(this@MainActivity)
-        }
     }
 }
 

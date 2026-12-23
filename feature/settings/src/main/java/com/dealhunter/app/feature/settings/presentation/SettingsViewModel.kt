@@ -16,7 +16,6 @@ import com.dealhunter.app.core.domain.usecase.CheckApiKeyUseCase
 import com.dealhunter.app.core.domain.usecase.SaveApiKeyUseCase
 import com.dealhunter.app.core.notifications.PriceAlertNotifier
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
-import com.dealhunter.app.core.notifications.PriceMonitorService
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -53,7 +52,6 @@ data class SettingsUiState(
     val notifMode: NotificationMode = NotificationMode.DAILY,
     val notifWeekday: DayOfWeek = DayOfWeek.MONDAY,
     val isBatteryOptimizationDisabled: Boolean = false,
-    val isBackgroundMonitoringEnabled: Boolean = true,
     val keyshopEnabled: Boolean = true,
     val hltbEnabled: Boolean = false,
     val protonDbEnabled: Boolean = true,
@@ -130,9 +128,6 @@ class SettingsViewModel
             refreshStorageStats()
             refreshBatteryOptimizationStatus()
             refreshCrashLog()
-            notificationConfigDataStore.isPushEnabled().launchAndCollect { enabled ->
-                _uiState.update { it.copy(isBackgroundMonitoringEnabled = enabled) }
-            }
             notificationConfigDataStore.getSchedule().launchAndCollect { schedule ->
                 _uiState.update {
                     it.copy(
@@ -279,17 +274,6 @@ class SettingsViewModel
                 val dbSize = databaseCleanup.getDatabaseSizeBytes()
                 val imgSize = databaseCleanup.getImageCacheSizeBytes()
                 _uiState.update { it.copy(databaseSizeBytes = dbSize, imageCacheSizeBytes = imgSize) }
-            }
-        }
-
-        fun onToggleBackgroundMonitoring(enabled: Boolean) {
-            viewModelScope.launch {
-                notificationConfigDataStore.setPushEnabled(enabled)
-                if (enabled) {
-                    PriceMonitorService.start(appContext)
-                } else {
-                    PriceMonitorService.stop(appContext)
-                }
             }
         }
 

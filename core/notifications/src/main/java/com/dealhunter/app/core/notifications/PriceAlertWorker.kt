@@ -11,6 +11,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 
 @HiltWorker
@@ -54,10 +55,16 @@ class PriceAlertWorker
                 Timber.w("PriceAlertWorker: máximo de tentativas atingido, desistindo")
                 return Result.success()
             }
-            // Promove a foreground imediatamente — Android 14+ encerra workers longos
-            // que não estejam em foreground. Com centenas de jogos, este worker pode
-            // ultrapassar o limite de execução em background (~10 min).
-            setForeground(getForegroundInfo())
+            // Promove a foreground para não ser encerrado em execuções longas (Android 14+), mas é
+            // opcional: o sistema pode recusar (ForegroundServiceStartNotAllowedException, permissão
+            // ou cota de dataSync) e a verificação deve rodar do mesmo jeito, só sem a promoção.
+            try {
+                setForeground(getForegroundInfo())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "PriceAlertWorker: setForeground recusado, seguindo sem foreground")
+            }
             runner.run(bypassDedup = inputData.getBoolean(KEY_BYPASS_DEDUP, false))
             Timber.d("PriceAlertWorker: concluído com sucesso")
             Result.success()

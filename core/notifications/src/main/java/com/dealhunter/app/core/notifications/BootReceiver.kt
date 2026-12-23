@@ -36,9 +36,6 @@ class BootReceiver : BroadcastReceiver() {
                     )
 
                 entryPoint.priceAlertScheduler().schedule()
-                // PriceMonitorService é iniciado pela MainActivity quando o app
-                // está em foreground — não iniciar aqui para evitar
-                // ForegroundServiceStartNotAllowedException no Android 12+.
             } catch (e: Exception) {
                 Timber.e(e, "BootReceiver falhou")
             } finally {
