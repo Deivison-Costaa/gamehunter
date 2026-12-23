@@ -13,6 +13,21 @@
 
 ---
 
+## [v1.25.15] — 2026-12-23
+
+Primeira onda da revisão geral (`docs/revisao/2026-12-17-geral`): rede de segurança e travamentos na abertura do app.
+
+### Corrigido
+- **App travava ao abrir em instalações com banco antigo (v1 ou v2):** a migração 2→3 não acrescentava as 6 colunas que `alert_log` ganhou no commit `54e2a2d`, então o Room recusava o banco migrado a cada abertura e a única saída era apagar os dados. A migração agora cria as colunas e preserva as linhas (`DAD-001`)
+- **App travava com arquivo de preferências corrompido ou valor de visualização desconhecido:** os 3 DataStores passam a restaurar os padrões em vez de lançar exceção a cada leitura, o fluxo de cores dinâmicas ganhou `catch` e `ViewMode.valueOf` virou `ViewMode.fromName` (cai em grade) (`CNF-002`)
+- **Chave colada com espaço, quebra de linha ou caractere invisível derrubava o app em toda chamada IGDB:** as credenciais são normalizadas ao salvar e validar, o `IgdbAuthInterceptor` converte valor inválido em `IOException` e o card de configurações mostra "inválida" em vez de gravar (`SEG-002`)
+- **Exceção inesperada ao carregar o detalhe do jogo derrubava o app:** o resultado do `async` de `getGame` agora é capturado e devolvido ao `catch`, que mostra o estado de erro (`CNF-004`)
+- **22 testes unitários dos repositórios ProtonDB, Steam e Twitch estavam quebrados desde `d02e18d`:** `android.util.LruCache` foi trocado por um LRU em Kotlin puro e sincronizado (`TST-001`)
+
+### Alterado
+- **CI roda em todas as branches e em todo pull request** (antes só em `master`) (`DVO-001`)
+- **Cadeia de migrações do Room coberta por teste na JVM:** executa as migrações 9→21 num SQLite em memória e compara com o schema exportado. Dependência nova, só de teste: `sqlite-jdbc` (`TST-003`)
+
 ## [v1.25.14] — 2026-06-21
 
 ### Corrigido
