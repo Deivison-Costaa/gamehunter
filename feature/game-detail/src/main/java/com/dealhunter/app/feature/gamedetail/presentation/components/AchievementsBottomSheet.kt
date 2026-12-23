@@ -132,7 +132,7 @@ fun AchievementsBottomSheet(
                     Text(
                         text = "Mostrando ${highlight.highlighted.size} de ${highlight.total} conquistas. Verifique sua conexão e tente novamente.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     )
                 }
 
@@ -279,7 +279,7 @@ private fun AchievementItem(
                 achievement.hidden -> Text(
                     text = "Descrição oculta",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 )
             }
         }

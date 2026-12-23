@@ -247,7 +247,7 @@ fun SettingsScreen(
                         Text(
                             text = "Exibe e usa preços de keyshops (GG.Deals) nos cards e listas",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Switch(
@@ -284,7 +284,7 @@ fun SettingsScreen(
                                 "Ligado, o app informa à Steam que você é maior de idade para carregar trailers e " +
                                     "detalhes de jogos com restrição de idade. Desligado, esses jogos podem aparecer sem mídia.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Switch(
@@ -321,7 +321,7 @@ fun SettingsScreen(
                                 "Mostra tempo médio em horas para finalizar o jogo na tela de detalhe. " +
                                     "(Main / Main+Sides / 100%) (HowLongToBeat)",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Switch(
@@ -358,7 +358,7 @@ fun SettingsScreen(
                                 "Mostra o tier ProtonDB (Platinum / Gold / Silver / Bronze / Borked) " +
                                     "na tela de detalhe pra jogos do Steam.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Switch(
@@ -395,7 +395,7 @@ fun SettingsScreen(
                                 "Mostra contagem de canais ao vivo e viewers no detalhe do jogo. " +
                                     "Reusa as credenciais Twitch/IGDB já configuradas.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Switch(
@@ -432,7 +432,7 @@ fun SettingsScreen(
                                 "Mostra a contagem ao vivo de jogadores e os picos recentes " +
                                     "na tela de detalhe pra jogos do Steam.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Switch(
@@ -487,7 +487,7 @@ fun SettingsScreen(
                                     "$disabledCount ${if (disabledCount == 1) "plataforma desativada" else "plataformas desativadas"}"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Icon(
@@ -567,7 +567,7 @@ fun SettingsScreen(
                                     "Adapta a paleta do app ao wallpaper do sistema. " +
                                         "Tier badges (ProtonDB, Steam, etc) seguem fixos.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Switch(

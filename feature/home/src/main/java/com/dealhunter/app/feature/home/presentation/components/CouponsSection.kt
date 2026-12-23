@@ -60,7 +60,7 @@ fun CouponsSection(
                     Text(
                         text = "Nenhum cupom disponível",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 } else {

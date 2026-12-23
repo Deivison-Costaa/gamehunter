@@ -99,7 +99,7 @@ fun SearchScreen(
                         Text(
                             text = "Digite o nome de um jogo para buscar",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }
@@ -110,7 +110,7 @@ fun SearchScreen(
                         Text(
                             text = "Toque no campo de busca para pesquisar \"$query\"",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }
@@ -131,7 +131,7 @@ fun SearchScreen(
                         Text(
                             text = "Nenhum jogo encontrado para \"$query\"",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }

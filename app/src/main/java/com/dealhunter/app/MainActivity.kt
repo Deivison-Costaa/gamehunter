@@ -87,7 +87,7 @@ private fun AppContent(
     activity: MainActivity? = null,
 ) {
     val dynamicColors by dynamicColorsFlow.collectAsStateWithLifecycle(initialValue = false)
-    DealHunterTheme(darkTheme = true, dynamicColors = dynamicColors) {
+    DealHunterTheme(dynamicColors = dynamicColors) {
         val snackbarHostState = remember { SnackbarHostState() }
         val context = LocalContext.current
 

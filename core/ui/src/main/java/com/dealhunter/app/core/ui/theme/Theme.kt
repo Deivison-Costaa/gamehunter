@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -34,31 +33,34 @@ private val DarkColorScheme =
         scrim = Color(0xFF000000),
     )
 
-private val LightColorScheme =
-    lightColorScheme(
-        primary = PrimaryDim,
-        onPrimary = Color.White,
-        secondary = Secondary,
-        onSecondary = Color.White,
-        background = Color(0xFFF5F6FA),
-        onBackground = Color(0xFF080B14),
-        surface = Color.White,
-        onSurface = Color(0xFF1A2035),
-        error = Error,
-    )
-
+/**
+ * O app é escuro por design (fundo `#080B14`): não há tema claro. As cores dinâmicas (Material You)
+ * trocam só o destaque (primary, secondary, tertiary e seus containers) e mantêm fundos, superfícies e
+ * textos da marca, que foram verificados para contraste AA. Com o esquema dinâmico inteiro, o fundo
+ * mudava com o papel de parede e o contraste dos textos fixos deixava de valer.
+ */
 @Composable
 fun DealHunterTheme(
-    darkTheme: Boolean = true,
     dynamicColors: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colorScheme =
-        when {
-            dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-                dynamicDarkColorScheme(LocalContext.current)
-            darkTheme -> DarkColorScheme
-            else -> LightColorScheme
+        if (dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val dynamic = dynamicDarkColorScheme(LocalContext.current)
+            DarkColorScheme.copy(
+                primary = dynamic.primary,
+                onPrimary = dynamic.onPrimary,
+                primaryContainer = dynamic.primaryContainer,
+                onPrimaryContainer = dynamic.onPrimaryContainer,
+                secondary = dynamic.secondary,
+                onSecondary = dynamic.onSecondary,
+                secondaryContainer = dynamic.secondaryContainer,
+                onSecondaryContainer = dynamic.onSecondaryContainer,
+                tertiary = dynamic.tertiary,
+                onTertiary = dynamic.onTertiary,
+            )
+        } else {
+            DarkColorScheme
         }
     MaterialTheme(
         colorScheme = colorScheme,

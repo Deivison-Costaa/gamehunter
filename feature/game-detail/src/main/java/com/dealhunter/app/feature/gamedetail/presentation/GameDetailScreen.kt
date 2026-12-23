@@ -812,7 +812,7 @@ private fun KeyshopPriceSection(
                 Text(
                     text = "Mín. histórico: ${PriceFormatter.format(lowestRetailNote, keyshopPrice.currency)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                 )
             }
         }
@@ -844,7 +844,7 @@ private fun KeyshopPriceSection(
             Text(
                 text = "Quando desativado, o preço keyshop não é usado para destaque nos cards das listas",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
             )
         }
         Spacer(Modifier.width(8.dp))
@@ -863,7 +863,7 @@ private fun KeyshopPriceSection(
         Text(
             text = "Preços por GG.Deals",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
         )
     }
 }
@@ -1057,7 +1057,7 @@ private fun ReviewsSection(
                 Text(
                     "OpenCritic",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1121,7 +1121,7 @@ private fun SteamReviewRow(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 )
                 Text(
                     text = scoreText,
@@ -1144,7 +1144,7 @@ private fun SteamReviewRow(
                     Text(
                         text = "(${formatReviewCount(it)})",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     )
                 }
             }
@@ -2034,7 +2034,7 @@ private fun PriceRow(price: Price) {
                     Text(
                         text = price.drm,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f),
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                     )
                 }
                 val sl = price.storeLow
@@ -2083,7 +2083,7 @@ private fun PriceRow(price: Price) {
                         Text(
                             text = formatPrice(price.regular, price.currency),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         )
                     }
                 }
@@ -2241,13 +2241,13 @@ private fun BundlesSection(bundles: List<GameBundle>) {
                         Text(
                             text = bundle.storeName,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         )
                         if (bundle.gameCount > 0) {
                             Text(
                                 text = "· ${bundle.gameCount} jogos",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             )
                         }
                         val expiryMs = bundle.expiry

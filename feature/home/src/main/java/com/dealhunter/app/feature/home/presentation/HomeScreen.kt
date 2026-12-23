@@ -243,7 +243,7 @@ private fun DealsRowSection(
                     Text(
                         text = "$title — Nenhum deal disponível no momento",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                     )
                 }
             }
