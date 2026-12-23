@@ -213,11 +213,20 @@ class SettingsViewModel
             token: String,
         ) {
             viewModelScope.launch {
-                saveApiKeyUseCase.saveIgdbCredentials(clientId, token)
+                // Credencial com caractere fora do ASCII imprimível não pode ir num header HTTP:
+                // o repositório recusa e o card mostra "inválida" em vez de gravar um valor que quebraria as chamadas.
+                val gravou =
+                    try {
+                        saveApiKeyUseCase.saveIgdbCredentials(clientId, token)
+                        true
+                    } catch (e: IllegalArgumentException) {
+                        Timber.w(e, "SettingsViewModel: credenciais IGDB recusadas")
+                        false
+                    }
                 // Reseta status pra VALID — o flow de credenciais vai sincronizar.
                 // Se as credenciais forem inválidas, o usuário descobre via Testar
                 // ou via card "Ao vivo no Twitch" não aparecendo (graceful hide).
-                _uiState.update { it.copy(igdbStatus = ApiKeyStatus.VALID) }
+                _uiState.update { it.copy(igdbStatus = if (gravou) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
             }
         }
 

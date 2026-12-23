@@ -1,9 +1,11 @@
 package com.dealhunter.app.core.network.interceptor
 
+import com.dealhunter.app.core.network.ApiCredentials
 import com.dealhunter.app.core.network.ApiKeyProvider
 import okhttp3.Interceptor
 import okhttp3.Response
 import timber.log.Timber
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,6 +27,12 @@ class IgdbAuthInterceptor
             if (clientId == null || token == null) {
                 Timber.w("IgdbAuthInterceptor: missing credentials, skipping auth headers")
                 return chain.proceed(chain.request())
+            }
+
+            // Valor com espaço, quebra de linha ou caractere fora do ASCII faria o OkHttp lançar
+            // IllegalArgumentException e derrubar o app. IOException vira falha de rede comum.
+            if (!ApiCredentials.isHeaderSafe(clientId) || !ApiCredentials.isHeaderSafe(token)) {
+                throw IOException("Credenciais IGDB com caracteres inválidos: revise o Client ID e o token em Configurações")
             }
 
             val request =
