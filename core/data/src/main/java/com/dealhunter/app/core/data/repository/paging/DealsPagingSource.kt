@@ -15,6 +15,7 @@ import com.dealhunter.app.core.domain.pricing.withKeyshopOffer
 import com.dealhunter.app.core.domain.repository.DealFlagFilter
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowItemDto
+import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
 import com.dealhunter.app.core.network.mapper.ItadMapper
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
@@ -84,11 +85,10 @@ class DealsPagingSource(
         deals: List<Deal>,
         selectedStoreIds: Set<String>,
         filter: DealsFilter,
+        allPrices: List<ItadPriceDto>?,
     ): List<Deal> {
-        val gameIds = deals.map { it.id }
-        val allPrices = runCatching {
-            itadApiService.getPrices(ids = gameIds, country = filter.country, vouchers = true)
-        }.getOrNull() ?: return deals
+        // Sem os preços de todas as lojas não dá para saber quem lidera: mantém a página como veio.
+        if (allPrices == null) return deals
 
         return deals.filter { deal ->
             // Se enrichWithKeyshop já substituiu por "Keyshop", o keyshop ganhou a loja selecionada
@@ -231,6 +231,47 @@ class DealsPagingSource(
         }
     }
 
+    /**
+     * Enriquecimento da página: keyshop, filtro "loja líder" e selos HOT/ATL. As chamadas de rede
+     * independentes (minimo histórico e preços de todas as lojas) saem em paralelo com o keyshop;
+     * `applyAtl` precisa do preço final (pós-keyshop), então roda por último.
+     */
+    private suspend fun enrichPage(
+        pageDeals: List<Deal>,
+        keyshopOnly: Boolean,
+        nonKeyshopStoreIds: Set<String>,
+    ): List<Deal> = coroutineScope {
+        var deals = pageDeals
+        val gameIds = deals.map { it.gameId }
+        val atlDeferred = async { fetchAtlData(gameIds) }
+        // O filtro "loja líder" precisa dos preços de todas as lojas; essa chamada não depende
+        // do keyshop nem do ATL, então roda junto com eles em vez de depois (menos 1 round-trip).
+        val pricesDeferred =
+            if (nonKeyshopStoreIds.isNotEmpty() && deals.isNotEmpty()) {
+                async {
+                    runCatching {
+                        itadApiService.getPrices(ids = gameIds, country = filter.country, vouchers = true)
+                    }.getOrNull()
+                }
+            } else {
+                null
+            }
+
+        // Enriquece com keyshop sempre com substituição total — assim, se o keyshop ganhou,
+        // deal.storeName = "Keyshop". filterToStoreLeader usa isso para saber se o keyshop
+        // bateu a loja selecionada, excluindo corretamente o deal do resultado.
+        deals = enrichWithKeyshop(deals, substituteStore = true)
+        if (keyshopOnly) deals = deals.filter { it.storeName == KeyshopStore.LABEL }
+
+        // Opção 1: quando há filtro de loja específica, mantém apenas jogos onde
+        // a loja selecionada tem o menor preço (incluindo comparação com keyshop).
+        if (nonKeyshopStoreIds.isNotEmpty() && deals.isNotEmpty()) {
+            deals = filterToStoreLeader(deals, nonKeyshopStoreIds, filter, pricesDeferred?.await())
+        }
+
+        applyAtl(deals, atlDeferred.await())
+    }
+
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Deal> {
         val key = params.key ?: 0
         val offset = decodeOffset(key)
@@ -287,28 +328,7 @@ class DealsPagingSource(
                         }.map { it.toDomain() }
                 }
 
-            // Run ATL fetch in parallel with enrichWithKeyshop to hide network latency.
-            // applyAtl needs final salePrice (post-keyshop), so the order must be:
-            //   [getHistoryLow || enrichWithKeyshop] → applyAtl
-            val gameIds = deals.map { it.gameId }
-            coroutineScope {
-                val atlDeferred = async { fetchAtlData(gameIds) }
-
-                // Enriquece com keyshop sempre com substituição total — assim, se o keyshop ganhou,
-                // deal.storeName = "Keyshop". filterToStoreLeader usa isso para saber se o keyshop
-                // bateu a loja selecionada, excluindo corretamente o deal do resultado.
-                deals = enrichWithKeyshop(deals, substituteStore = true)
-                if (keyshopOnly) deals = deals.filter { it.storeName == KeyshopStore.LABEL }
-
-                // Opção 1: quando há filtro de loja específica, mantém apenas jogos onde
-                // a loja selecionada tem o menor preço (incluindo comparação com keyshop).
-                if (nonKeyshopStoreIds.isNotEmpty() && deals.isNotEmpty()) {
-                    deals = filterToStoreLeader(deals, nonKeyshopStoreIds, filter)
-                }
-
-                // ATL fetch should already be done; apply using final (post-keyshop) prices.
-                deals = applyAtl(deals, atlDeferred.await())
-            }
+            deals = enrichPage(deals, keyshopOnly, nonKeyshopStoreIds)
 
             deals = deals.filter { seenIds.add(it.id) }
 

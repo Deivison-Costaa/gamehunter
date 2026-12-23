@@ -24,7 +24,9 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -209,6 +211,36 @@ class DealsPagingSourceTest {
         coEvery { itad.getDeals(any(), any(), any(), any(), any(), any()) } returns response(dealDto("a", item(40.0)))
         coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns
             listOf(prices("a", item(40.0, shopId = 61), item(55.0, shopId = 35, shopName = "GOG")))
+
+        val pagina = source(DealsFilter(storeIds = listOf("61"))).carrega()
+
+        assertEquals(listOf("a"), pagina.data.map { it.id })
+    }
+
+    @Test
+    fun `filtro de loja busca precos e minimo historico em paralelo e nao em sequencia`() = runTest {
+        stubPrefs(ggKey = null)
+        coEvery { itad.getDeals(any(), any(), any(), any(), any(), any()) } returns response(dealDto("a", item(40.0)))
+        coEvery { itad.getHistoryLow(any(), any()) } coAnswers {
+            delay(1_000)
+            emptyList()
+        }
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } coAnswers {
+            delay(1_000)
+            listOf(prices("a", item(40.0, shopId = 61)))
+        }
+
+        val pagina = source(DealsFilter(storeIds = listOf("61"))).carrega()
+
+        assertEquals(listOf("a"), pagina.data.map { it.id })
+        assertEquals("as duas chamadas devem se sobrepor", 1_000L, currentTime)
+    }
+
+    @Test
+    fun `falha ao buscar precos de todas as lojas mantem a pagina como veio`() = runTest {
+        stubPrefs(ggKey = null)
+        coEvery { itad.getDeals(any(), any(), any(), any(), any(), any()) } returns response(dealDto("a", item(40.0)))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } throws java.io.IOException("sem rede")
 
         val pagina = source(DealsFilter(storeIds = listOf("61"))).carrega()
 
