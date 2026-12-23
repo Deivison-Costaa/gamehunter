@@ -38,19 +38,41 @@ object ExcludedStoreKeys {
     )
 }
 
+private val NON_ALPHANUMERIC = Regex("[^a-z0-9]+")
+
+/**
+ * Normaliza [text] para comparação por palavra inteira: minúsculas, qualquer separador
+ * (espaço, ponto, hífen, barra) vira um único espaço, com espaço nas pontas.
+ * "Battle.net" → " battle net "; "DRM-Free" → " drm free ".
+ */
+private fun normalizeForMatch(text: String): String = " " + text.lowercase().replace(NON_ALPHANUMERIC, " ").trim() + " "
+
+/**
+ * `true` se algum dos [terms] aparece em [normalized] como palavra (ou sequência de palavras)
+ * inteira. Evita falsos positivos de substring: "ea" em "Beamdog", "origin" em "Original",
+ * "battle" em "Battlestate".
+ */
+private fun hasTerm(
+    normalized: String,
+    vararg terms: String,
+): Boolean = terms.any { normalized.contains(" $it ") }
+
 /**
  * Mapeia um nome de loja (lowercase) para a chave em [ExcludedStoreKeys], ou `null`
  * se a loja não corresponde a nenhuma plataforma controlada (keyshops, itch.io, etc.).
  */
-private fun shopNameToStoreKey(name: String): String? = when {
-    name.contains("epic") -> ExcludedStoreKeys.EPIC
-    name.contains("gog") -> ExcludedStoreKeys.GOG
-    name.contains("ubisoft") || name.contains("uplay") -> ExcludedStoreKeys.UBISOFT
-    name.contains("ea app") || name.contains("ea store") || name.contains("origin") -> ExcludedStoreKeys.EA
-    name.contains("blizzard") || name.contains("battle.net") -> ExcludedStoreKeys.BLIZZARD
-    name.contains("microsoft") || name.contains("xbox") -> ExcludedStoreKeys.MICROSOFT
-    name.contains("rockstar") || name.contains("social club") -> ExcludedStoreKeys.ROCKSTAR
-    else -> null
+private fun shopNameToStoreKey(name: String): String? {
+    val n = normalizeForMatch(name)
+    return when {
+        hasTerm(n, "epic") -> ExcludedStoreKeys.EPIC
+        hasTerm(n, "gog") -> ExcludedStoreKeys.GOG
+        hasTerm(n, "ubisoft", "uplay") -> ExcludedStoreKeys.UBISOFT
+        hasTerm(n, "ea app", "ea store", "origin") -> ExcludedStoreKeys.EA
+        hasTerm(n, "blizzard", "battle net") -> ExcludedStoreKeys.BLIZZARD
+        hasTerm(n, "microsoft", "xbox") -> ExcludedStoreKeys.MICROSOFT
+        hasTerm(n, "rockstar", "social club") -> ExcludedStoreKeys.ROCKSTAR
+        else -> null
+    }
 }
 
 /**
@@ -60,18 +82,24 @@ private fun shopNameToStoreKey(name: String): String? = when {
  * **Importante:** "epic" é incluído aqui porque chaves Epic são revendidas por terceiros
  * (Humble Store, GMG, Fanatical) com `shop.name` da loja revendedora e `drm.name = "Epic..."`.
  * Sem este branch, o filtro vazaria deals Epic quando o usuário desativasse Epic.
+ *
+ * O casamento é por palavra inteira (ver [hasTerm]): "EA app" e "Origin" são EA, mas
+ * "Beamdog" e "Headup" não, e "Battlestate" não é Battle.net.
  */
-private fun drmTokenToStoreKey(drmToken: String): String? = when {
-    drmToken.contains("steam") -> null
-    drmToken.contains("epic") -> ExcludedStoreKeys.EPIC
-    drmToken.contains("gog") || drmToken.contains("galaxy") -> ExcludedStoreKeys.GOG
-    drmToken.contains("ubisoft") || drmToken.contains("uplay") -> ExcludedStoreKeys.UBISOFT
-    drmToken.contains("ea") || drmToken.contains("origin") -> ExcludedStoreKeys.EA
-    drmToken.contains("blizzard") || drmToken.contains("battle") -> ExcludedStoreKeys.BLIZZARD
-    drmToken.contains("xbox") || drmToken.contains("microsoft") -> ExcludedStoreKeys.MICROSOFT
-    drmToken.contains("rockstar") || drmToken.contains("social club") -> ExcludedStoreKeys.ROCKSTAR
-    drmToken.contains("drm free") || drmToken.contains("drm-free") || drmToken.contains("drmfree") -> ExcludedStoreKeys.DRM_FREE
-    else -> null
+private fun drmTokenToStoreKey(drmToken: String): String? {
+    val n = normalizeForMatch(drmToken)
+    return when {
+        hasTerm(n, "steam") -> null
+        hasTerm(n, "epic") -> ExcludedStoreKeys.EPIC
+        hasTerm(n, "gog", "galaxy") -> ExcludedStoreKeys.GOG
+        hasTerm(n, "ubisoft", "uplay") -> ExcludedStoreKeys.UBISOFT
+        hasTerm(n, "ea", "origin") -> ExcludedStoreKeys.EA
+        hasTerm(n, "blizzard", "battle") -> ExcludedStoreKeys.BLIZZARD
+        hasTerm(n, "xbox", "microsoft") -> ExcludedStoreKeys.MICROSOFT
+        hasTerm(n, "rockstar", "social club") -> ExcludedStoreKeys.ROCKSTAR
+        hasTerm(n, "drm free", "drmfree") -> ExcludedStoreKeys.DRM_FREE
+        else -> null
+    }
 }
 
 /**
