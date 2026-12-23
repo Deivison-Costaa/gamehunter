@@ -75,6 +75,7 @@ fun DealHunterNavGraph(
                 onGameClick = { gameId ->
                     navController.navigate(Screen.GameDetail.createRoute(gameId))
                 },
+                onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
             )
         }
 

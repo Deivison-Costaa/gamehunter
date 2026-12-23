@@ -52,6 +52,7 @@ import com.dealhunter.app.feature.deals.presentation.components.FilterBottomShee
 fun DealsScreen(
     modifier: Modifier = Modifier,
     onGameClick: (String) -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     viewModel: DealsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -94,7 +95,7 @@ fun DealsScreen(
         if (!uiState.isItadConfigured) {
             ApiKeyLockedState(
                 apiName = "ITAD",
-                onConfigureClick = {},
+                onConfigureClick = onNavigateToSettings,
                 modifier = modifier.fillMaxSize().padding(paddingValues),
             )
             return@Scaffold
