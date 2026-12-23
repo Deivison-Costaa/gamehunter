@@ -1364,8 +1364,9 @@ class GameRepositoryImpl
                             voucher = bestDeal.voucher?.takeIf { it.isNotBlank() },
                         )
                     }.sortedBy { it.rank }
-                    .take(limit)
 
+            // Sem take(limit): cada página da Home busca um lote contíguo de limit*5 populares
+            // (offset*5). Cortar o resultado em limit descartava os demais deals do lote para sempre.
             return enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
         }
 

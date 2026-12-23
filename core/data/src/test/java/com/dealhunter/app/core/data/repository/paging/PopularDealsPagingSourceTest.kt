@@ -118,4 +118,42 @@ class PopularDealsPagingSourceTest {
         assertNull(pagina.prevKey)
         assertNotNull(pagina.data.singleOrNull())
     }
+
+    private fun cinquenta() = (1..50).map { ItadPopularGameDto(it, "g$it", title = "g$it") }
+
+    @Test
+    fun `lote de 50 sem nenhum deal valido nao encerra a paginacao`() = runTest {
+        stub(ggKey = null)
+        coEvery { itad.getMostPopular(any(), any()) } returns cinquenta()
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns emptyList()
+
+        val pagina = source().carrega()
+
+        assertNotNull("lote vazio ainda deve apontar para o próximo lote", pagina.nextKey)
+    }
+
+    @Test
+    fun `depois de 8 lotes seguidos sem deal valido a paginacao encerra`() = runTest {
+        stub(ggKey = null)
+        coEvery { itad.getMostPopular(any(), any()) } returns cinquenta()
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns emptyList()
+
+        val setima = source().carrega(page = 6 or (6 shl 20))
+        val oitava = source().carrega(page = 7 or (7 shl 20))
+
+        assertNotNull(setima.nextKey)
+        assertNull(oitava.nextKey)
+    }
+
+    @Test
+    fun `chave de continuacao carrega o lote seguinte mesmo vindo de lotes vazios`() = runTest {
+        stub(ggKey = null)
+        coEvery { itad.getMostPopular(any(), any()) } returns cinquenta()
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns emptyList()
+        val primeira = source().carrega()
+
+        source().carrega(page = primeira.nextKey)
+
+        io.mockk.coVerify { itad.getMostPopular(offset = 50, limit = 50) }
+    }
 }

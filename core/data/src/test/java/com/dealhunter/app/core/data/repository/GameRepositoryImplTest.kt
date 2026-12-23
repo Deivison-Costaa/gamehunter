@@ -5,6 +5,11 @@ import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.network.dto.itad.ItadAmountDto
+import com.dealhunter.app.core.network.dto.itad.ItadDealItemDto
+import com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto
+import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
+import com.dealhunter.app.core.network.dto.itad.ItadShopRefDto
 import com.dealhunter.app.core.network.service.EpicFreeGamesApiService
 import com.dealhunter.app.core.network.service.FreeToGameApiService
 import com.dealhunter.app.core.network.service.GamerPowerApiService
@@ -15,7 +20,9 @@ import com.dealhunter.app.core.network.service.SteamApiService
 import com.dealhunter.app.core.network.service.SteamStoreApiService
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -26,6 +33,8 @@ import java.io.IOException
 class GameRepositoryImplTest {
     private val itad = mockk<ItadApiService>()
     private val gameDao = mockk<GameDao>(relaxed = true)
+    private val apiKeys = mockk<ApiKeyDataStore>(relaxed = true)
+    private val prefs = mockk<UserPreferencesDataStore>(relaxed = true)
 
     private fun repo() = GameRepositoryImpl(
         itadApiService = itad,
@@ -36,10 +45,10 @@ class GameRepositoryImplTest {
         f2pService = mockk<FreeToGameApiService>(),
         gamerPowerService = mockk<GamerPowerApiService>(),
         ggDealsApiService = mockk<GgDealsApiService>(),
-        apiKeyDataStore = mockk<ApiKeyDataStore>(relaxed = true),
+        apiKeyDataStore = apiKeys,
         gameDao = gameDao,
         dealDao = mockk<DealDao>(relaxed = true),
-        userPreferences = mockk<UserPreferencesDataStore>(relaxed = true),
+        userPreferences = prefs,
     )
 
     private fun entity(cachedAt: Long) = GameEntity(id = "g1", title = "Jogo em cache", coverUrl = null, cachedAt = cachedAt)
@@ -72,5 +81,35 @@ class GameRepositoryImplTest {
 
         assertEquals("Jogo em cache", jogo?.title)
         coVerify(exactly = 0) { itad.getGameInfo(any()) }
+    }
+
+    @Test
+    fun `getPopularDeals devolve todos os deals do lote para a Home nao pular itens`() = runTest {
+        val populares = (1..50).map { ItadPopularGameDto(it, "g$it", title = "g$it") }
+        val precos =
+            (1..25).map { n ->
+                ItadPriceDto(
+                    id = "g$n",
+                    deals =
+                        listOf(
+                            ItadDealItemDto(
+                                shop = ItadShopRefDto(61, "Steam"),
+                                price = ItadAmountDto(amount = 10.0, currency = "BRL"),
+                                regular = ItadAmountDto(amount = 20.0, currency = "BRL"),
+                                cut = 50,
+                            ),
+                        ),
+                )
+            }
+        every { apiKeys.getGgDealsKey() } returns flowOf(null)
+        every { prefs.getDisabledStores() } returns flowOf(emptySet())
+        coEvery { itad.getMostPopular(any(), any()) } returns populares
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns precos
+        coEvery { itad.getHistoryLow(any(), any()) } returns emptyList()
+        coEvery { gameDao.getById(any()) } returns GameEntity(id = "x", title = "x", coverUrl = "capa")
+
+        val deals = repo().getPopularDeals(limit = 10, offset = 0)
+
+        assertEquals(25, deals.size)
     }
 }

@@ -35,6 +35,20 @@ class PopularDealsPagingSource(
         private const val POPULAR_BATCH = 50
         private const val PRICES_CHUNK = 50
         private const val MAX_COVER_ENRICHMENTS = 5
+
+        // Lotes consecutivos de 50 populares sem nenhum deal válido antes de encerrar.
+        // Com filtro de loja ou desconto alto, os primeiros lotes podem vir vazios.
+        private const val MAX_EMPTY_BATCHES = 8
+
+        // Chave: página | (lotes vazios seguidos << 20), como no DealsPagingSource.
+        private fun encodeKey(
+            page: Int,
+            emptyCount: Int,
+        ) = page or (emptyCount shl 20)
+
+        private fun decodePage(key: Int) = key and 0xFFFFF
+
+        private fun decodeEmptyCount(key: Int) = (key ushr 20) and 0xF
     }
 
     private var prefsLoaded = false
@@ -51,16 +65,17 @@ class PopularDealsPagingSource(
     }
 
     override fun getRefreshKey(state: PagingState<Int, Deal>): Int? = state.anchorPosition?.let { anchor ->
-        state.closestPageToPosition(anchor)?.prevKey?.plus(1)
-            ?: state
-                .closestPageToPosition(anchor)
-                ?.nextKey
-                ?.minus(1)
-                ?.coerceAtLeast(0)
+        val pagina = state.closestPageToPosition(anchor)
+        val atual =
+            pagina?.prevKey?.let { decodePage(it) + 1 }
+                ?: pagina?.nextKey?.let { (decodePage(it) - 1).coerceAtLeast(0) }
+        atual?.let { encodeKey(it, 0) }
     }
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Deal> {
-        val page = params.key ?: 0
+        val key = params.key ?: 0
+        val page = decodePage(key)
+        val emptyCount = decodeEmptyCount(key)
         val popularOffset = page * POPULAR_BATCH
         return try {
             ensurePrefsLoaded()
@@ -194,10 +209,14 @@ class PopularDealsPagingSource(
             var enriched = enrichWithVoucherAtl(enrichWithKeyshop(withCovers, substituteStore = keyshopAllowedByFilter))
             if (keyshopOnly) enriched = enriched.filter { it.storeName == "Keyshop" }
 
+            val newEmptyCount = if (enriched.isEmpty()) emptyCount + 1 else 0
+
+            val acabou = popular.size < POPULAR_BATCH || newEmptyCount >= MAX_EMPTY_BATCHES
+
             LoadResult.Page(
                 data = enriched,
-                prevKey = if (page == 0) null else page - 1,
-                nextKey = if (popular.size < POPULAR_BATCH || enriched.isEmpty()) null else page + 1,
+                prevKey = if (page == 0) null else encodeKey(page - 1, 0),
+                nextKey = if (acabou) null else encodeKey(page + 1, newEmptyCount),
             )
         } catch (e: Exception) {
             Timber.e(e, "PopularDealsPagingSource error at page=$page")
