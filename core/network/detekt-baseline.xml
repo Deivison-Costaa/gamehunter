@@ -7,5 +7,7 @@
     <ID>LoopWithTooManyJumpStatements:HltbEndpointResolver.kt$HltbEndpointResolver$for</ID>
     <ID>MaxLineLength:SteamSchemaForGameDto.kt$SteamGlobalAchievementPercentsResponseDto$@SerialName("achievementpercentages") val achievementPercentages: SteamAchievementPercentagesWrapper = SteamAchievementPercentagesWrapper()</ID>
     <ID>ReturnCount:IgdbTokenAuthenticator.kt$IgdbTokenAuthenticator$override fun authenticate( route: Route?, response: Response, ): Request?</ID>
+    <ID>TooGenericExceptionCaught:HltbEndpointResolver.kt$HltbEndpointResolver$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:NetworkResult.kt$e: Throwable</ID>
   </CurrentIssues>
 </SmellBaseline>

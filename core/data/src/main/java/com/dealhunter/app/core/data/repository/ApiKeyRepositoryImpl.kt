@@ -136,7 +136,7 @@ class ApiKeyRepositoryImpl
             KeyCheck.VALID
         } catch (e: CancellationException) {
             throw e
-        } catch (e: InvalidKeyException) {
+        } catch (ignored: InvalidKeyException) {
             KeyCheck.INVALID
         } catch (e: HttpException) {
             Timber.w(e, "Validação da chave %s: HTTP %d", nome, e.code())

@@ -101,7 +101,7 @@ object ItadMapper {
         return try {
             val hex = colorHex.trimStart('#')
             java.lang.Long.parseLong(hex, 16) or 0xFF000000L
-        } catch (e: Exception) {
+        } catch (ignored: NumberFormatException) {
             0xFF00E5C8L
         }
     }

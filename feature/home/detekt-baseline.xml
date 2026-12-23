@@ -3,5 +3,6 @@
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
     <ID>LongMethod:HeroCarousel.kt$@Composable private fun HeroCard( deal: Deal, onClick: () -&gt; Unit, )</ID>
+    <ID>TooGenericExceptionCaught:HomeViewModel.kt$HomeViewModel$e: Exception</ID>
   </CurrentIssues>
 </SmellBaseline>

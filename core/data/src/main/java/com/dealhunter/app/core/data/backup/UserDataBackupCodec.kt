@@ -61,9 +61,9 @@ object UserDataBackupCodec {
             try {
                 json.decodeFromString(UserDataBackup.serializer(), text)
             } catch (e: SerializationException) {
-                throw InvalidBackupException(NOT_A_BACKUP)
+                throw InvalidBackupException(NOT_A_BACKUP, e)
             } catch (e: IllegalArgumentException) {
-                throw InvalidBackupException(NOT_A_BACKUP)
+                throw InvalidBackupException(NOT_A_BACKUP, e)
             }
         validate(backup)
         return backup

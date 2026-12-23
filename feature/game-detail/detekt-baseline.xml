@@ -16,6 +16,7 @@
     <ID>LongParameterList:GameDetailViewModel.kt$GameDetailViewModel$( savedStateHandle: SavedStateHandle, private val gameRepository: GameRepository, private val myListRepository: MyListRepository, private val userPreferences: UserPreferencesDataStore, private val hltbRepository: HltbRepository, private val protonDbRepository: ProtonDbRepository, private val twitchRepository: TwitchRepository, private val steamPlayersRepository: SteamPlayersRepository, )</ID>
     <ID>MaxLineLength:AchievementsBottomSheet.kt$text = "Mostrando ${highlight.highlighted.size} de ${highlight.total} conquistas. Verifique sua conexão e tente novamente."</ID>
     <ID>MaxLineLength:CategoryChip.kt$private fun categoryIcon(category: SteamCategory): ImageVector?</ID>
+    <ID>TooGenericExceptionCaught:GameDetailViewModel.kt$GameDetailViewModel$e: Exception</ID>
     <ID>UnusedParameter:GameDetailScreen.kt$isSaved: Boolean = false</ID>
   </CurrentIssues>
 </SmellBaseline>

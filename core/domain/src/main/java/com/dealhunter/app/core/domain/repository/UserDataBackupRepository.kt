@@ -10,7 +10,8 @@ data class BackupImportResult(
 /** Arquivo ilegível, corrompido ou de uma versão que este app não entende. */
 class InvalidBackupException(
     message: String,
-) : Exception(message)
+    cause: Throwable? = null,
+) : Exception(message, cause)
 
 /**
  * Exportação e importação dos dados do usuário (Minha Lista, notas e alertas de preço) num arquivo
