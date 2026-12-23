@@ -145,9 +145,6 @@ flowchart TB
         F_MYLIST[":feature:my-list"]
         F_FREE[":feature:free-games"]
         F_SETTINGS[":feature:settings"]
-        F_WL[":feature:wishlist"]
-        F_COL[":feature:collection"]
-        F_STORES[":feature:stores"]
         F_MV[":feature:media-viewer"]
     end
 
@@ -159,13 +156,13 @@ flowchart TB
         C_NOTIF[":core:notifications"]
     end
 
-    APP --> F_HOME & F_SEARCH & F_DEALS & F_DETAIL & F_MYLIST & F_FREE & F_SETTINGS & F_WL & F_COL & F_STORES & F_MV
+    APP --> F_HOME & F_SEARCH & F_DEALS & F_DETAIL & F_MYLIST & F_FREE & F_SETTINGS & F_MV
     APP --> C_NOTIF
     APP --> C_UI
 
-    F_HOME & F_SEARCH & F_DEALS & F_DETAIL & F_MYLIST & F_FREE & F_SETTINGS & F_WL & F_COL & F_STORES & F_MV --> C_DOMAIN
+    F_HOME & F_SEARCH & F_DEALS & F_DETAIL & F_MYLIST & F_FREE & F_SETTINGS & F_MV --> C_DOMAIN
     F_HOME & F_SEARCH & F_DEALS & F_DETAIL & F_MYLIST & F_FREE & F_SETTINGS --> C_DATA
-    F_HOME & F_SEARCH & F_DEALS & F_DETAIL & F_MYLIST & F_FREE & F_SETTINGS & F_WL & F_COL & F_STORES & F_MV --> C_UI
+    F_HOME & F_SEARCH & F_DEALS & F_DETAIL & F_MYLIST & F_FREE & F_SETTINGS & F_MV --> C_UI
 
     C_DATA --> C_DOMAIN & C_NETWORK
     C_NETWORK --> C_DOMAIN
@@ -197,8 +194,6 @@ flowchart LR
 
     W --> N[PriceAlertNotifier]
     N --> PUSH[🔔 Push Notification]
-    N --> EMAIL[📧 E-mail SMTP]
-    N --> WPP[💬 WhatsApp Intent]
 ```
 
 ---

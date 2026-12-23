@@ -50,9 +50,6 @@
 |---|---|---|---|
 | Configurações | `settings` | `SettingsScreen` | ✅ Funcional |
 | Calendário de Promoções | `events` | `EventsScreen` | ✅ Funcional (v1.10.0 — C.12 PR1) |
-| Wishlist | `wishlist` | `WishlistScreen` | ⚠️ Placeholder |
-| Coleção | `collection` | `CollectionScreen` | ⚠️ Placeholder |
-| Lojas | `stores` | `StoresScreen` | ⚠️ Placeholder |
 
 ---
 
@@ -82,18 +79,10 @@ graph TD
     M --> SET
     SET --> H
 
-    H --> WL[Wishlist]
-    H --> COL[Collection]
-    H --> ST[Stores]
     H --> EV[Events Calendar]
-    ST --> D
 
-    style WL fill:#ffeecc
-    style COL fill:#ffeecc
-    style ST fill:#ffeecc
 ```
 
-> Telas em amarelo (Wishlist, Collection, Stores) são placeholders nesta versão.
 
 **Comportamento da BottomNavBar:**
 

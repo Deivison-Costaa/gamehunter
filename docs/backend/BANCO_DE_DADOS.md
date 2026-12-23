@@ -2,10 +2,10 @@
 
 **SGBD:** SQLite via Room 2.6.1  
 **Arquivo do banco:** `dealhunter.db` (diretório privado do app)  
-**Versão atual:** 20  
+**Versão atual:** 23  
 **exportSchema:** `true` — JSONs em `core/data/schemas/`  
 **FK constraints:** habilitados via `PRAGMA foreign_keys=ON` em `RoomDatabase.Callback.onOpen`  
-**Última atualização:** 13/05/2026
+**Última atualização:** 23/12/2026
 
 ---
 
@@ -51,22 +51,6 @@ erDiagram
         long cachedAt
     }
 
-    deals {
-        string id PK
-        string gameId FK
-        float salePrice
-        float normalPrice
-        float savings
-        string storeName
-        string storeId
-        string dealUrl
-        boolean isATL
-        boolean isFree
-        boolean isHot
-        string currency
-        string voucher
-    }
-
     saved_games {
         string id PK
         string gameId
@@ -80,27 +64,6 @@ erDiagram
         float keyshopPrice
         string keyshopCurrency
         boolean ignoreKeyshopFromBestPrice
-    }
-
-    wishlist {
-        string id PK
-        string gameId
-        string title
-        float targetPrice
-        float currentPrice
-        float regularPrice
-        string alertChannels
-        long addedAt
-        long lastAlertAt
-        boolean isActive
-    }
-
-    price_history {
-        long id PK
-        string gameId FK
-        string storeId
-        float price
-        long recordedAt
     }
 
     price_alerts {
@@ -126,14 +89,6 @@ erDiagram
         string dealUrl
     }
 
-    search_history {
-        long id PK
-        string query
-        long searchedAt
-    }
-
-    games ||--o{ deals : "tem"
-    games ||--o{ price_history : "tem"
     games ||--|| price_alerts : "tem"
 ```
 
@@ -170,28 +125,6 @@ erDiagram
 
 ---
 
-### `deals`
-
-**Descrição:** Ofertas de jogos por loja. Populada pelo `DealsPagingSource` via `GET /deals/v2`. Limpa periodicamente (`deleteOlderThan`).
-
-| Coluna | Tipo | Nulo | Descrição |
-|---|---|---|---|
-| `id` | `TEXT` | Não | ID composto (gameId + storeId) (PK) |
-| `gameId` | `TEXT` | Não | ITAD UUID do jogo (FK → games) |
-| `salePrice` | `REAL` | Não | Preço atual com desconto |
-| `normalPrice` | `REAL` | Não | Preço regular sem desconto |
-| `savings` | `REAL` | Não | Percentual de desconto (0–100) |
-| `storeName` | `TEXT` | Não | Nome da loja (ex: "Steam", "GOG") |
-| `storeId` | `TEXT` | Não | ID interno da loja no ITAD |
-| `dealUrl` | `TEXT` | Sim | URL direta para a oferta |
-| `isATL` | `INTEGER` | Não | 1 se é o menor preço histórico de todos os tempos |
-| `isFree` | `INTEGER` | Não | 1 se é gratuito |
-| `isHot` | `INTEGER` | Não | 1 se flag == "N" (novo mínimo histórico) |
-| `currency` | `TEXT` | Sim | Código da moeda (ex: "BRL") |
-| `voucher` | `TEXT` | Sim | Código de cupom, se aplicável |
-
----
-
 ### `saved_games`
 
 **Descrição:** Jogos salvos pelo usuário em "Minha Lista". Contém snapshot de preços no momento do salvamento para consulta offline.
@@ -216,39 +149,6 @@ erDiagram
 | `keyshopCurrency` | `TEXT` | Sim | Código da moeda do preço keyshop (ex: `"BRL"`) |
 | `keyshopUpdatedAt` | `INTEGER` | Não | Epoch millis da última consulta do preço keyshop (0 = nunca); o alerta só usa keyshop com até 24h |
 | `ignoreKeyshopFromBestPrice` | `INTEGER` | Não | `1` se o usuário optou por não usar preço keyshop como destaque nos cards |
-
----
-
-### `wishlist`
-
-**Descrição:** Lista de desejos com configuração de alertas de preço por jogo.
-
-| Coluna | Tipo | Nulo | Descrição |
-|---|---|---|---|
-| `id` | `TEXT` | Não | UUID gerado localmente (PK) |
-| `gameId` | `TEXT` | Não | ITAD UUID do jogo |
-| `title` | `TEXT` | Não | Nome do jogo |
-| `targetPrice` | `REAL` | Sim | Preço-alvo para alertar |
-| `currentPrice` | `REAL` | Sim | Preço atual (atualizado pelo Worker) |
-| `regularPrice` | `REAL` | Sim | Preço sem desconto |
-| `alertChannels` | `TEXT` | Sim | JSON de `List<AlertChannel>` (PUSH/EMAIL/WHATSAPP) |
-| `addedAt` | `INTEGER` | Não | Epoch ms |
-| `lastAlertAt` | `INTEGER` | Sim | Epoch ms do último alerta enviado |
-| `isActive` | `INTEGER` | Não | 1 se o alerta está ativo |
-
----
-
-### `price_history`
-
-**Descrição:** Histórico de preços por jogo e loja. Usado para o gráfico de histórico na tela de detalhe.
-
-| Coluna | Tipo | Nulo | Descrição |
-|---|---|---|---|
-| `id` | `INTEGER` | Não | Autoincrement (PK) |
-| `gameId` | `TEXT` | Não | ITAD UUID do jogo (FK → games) |
-| `storeId` | `TEXT` | Não | ID da loja |
-| `price` | `REAL` | Não | Preço registrado |
-| `recordedAt` | `INTEGER` | Não | Epoch ms do registro |
 
 ---
 
@@ -284,18 +184,6 @@ erDiagram
 | `threshold` | `REAL` | Sim | Limiar configurado |
 | `discount` | `REAL` | Sim | Desconto no momento |
 | `dealUrl` | `TEXT` | Sim | URL da oferta |
-
----
-
-### `search_history`
-
-**Descrição:** Histórico de buscas do usuário exibido na tela de Search.
-
-| Coluna | Tipo | Nulo | Descrição |
-|---|---|---|---|
-| `id` | `INTEGER` | Não | Autoincrement (PK) |
-| `query` | `TEXT` | Não | Texto buscado |
-| `searchedAt` | `INTEGER` | Não | Epoch ms |
 
 ---
 
@@ -335,10 +223,7 @@ Room cria índices automaticamente para PKs. Índices adicionais relevantes:
 | Tabela | Colunas indexadas | Justificativa |
 |---|---|---|
 | `games` | `cachedAt` | Limpeza de cache por TTL (`deleteCachedBefore`) |
-| `deals` | `gameId` | Joins frequentes com outros dados do jogo |
-| `price_history` | `gameId` | Consulta de histórico por jogo |
 | `saved_games` | `savedAt` | Ordenação da lista por data de salvamento |
-| `wishlist` | `isActive` | Filtro de alertas ativos no Worker |
 | `alert_log` | `gameId`, `sentAt` | Dedup de alertas (janela 22h por jogo) |
 
 ---
@@ -356,7 +241,6 @@ Room cria índices automaticamente para PKs. Índices adicionais relevantes:
 |---|---|---|
 | v1-v3 → qualquer | — | Wipe destrutivo (instalações muito antigas sem migrations rastreáveis) |
 | v4 → v5 | 2026-04-18 | `saved_games`: adição das colunas `keyshopPrice REAL` e `keyshopCurrency TEXT` (preços de keyshops GG.deals) |
-| v21 → v22 | 2026-12-23 | `saved_games`: adição de `keyshopUpdatedAt INTEGER NOT NULL DEFAULT 0` |
 | v5 → v6 | 2026-04-18 | `saved_games`: adição da coluna `ignoreKeyshopFromBestPrice INTEGER NOT NULL DEFAULT 0` (opt-out de keyshop por jogo) |
 | v6 → v7 | 2026-04-27 | `hltb_cache`: criação da tabela (cache de tempos do HowLongToBeat). PK = `queryNorm`. Tabelas existentes intactas |
 | v7 → v8 | 2026-04-28 | `event_calendar_cache`: criação da tabela (cache do JSON do calendário de promoções). PK = `cacheKey`. TTL 24h. Tabelas existentes intactas |
@@ -372,12 +256,15 @@ Room cria índices automaticamente para PKs. Índices adicionais relevantes:
 | v17 → v18 | 2026-05-13 | `games`: `UPDATE games SET description = ''` — re-fetch como HTML cru para permitir renderização de imagens no "Sobre o jogo" |
 | v18 → v19 | 2026-05-13 | `games`: `UPDATE games SET description = '' WHERE steamAppId IS NOT NULL` — corrige description corrompida por `fetchSteamMedia` que stripava HTML |
 | v19 → v20 | 2026-05-13 | `games`: adiciona `minimumRequirements TEXT`, `recommendedRequirements TEXT`; `UPDATE games SET cachedAt = 0 WHERE steamAppId IS NOT NULL` para popular novos campos |
+| v20 → v21 | 2026-05-14 | `games`: adiciona `steamCategories TEXT`, `achievementsTotal INTEGER`, `achievementsHighlighted TEXT`; `UPDATE games SET cachedAt = 0 WHERE steamAppId IS NOT NULL` |
+| v21 → v22 | 2026-12-23 | `saved_games`: adição de `keyshopUpdatedAt INTEGER NOT NULL DEFAULT 0` |
+| v22 → v23 | 2026-12-23 | Descarta as tabelas sem leitura nem escrita: `DROP TABLE IF EXISTS deals`, `wishlist`, `search_history`, `price_history` (revisão geral, QLD-005). `saved_games` e `price_alerts` ficam intactas; testado em `MigrationChainTest` |
 
 ---
 
 ## Convenções Adotadas
 
-- Nomes de tabelas: `snake_case`, singular — ex: `saved_games`, `price_history`
+- Nomes de tabelas: `snake_case` — ex: `saved_games`, `price_alerts`
 - Entidades Kotlin: `PascalCase` + sufixo `Entity` — ex: `GameEntity`, `DealEntity`
 - Chave primária: sempre `id` (TEXT para UUIDs externos, INTEGER AUTOINCREMENT para logs)
 - Soft delete: não utilizado — registros são deletados fisicamente
@@ -397,32 +284,12 @@ Room cria índices automaticamente para PKs. Índices adicionais relevantes:
 fun getAll(): Flow<List<SavedGameEntity>>
 ```
 
-### Alertas ativos para verificação no Worker
+### Alertas de preço por jogo (Worker)
 
 ```kotlin
-// WishlistDao
-@Query("SELECT * FROM wishlist WHERE isActive = 1")
-suspend fun getActiveAlerts(): List<WishlistEntity>
-```
-
-### Deals paginados com filtro de desconto mínimo
-
-```kotlin
-// DealDao
-@Query("""
-    SELECT * FROM deals 
-    WHERE savings >= :minDiscount
-    ORDER BY savings DESC
-""")
-fun getAllPaged(minDiscount: Float): PagingSource<Int, DealEntity>
-```
-
-### Limpar histórico de preços antigo (> 90 dias)
-
-```kotlin
-// PriceHistoryDao
-@Query("DELETE FROM price_history WHERE recordedAt < :cutoff")
-suspend fun deleteOlderThan(cutoff: Long)
+// PriceAlertDao
+@Query("SELECT * FROM price_alerts")
+suspend fun getAllOnce(): List<PriceAlertEntity>
 ```
 
 ### Log de alertas por jogo nas últimas 22 horas (dedup)

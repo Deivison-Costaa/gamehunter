@@ -25,12 +25,11 @@ Aplicativo Android para rastreamento de preços de jogos, ofertas históricas, j
 - **Bundles ativos** — lista bundles que contêm o jogo com data de expiração
 - **Jogos grátis** — Epic Games Store (semanal), GamerPower giveaways e Free-to-Play
 - **Avaliações** — Steam (barra de progresso colorida) + OpenCritic (tier badge)
-- **Lista** — salva jogos localmente com snapshot de preços, ordenação configurável e alertas de preço (global ou por jogo) com notificação push, e-mail (SMTP) ou WhatsApp
+- **Lista** — salva jogos localmente com snapshot de preços, ordenação configurável e alertas de preço (global ou por jogo) com notificação push
 - **Busca** — pesquisa paginada no catálogo ITAD com histórico persistido
 - **Vouchers** — exibe cupons disponíveis em cada loja
 - **Pull-to-refresh** em todas as telas principais
 
-> **Telas em construção:** Wishlist, Collection e Stores existem como entradas de menu, porém estão como placeholders nesta versão (`v1.8.0`). Veja o roadmap em [`docs/ROADMAP.md`](./docs/ROADMAP.md).
 
 ---
 
@@ -88,9 +87,6 @@ GameHunter/
     ├── game-detail/            # Detalhes do jogo (preços, gráficos, reviews)
     ├── free-games/             # Jogos grátis (Epic, GamerPower, F2P)
     ├── my-list/                # Jogos salvos localmente (com alertas de preço)
-    ├── wishlist/               # Wishlist [PLACEHOLDER — ver ROADMAP]
-    ├── collection/             # Coleção pessoal [PLACEHOLDER — ver ROADMAP]
-    ├── stores/                 # Lista de lojas suportadas [PLACEHOLDER — ver ROADMAP]
     ├── settings/               # Configurações e chaves de API
     └── media-viewer/           # Visualizador fullscreen de imagens/vídeos
 ```

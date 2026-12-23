@@ -210,7 +210,6 @@ Todo `XxxScreen.kt` deve cobrir 4 estados via `UiState<T>`:
 
 - **`StaggeredAnimation`** — animação escalonada de entrada para listas (cada item aparece com 50ms de delay sobre o anterior)
 - **Coil crossfade** — 300ms automático em `AsyncImage`
-- **Lottie** — usado em telas de "loading rico" (Lottie Compose 6.6.2 está em deps)
 - **Compose default** — `animateContentSize()`, `AnimatedVisibility`, transições padrão Material 3
 
 ---

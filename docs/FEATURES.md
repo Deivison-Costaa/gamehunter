@@ -22,7 +22,7 @@
 | Persona | Necessidade primária | Telas mais usadas |
 |---|---|---|
 | **Caçador de promoções** | Ver melhores descontos do dia, comparar lojas | Home, Deals, Game Detail |
-| **Wishlister** | Acompanhar jogos específicos e ser avisado de queda de preço | My List, Settings (notificações) |
+| **Caçador de promoção** | Acompanhar jogos específicos e ser avisado de queda de preço | My List, Settings (notificações) |
 | **Free-game collector** | Não perder nenhum jogo grátis (Epic, GOG, GamerPower) | Free Games |
 | **Pesquisador de catálogo** | Descobrir histórico de preço e all-time low antes de comprar | Search, Game Detail |
 
@@ -59,7 +59,6 @@
 | Feature | Status | Origem dos dados |
 |---|---|---|
 | Busca por título com debounce | ✅ | ITAD `games/search/v1` |
-| Histórico de buscas persistido | ✅ | Tabela `search_history` |
 | Limpar campo (botão X) | ✅ | UI |
 | Estados: vazio, loading, erro, resultados | ✅ | `UiState<List<Game>>` |
 | Toque no resultado abre detalhe | ✅ | Navegação `game/{gameId}` |
@@ -135,7 +134,6 @@
 | Tipos de alerta: percentual (%) ou preço máximo (R$) | ✅ | Enum `AlertType` |
 | Filtrar lojas no alerta (ou "todas") | ✅ | Coluna `storeIds` |
 | Notificação push quando alerta dispara — respeita toggle keyshop global e por jogo | ✅ / fix v1.23.2 | `PriceAlertNotifier`; `PriceAlertWorker` aplica `keyshopEnabled` + `ignoreKeyshopFromBestPrice` antes de avaliar preços |
-| E-mail (SMTP via JavaMail) | ✅ | `PriceAlertNotifier` |
 | WhatsApp (intent compartilhado) | ✅ | `PriceAlertNotifier` |
 | Dedup de alertas (janela de 22h por jogo) | ✅ | Tabela `alert_log` |
 | Toggle Grid ↔ Lista (FAB) | ✅ | DataStore `view_mode` |
@@ -196,7 +194,6 @@
 
 | Feature | Estado atual | Justificativa | Ação no roadmap |
 |---|---|---|---|
-| **Wishlist independente** | Tela placeholder (`WishlistScreen.kt` só mostra `Text("Wishlist")`) | Funcionalidade de "lista com alertas" foi consolidada em **My List**; Wishlist está reservada para integração futura com Steam Wishlist | Trilha A do [ROADMAP](./ROADMAP.md) |
 | **Collection** | Tela placeholder | Reservada para importar jogos possuídos via Steam Web API (`GetOwnedGames`) | Trilha A do ROADMAP |
 | **Stores (lista de lojas dedicada)** | Tela placeholder | Filtro por loja já existe dentro de Deals; tela dedicada está reservada para listagem completa com cupons ativos | Trilha A do ROADMAP |
 | **Light mode** | `lightColorScheme` definido mas nunca aplicado | Decisão de produto: foco em dark | Trilha C do ROADMAP |

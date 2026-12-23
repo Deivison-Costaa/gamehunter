@@ -50,16 +50,16 @@ Os 4 itens com melhor relação esforço/impacto — comece por eles:
 
 ## Trilha A — Completar Telas Placeholder
 
-> Hoje `Wishlist` e `Collection` são `Text("...")` centralizados. Concluir essa trilha encerra a maior fonte de "promessa não cumprida" do app.
+> Na v1.25.22 as telas placeholder `Wishlist`, `Collection` e `Stores` foram **removidas** (junto com as tabelas `wishlist`, `deals`, `search_history` e `price_history`, migração 22→23). O que está abaixo, se vier, nasce do zero.
 >
 > **Nota:** A.1 (Stores funcional) foi descartada após avaliação — ver [Anti-Roadmap](#anti-roadmap-descartados).
 
 ### A.2 — Wishlist com sync Steam 🟡
 
-**Estado:** Placeholder
+**Estado:** Não existe (a tela vazia e a tabela `wishlist` foram removidas na v1.25.22)
 
 **O que fazer:**
-1. Implementar wishlist local (já há tabela `wishlist` mas usada só pelo Worker)
+1. Implementar wishlist local (hoje a lista com alertas é a Minha Lista)
 2. Adicionar botão "Importar Steam Wishlist" — usuário cola Steam ID
 3. Fazer parsing de `https://store.steampowered.com/wishlist/profiles/{steamid}/wishlistdata/`
 4. Reaproveitar `PriceAlertScheduler` para alertas
@@ -596,6 +596,8 @@ Variantes: sem ATL → some a linha do 🔥; sem desconto → mensagem neutra `�
 ---
 
 ### D.14 — Backup/Export manual (formato `.gh`) 🟡
+
+> **Atendido em parte na v1.25.21:** Configurações → "Backup dos seus dados" exporta e importa Minha Lista, notas, tags e alertas num JSON versionado (`"app": "gamehunter"`, `"version": 1`) pelo seletor de arquivos. **Não** leva chaves de API nem preferências (decisão da revisão: segredo fora do arquivo). Importar só adiciona.
 
 **O que:** Botão em Settings: "Exportar dados" → gera arquivo `meu-backup.gh` (JSON estruturado com extensão própria) que o usuário salva no Drive/Files. Também: botão "Importar de `.gh`" que lê o arquivo e restaura tudo. Cuida dos casos de troca de dispositivo sem backup automático.
 

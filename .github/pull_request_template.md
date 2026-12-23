@@ -23,6 +23,7 @@ Closes: #<issue>
 - [ ] Atualizei `docs/CHANGELOG.md` com a mudança
 - [ ] Marquei item correspondente no `docs/ROADMAP.md` como ✅ (se aplicável)
 - [ ] Atualizei outros docs em `docs/` afetados (`FEATURES.md`, `TELAS_E_FLUXOS.md`, etc.)
+- [ ] Docs atualizadas junto com o código: `CLAUDE.md` (módulos, versão do banco, convenções), `BANCO_DE_DADOS.md` se mexeu em tabela/migração, e um ADR em `docs/adr/` se a decisão é estrutural
 - [ ] Bumpei `versionCode` e `versionName` em `app/build.gradle.kts` conforme [WORKFLOW.md](../docs/WORKFLOW.md#estágio-8--versionamento)
 - [ ] Mensagem de commit segue [Conventional Commits](https://www.conventionalcommits.org/)
 - [ ] Considerei acessibilidade (ver `docs/design/ACESSIBILIDADE.md`)

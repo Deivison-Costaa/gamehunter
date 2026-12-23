@@ -1,9 +1,9 @@
 # GameHunter
 
-> App Android para monitoramento de preços de jogos PC. Agrega ofertas de múltiplas lojas (Steam, GOG, Humble, Nuuvem, etc.) via API do IsThereAnyDeal, com alertas de preço, lista pessoal, wishlist e descoberta de jogos gratuitos.
+> App Android para monitoramento de preços de jogos PC. Agrega ofertas de múltiplas lojas (Steam, GOG, Humble, Nuuvem, etc.) via API do IsThereAnyDeal, com alertas de preço e lista pessoal e descoberta de jogos gratuitos.
 
 **Desenvolvido por:** Giancarlo Cavalcante e Deivison Costa  
-**Versão atual:** `v1.25.4`  
+**Versão atual:** `v1.25.22`  
 **Status:** `Em desenvolvimento`
 
 ---
@@ -30,7 +30,7 @@ O GameHunter é um aplicativo Android nativo que permite ao usuário acompanhar 
 - Tela de detalhe: preços por loja, ATL, histórico de preços, DLCs, bundles, assinaturas
 - Deals paginados com filtros (lojas, desconto mínimo)
 - Lista pessoal com snapshots de preço offline
-- Wishlist com alertas automáticos de preço (push, email, WhatsApp)
+- Alertas de preço por jogo ou globais (notificação push) e backup dos dados em JSON
 - Jogos gratuitos e giveaways (Epic, FreeToGame, GamerPower)
 
 **Integrações externas:** ITAD, RAWG, IGDB/Twitch, Steam Store/API, OpenCritic, Epic Games Store, FreeToGame, GamerPower, GG.deals (keyshops — opcional).
@@ -56,7 +56,6 @@ O GameHunter é um aplicativo Android nativo que permite ao usuário acompanhar 
 | Background | WorkManager + AlarmManager | 2.10.0 |
 | Preferências | DataStore Preferences | 1.1.2 |
 | Criptografia | Security Crypto (AES-256) | 1.1.0-alpha06 |
-| Animações | Lottie | 6.6.2 |
 | SDK mínimo | Android 8.0 (Oreo) | API 26 |
 | SDK alvo | Android 15 | API 35 |
 
@@ -115,9 +114,6 @@ gamehunter/
     ├── game-detail/        # Detalhe: preços, ATL, DLCs, bundles, mídia
     ├── my-list/            # Lista pessoal de jogos salvos
     ├── free-games/         # Jogos gratuitos e giveaways
-    ├── wishlist/           # Lista de desejos com alertas
-    ├── collection/         # Coleção do usuário
-    ├── stores/             # Listagem de lojas
     ├── settings/           # Chaves de API e configurações de notificação
     └── media-viewer/       # Visualizador de screenshots e trailers
 ```
@@ -136,9 +132,6 @@ gamehunter/
 | `:feature:game-detail` | Tela completa: preços/loja, ATL, histórico, DLCs, bundles, mídia, assinaturas |
 | `:feature:my-list` | Jogos salvos com snapshot de preço offline |
 | `:feature:free-games` | Jogos gratuitos Epic + F2P + giveaways |
-| `:feature:wishlist` | Lista de desejos com alertas de preço configuráveis |
-| `:feature:collection` | Coleção pessoal do usuário |
-| `:feature:stores` | Listagem e detalhes das lojas disponíveis |
 | `:feature:settings` | Gerenciamento de API keys, notificações, preferências |
 | `:feature:media-viewer` | Visualizador fullscreen de screenshots e trailers ExoPlayer |
 | `:feature:events` | Calendário de eventos sazonais da Steam (Major Sales, Next Fest, themed fests) |

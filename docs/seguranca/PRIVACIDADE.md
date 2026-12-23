@@ -44,10 +44,8 @@
 | **Crashes** | Stack traces | ❌ Não enviado. Fica em `files/diagnostics/crash_log.txt` (até 5 entradas); só sai do aparelho se o usuário tocar em "compartilhar" | Local (arquivo) |
 | **Chaves de API** | ITAD/Steam/RAWG/etc. | ✅ Inseridas pelo usuário | Local (`EncryptedSharedPreferences`, AES-256) |
 | **Lista de jogos salvos** | Títulos, snapshots de preço | ✅ Salvas pelo usuário | Local (Room DB) |
-| **Wishlist** | Jogos com alerta | ✅ Salvas pelo usuário | Local (Room DB) |
-| **Histórico de buscas** | Queries digitadas | ✅ Para autocompletar | Local (Room DB) |
 | **Configurações** | Modo de notificação, horário, locale | ✅ | Local (DataStore) |
-| **E-mail SMTP (opcional)** | Endereço para enviar alertas | ⚠️ Apenas se o usuário ativar | Local (DataStore criptografada) |
+| **Backup (opcional)** | Arquivo JSON com Minha Lista, notas e alertas, criado só quando o usuário toca em Exportar | ⚠️ Só se o usuário exportar | Onde o usuário salvar (seletor de arquivos); sem chaves de API |
 
 ---
 
@@ -140,7 +138,7 @@ Todo armazenamento é no diretório privado do app, inacessível por outros apps
 |---|---|---|
 | Room DB (`dealhunter.db`) | Jogos salvos (com preços e keyshop), alertas por jogo, histórico de buscas, histórico de preços, log de alertas enviados, cache de jogos e ofertas | ❌ (mas em sandbox privado) |
 | `EncryptedSharedPreferences` (`dealhunter_api_keys`) | Chaves de API (ITAD, RAWG, GG.deals), Client-ID/secret/token IGDB | ✅ AES-256-GCM. Se o armazenamento seguro não abrir, as chaves ficam **só em memória** na sessão (nunca em texto puro) |
-| DataStore `notification_config` | Horário e modo dos alertas, canais; **campos SMTP/e-mail/WhatsApp existem no código mas a funcionalidade não está ativa na interface** | ❌ |
+| DataStore `notification_config` | Horário e modo dos alertas, canais; **a configuração de e-mail/WhatsApp (nunca teve interface) foi removida na v1.25.22 e as chaves antigas, inclusive a senha SMTP, são apagadas no início do app** | ❌ |
 | DataStore `user_preferences`, `price_alert_config`, `alert_run_status` | Preferências (tema, moeda, lojas desativadas, opt-ins), alerta global, status da última verificação | ❌ |
 | `files/diagnostics/crash_log.txt` | Últimas falhas do app (modelo do aparelho, versão do Android e do app, stack trace) | ❌ |
 | Cache de imagens (Coil) | Capas, screenshots | ❌ |
@@ -159,7 +157,7 @@ Todo armazenamento é no diretório privado do app, inacessível por outros apps
 
 | Direito (LGPD/GDPR) | Como exercer |
 |---|---|
-| Acesso aos dados | Os dados estão no app — em telas como My List, Wishlist, Settings |
+| Acesso aos dados | Os dados estão no app — em telas como My List e Settings |
 | Correção | Editar/remover qualquer entrada diretamente no app |
 | Exclusão | Desinstalar, "Limpar dados" do Android, ou remover jogos/alertas diretamente no app. "Limpar cache" apaga caches e histórico de buscas, **não** os jogos salvos, os alertas nem o log de avisos enviados |
 | Portabilidade | Sem backup automático dos dados do usuário hoje; exportar/importar JSON está previsto (revisão geral, passo 7.9) |
@@ -182,7 +180,7 @@ Quando submeter o app à Play Console, preencher a seção **Data Safety** com:
 **Resposta:** Yes (uninstall + clear data, conforme política Android)
 
 ### Justificativa
-"GameHunter does not collect, transmit, or share any user data with the developer or any third party. All data (game lists, wishlists, search history, API keys, alert configurations) is stored exclusively on the user's device. The app communicates directly with public game-related APIs (IsThereAnyDeal, Steam, Epic Games, etc.) on behalf of the user; these third-party services receive only the user's IP address and the user-provided API key (if applicable), as part of normal HTTPS requests originated from the device."
+"GameHunter does not collect, transmit, or share any user data with the developer or any third party. All data (game lists, notes, API keys, alert configurations) is stored exclusively on the user's device. The app communicates directly with public game-related APIs (IsThereAnyDeal, Steam, Epic Games, etc.) on behalf of the user; these third-party services receive only the user's IP address and the user-provided API key (if applicable), as part of normal HTTPS requests originated from the device."
 
 ---
 

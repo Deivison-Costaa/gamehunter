@@ -75,7 +75,7 @@ C4Container
         Container(domain, "core:domain", "Kotlin puro", "Modelos de domínio, interfaces de repositório")
         Container(data, "core:data", "Kotlin / Room / DataStore", "Implementações de repositório, Room DB, DataStore, Hilt modules")
         Container(network, "core:network", "Kotlin / Retrofit / OkHttp", "Services, DTOs, interceptors, NetworkModule")
-        ContainerDb(db, "Room Database (SQLite)", "dealhunter.db v6", "8 tabelas: games, deals, wishlist, saved_games, search_history, alert_log, price_history, price_alerts")
+        ContainerDb(db, "Room Database (SQLite)", "dealhunter.db v23", "6 tabelas: games, saved_games, alert_log, price_alerts, hltb_cache, event_calendar_cache")
         Container(notif, "core:notifications", "WorkManager / AlarmManager", "PriceAlertWorker, scheduler, BootReceiver")
         Container(ds, "DataStore", "Jetpack DataStore / EncryptedSharedPreferences", "Preferências do usuário, API keys (AES-256), config de notificações")
     }
@@ -106,7 +106,7 @@ C4Container
 ---
 
 ### `:core:domain`
-**Responsabilidade:** Camada de domínio pura. Contém modelos de dados (`Game`, `Deal`, `Price`, `WishlistItem`, etc.) e interfaces de repositório (`GameRepository`, `WishlistRepository`, `MyListRepository`, etc.). Sem dependências Android.  
+**Responsabilidade:** Camada de domínio pura. Contém modelos de dados (`Game`, `Deal`, `Price`, `SavedGame`, etc.) e interfaces de repositório (`GameRepository`, `MyListRepository`, etc.). Sem dependências Android.  
 **Tecnologia:** Kotlin puro  
 **Localização:** `core/domain/src/main/java/com/dealhunter/app/core/domain/`
 
@@ -118,7 +118,7 @@ C4Container
 **Localização:** `core/data/src/main/java/com/dealhunter/app/core/data/`
 
 Subcomponentes:
-- `repository/` — `GameRepositoryImpl`, `WishlistRepositoryImpl`, `MyListRepositoryImpl`, `ApiKeyRepositoryImpl`, `PriceAlertRepositoryImpl`
+- `repository/` — `GameRepositoryImpl`, `MyListRepositoryImpl`, `ApiKeyRepositoryImpl`, `PriceAlertRepositoryImpl`, `UserDataBackupRepositoryImpl` (exportar/importar JSON)
 - `database/` — `DealHunterDatabase`, entidades Room, DAOs
 - `datastore/` — `ApiKeyDataStore` (AES-256), `UserPreferencesDataStore`, `NotificationConfigDataStore`, `PriceAlertPreferences`
 - `paging/` — `DealsPagingSource`, `PopularDealsPagingSource`, `GameSearchPagingSource`
@@ -146,8 +146,8 @@ Subcomponentes:
 ---
 
 ### `:core:notifications`
-**Responsabilidade:** Sistema de alertas de preço em background. Agenda verificações periódicas via AlarmManager, executa trabalho pesado no `PriceAlertWorker`, envia notificações push/email/WhatsApp.  
-**Tecnologia:** WorkManager 2.10.0, AlarmManager, JavaMail (android-mail)  
+**Responsabilidade:** Sistema de alertas de preço em background. Agenda verificações periódicas via AlarmManager, executa trabalho pesado no `PriceAlertWorker`, envia notificações push.  
+**Tecnologia:** WorkManager 2.10.0, AlarmManager  
 **Localização:** `core/notifications/src/main/java/com/dealhunter/app/core/notifications/`
 
 Componentes:
@@ -173,9 +173,6 @@ Cada feature module segue a estrutura: `presentation/[FeatureName]Screen.kt` + `
 | `:feature:my-list` | `MyListScreen` | `MyListViewModel` |
 | `:feature:free-games` | `FreeGamesScreen` | `FreeGamesViewModel` |
 | `:feature:settings` | `SettingsScreen` | `SettingsViewModel` |
-| `:feature:wishlist` | `WishlistScreen` | — |
-| `:feature:stores` | `StoresScreen` | — |
-| `:feature:collection` | `CollectionScreen` | — |
 | `:feature:media-viewer` | `MediaViewerScreen` | — |
 | `:feature:events` | `EventsScreen` | `EventsViewModel` |
 
@@ -235,7 +232,7 @@ sequenceDiagram
     R-->>W: preços atuais
     W->>W: Verifica AlertType (PERCENTAGE / MAX_PRICE)
     alt Preço atingiu alerta
-        W->>N: sendNotification(push/email/WhatsApp)
+        W->>N: sendNotification(push)
         W->>R: Salva AlertLog
     end
     W-->>WM: Result.success()
@@ -269,7 +266,7 @@ sequenceDiagram
 
 **Dados sensíveis:** API keys nunca ficam em texto plano. `ApiKeyDataStore` usa `MasterKey` com esquema `AES256_GCM`. Em caso de corrupção do arquivo criptografado, o app deleta e recria; fallback para `SharedPreferences` comum se necessário.
 
-**Dados do usuário:** Todos os dados (lista, wishlist, histórico) ficam localmente no dispositivo em `dealhunter.db`. Nenhum dado é enviado para servidores próprios.
+**Dados do usuário:** Todos os dados (Minha Lista, notas e alertas) ficam localmente no dispositivo em `dealhunter.db`. Nenhum dado é enviado para servidores próprios.
 
 **Vulnerabilidades conhecidas:** `security-crypto 1.1.0-alpha06` ainda em alpha — acompanhar releases estáveis.
 
