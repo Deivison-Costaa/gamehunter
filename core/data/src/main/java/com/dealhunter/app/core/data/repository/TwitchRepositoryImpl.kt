@@ -1,6 +1,6 @@
 package com.dealhunter.app.core.data.repository
 
-import android.util.LruCache
+import com.dealhunter.app.core.data.util.LruCache
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.domain.repository.TwitchRepository
 import com.dealhunter.app.core.network.mapper.TwitchHelixMapper.firstGame

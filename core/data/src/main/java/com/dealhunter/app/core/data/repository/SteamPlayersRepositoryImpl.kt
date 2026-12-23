@@ -1,6 +1,6 @@
 package com.dealhunter.app.core.data.repository
 
-import android.util.LruCache
+import com.dealhunter.app.core.data.util.LruCache
 import com.dealhunter.app.core.domain.model.SteamPlayerStats
 import com.dealhunter.app.core.domain.repository.SteamPlayersRepository
 import com.dealhunter.app.core.network.mapper.SteamChartsMapper.toPeak24h
