@@ -18,6 +18,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * PagingSource that uses ITAD's most-popular endpoint cross-referenced
@@ -51,6 +52,11 @@ class PopularDealsPagingSource(
 
         private fun decodeEmptyCount(key: Int) = (key ushr 20) and 0xF
     }
+
+    // Uma instância de PagingSource vale por uma geração da lista (o Pager cria outra a cada
+    // refresh), então este conjunto zera sozinho. Evita chave duplicada no LazyColumn quando a
+    // ITAD repete um jogo na virada de página.
+    private val seenIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private var prefsLoaded = false
     private var cachedKeyshopEnabled = true
@@ -210,12 +216,13 @@ class PopularDealsPagingSource(
             var enriched = enrichWithVoucherAtl(enrichWithKeyshop(withCovers, substituteStore = keyshopAllowedByFilter))
             if (keyshopOnly) enriched = enriched.filter { it.storeName == "Keyshop" }
 
-            val newEmptyCount = if (enriched.isEmpty()) emptyCount + 1 else 0
+            val novos = enriched.filter { seenIds.add(it.id) }
+            val newEmptyCount = if (novos.isEmpty()) emptyCount + 1 else 0
 
             val acabou = popular.size < POPULAR_BATCH || newEmptyCount >= MAX_EMPTY_BATCHES
 
             LoadResult.Page(
-                data = enriched,
+                data = novos,
                 prevKey = if (page == 0) null else encodeKey(page - 1, 0),
                 nextKey = if (acabou) null else encodeKey(page + 1, newEmptyCount),
             )

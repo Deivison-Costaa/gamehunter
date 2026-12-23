@@ -249,4 +249,21 @@ class DealsPagingSourceTest {
 
         coVerify { itad.getPrices(any(), any(), any(), vouchers = true, any()) }
     }
+
+    @Test
+    fun `jogo repetido em paginas seguintes nao aparece duas vezes na mesma lista`() = runTest {
+        stubPrefs(ggKey = null)
+        coEvery { itad.getDeals(any(), any(), any(), any(), any(), any()) } returnsMany
+            listOf(
+                response(dealDto("a", item(40.0)), dealDto("b", item(30.0)), count = 100),
+                response(dealDto("b", item(30.0)), dealDto("c", item(20.0)), count = 100),
+            )
+        val fonte = source()
+
+        val primeira = fonte.carrega()
+        val segunda = fonte.carrega(key = primeira.nextKey)
+
+        assertEquals(listOf("a", "b"), primeira.data.map { it.id })
+        assertEquals(listOf("c"), segunda.data.map { it.id })
+    }
 }

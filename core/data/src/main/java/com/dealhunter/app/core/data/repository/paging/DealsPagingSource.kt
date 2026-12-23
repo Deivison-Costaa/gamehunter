@@ -19,6 +19,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 
 class DealsPagingSource(
     private val itadApiService: ItadApiService,
@@ -45,6 +46,11 @@ class DealsPagingSource(
 
         private fun decodeEmptyCount(key: Int) = (key ushr 20) and 0xF
     }
+
+    // Uma instância de PagingSource vale por uma geração da lista (o Pager cria outra a cada
+    // refresh), então este conjunto zera sozinho. Evita chave duplicada no LazyColumn quando a
+    // ITAD repete um jogo na virada de página.
+    private val seenIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     // Cached per-instance to avoid repeated DataStore reads on every page load.
     private var prefsLoaded = false
@@ -319,6 +325,8 @@ class DealsPagingSource(
                 // ATL fetch should already be done; apply using final (post-keyshop) prices.
                 deals = applyAtl(deals, atlDeferred.await())
             }
+
+            deals = deals.filter { seenIds.add(it.id) }
 
             val nextOffset = offset + params.loadSize
             val newEmptyCount = if (deals.isEmpty()) emptyCount + 1 else 0

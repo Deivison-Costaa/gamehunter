@@ -156,4 +156,20 @@ class PopularDealsPagingSourceTest {
 
         io.mockk.coVerify { itad.getMostPopular(offset = 50, limit = 50) }
     }
+
+    @Test
+    fun `jogo repetido em lotes seguintes nao aparece duas vezes na mesma lista`() = runTest {
+        stub(ggKey = null)
+        val lotes = listOf(cinquenta(), cinquenta())
+        coEvery { itad.getMostPopular(any(), any()) } returnsMany lotes
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns
+            listOf(ItadPriceDto("g1", listOf(item(40.0))), ItadPriceDto("g2", listOf(item(30.0))))
+        val fonte = source()
+
+        val primeira = fonte.carrega()
+        val segunda = fonte.carrega(page = primeira.nextKey)
+
+        assertEquals(listOf("g1", "g2"), primeira.data.map { it.id })
+        assertEquals(emptyList<String>(), segunda.data.map { it.id })
+    }
 }
