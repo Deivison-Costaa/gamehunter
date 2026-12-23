@@ -2,6 +2,7 @@ package com.dealhunter.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavDeepLink
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -21,7 +22,13 @@ import com.dealhunter.app.feature.settings.presentation.SettingsScreen
 import com.dealhunter.app.feature.stores.presentation.StoresScreen
 import com.dealhunter.app.feature.wishlist.presentation.WishlistScreen
 
-private const val DEEP_LINK_BASE = "dealHunter://"
+// O esquema vale com "D" maiúsculo (como os links antigos) e minúsculo (o que navegadores e a maioria
+// dos apps enviam: esquemas são minúsculos por convenção). O manifest declara as duas formas.
+private val DEEP_LINK_BASES = listOf("dealHunter://", "dealhunter://")
+
+private fun deepLinksFor(vararg paths: String): List<NavDeepLink> = DEEP_LINK_BASES.flatMap { base ->
+    paths.map { path -> navDeepLink { uriPattern = base + path } }
+}
 
 @Composable
 fun DealHunterNavGraph(
@@ -39,7 +46,7 @@ fun DealHunterNavGraph(
 
         composable(
             route = Screen.Home.route,
-            deepLinks = listOf(navDeepLink { uriPattern = "${DEEP_LINK_BASE}home" }),
+            deepLinks = deepLinksFor("home"),
         ) {
             HomeScreen(
                 onGameClick = { gameId ->
@@ -53,7 +60,7 @@ fun DealHunterNavGraph(
 
         composable(
             route = Screen.Search.route,
-            deepLinks = listOf(navDeepLink { uriPattern = "${DEEP_LINK_BASE}search" }),
+            deepLinks = deepLinksFor("search"),
         ) {
             SearchScreen(
                 onGameClick = { gameId ->
@@ -64,12 +71,7 @@ fun DealHunterNavGraph(
 
         composable(
             route = Screen.Deals.route,
-            deepLinks =
-                listOf(
-                    navDeepLink {
-                        uriPattern = "${DEEP_LINK_BASE}deals?store={storeId}&minDiscount={value}"
-                    },
-                ),
+            deepLinks = deepLinksFor("deals?store={storeId}&minDiscount={value}"),
         ) {
             DealsScreen(
                 onGameClick = { gameId ->
@@ -81,7 +83,7 @@ fun DealHunterNavGraph(
 
         composable(
             route = Screen.MyList.route,
-            deepLinks = listOf(navDeepLink { uriPattern = "${DEEP_LINK_BASE}my-list" }),
+            deepLinks = deepLinksFor("my-list"),
         ) {
             MyListScreen(
                 onGameClick = { gameId ->
@@ -92,7 +94,7 @@ fun DealHunterNavGraph(
 
         composable(
             route = Screen.FreeGames.route,
-            deepLinks = listOf(navDeepLink { uriPattern = "${DEEP_LINK_BASE}free-games" }),
+            deepLinks = deepLinksFor("free-games"),
         ) {
             FreeGamesScreen(
                 onGameClick = { gameId ->
@@ -115,11 +117,7 @@ fun DealHunterNavGraph(
                         defaultValue = null
                     },
                 ),
-            deepLinks =
-                listOf(
-                    navDeepLink { uriPattern = "${DEEP_LINK_BASE}game/{gameId}" },
-                    navDeepLink { uriPattern = "${DEEP_LINK_BASE}price-alert/{gameId}" },
-                ),
+            deepLinks = deepLinksFor("game/{gameId}", "price-alert/{gameId}"),
         ) { backStackEntry ->
             val gameId = backStackEntry.arguments
                 ?.getString("gameId")
@@ -149,10 +147,7 @@ fun DealHunterNavGraph(
                         defaultValue = 0
                     },
                 ),
-            deepLinks =
-                listOf(
-                    navDeepLink { uriPattern = "${DEEP_LINK_BASE}game/{gameId}/media/{mediaIndex}" },
-                ),
+            deepLinks = deepLinksFor("game/{gameId}/media/{mediaIndex}"),
         ) { backStackEntry ->
             val gameId = backStackEntry.arguments?.getString("gameId") ?: return@composable
             val mediaIndex = backStackEntry.arguments?.getInt("mediaIndex") ?: 0
@@ -179,7 +174,7 @@ fun DealHunterNavGraph(
 
         composable(
             route = Screen.Events.route,
-            deepLinks = listOf(navDeepLink { uriPattern = "${DEEP_LINK_BASE}events" }),
+            deepLinks = deepLinksFor("events"),
         ) {
             EventsScreen(
                 onBackClick = { navController.popBackStack() },
@@ -188,11 +183,7 @@ fun DealHunterNavGraph(
 
         composable(
             route = Screen.Settings.route,
-            deepLinks =
-                listOf(
-                    navDeepLink { uriPattern = "${DEEP_LINK_BASE}settings/api-keys" },
-                    navDeepLink { uriPattern = "${DEEP_LINK_BASE}settings/notifications" },
-                ),
+            deepLinks = deepLinksFor("settings/api-keys", "settings/notifications"),
         ) {
             SettingsScreen(onBackClick = { navController.popBackStack() })
         }

@@ -50,12 +50,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Deep links: o esquema vale com D maiúsculo (histórico) e minúsculo (o que links e navegadores enviam) -->
             <!-- Deep links: game detail -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="game" />
+                <data android:scheme="dealhunter" android:host="game" />
             </intent-filter>
 
             <!-- Deep links: deals -->
@@ -64,6 +66,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="deals" />
+                <data android:scheme="dealhunter" android:host="deals" />
             </intent-filter>
 
             <!-- Deep links: my-list -->
@@ -72,6 +75,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="my-list" />
+                <data android:scheme="dealhunter" android:host="my-list" />
             </intent-filter>
 
             <!-- Deep links: settings -->
@@ -80,6 +84,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="settings" />
+                <data android:scheme="dealhunter" android:host="settings" />
             </intent-filter>
 
             <!-- Deep links: free-games -->
@@ -88,6 +93,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="free-games" />
+                <data android:scheme="dealhunter" android:host="free-games" />
             </intent-filter>
 
             <!-- Deep links: price-alert -->
@@ -96,6 +102,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="price-alert" />
+                <data android:scheme="dealhunter" android:host="price-alert" />
             </intent-filter>
 
             <!-- Deep links: search (consumido pelos App Shortcuts) -->
@@ -104,6 +111,25 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="search" />
+                <data android:scheme="dealhunter" android:host="search" />
+            </intent-filter>
+
+            <!-- Deep links: home -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dealHunter" android:host="home" />
+                <data android:scheme="dealhunter" android:host="home" />
+            </intent-filter>
+
+            <!-- Deep links: events -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dealHunter" android:host="events" />
+                <data android:scheme="dealhunter" android:host="events" />
             </intent-filter>
 
             <!-- App Shortcuts (long-press no ícone do launcher) -->
