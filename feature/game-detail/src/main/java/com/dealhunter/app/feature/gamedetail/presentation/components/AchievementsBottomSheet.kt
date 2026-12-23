@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -47,7 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.dealhunter.app.core.domain.model.AchievementsHighlight
@@ -168,7 +169,7 @@ private fun AchievementImageDialog(
                 .clickable { onDismiss() },
             contentAlignment = Alignment.Center,
         ) {
-            SubcomposeAsyncImage(
+            AsyncImage(
                 model = ImageRequest
                     .Builder(LocalContext.current)
                     .data(url)
@@ -199,7 +200,7 @@ private fun AchievementImageDialog(
                             }
                         }
                     },
-                loading = { ShimmerBox(modifier = Modifier.size(240.dp)) },
+                placeholder = ColorPainter(MaterialTheme.colorScheme.surfaceVariant),
             )
         }
     }
@@ -235,7 +236,7 @@ private fun AchievementItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (achievement.iconUrl.isNotBlank()) {
-            SubcomposeAsyncImage(
+            AsyncImage(
                 model = ImageRequest
                     .Builder(LocalContext.current)
                     .data(achievement.iconUrl)
@@ -247,8 +248,8 @@ private fun AchievementItem(
                     .size(48.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .clickable { onImageClick(achievement.iconUrl) },
-                loading = { ShimmerBox(modifier = Modifier.size(48.dp)) },
-                error = { Box(modifier = Modifier.size(48.dp)) },
+                placeholder = ColorPainter(MaterialTheme.colorScheme.surfaceVariant),
+                error = ColorPainter(MaterialTheme.colorScheme.surfaceVariant),
             )
         } else {
             Box(
