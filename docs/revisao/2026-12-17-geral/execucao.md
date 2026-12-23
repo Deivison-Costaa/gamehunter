@@ -1,6 +1,6 @@
 # Registro de execução — GameHunter (geral)
 
-- **Status:** Em execução contínua (o usuário pediu para concluir todas as ondas antes de testar); Ondas 1 a 5 concluídas (a 5 parcial)
+- **Status:** Em execução contínua (o usuário pediu para concluir todas as ondas antes de testar); Ondas 1 a 6 concluídas (a 5 parcial)
 - **Branch:** `revisao/2026-12-17-geral` (criada a partir de `fix/crashes`)
 - **Commit de base:** `e959680` (só adiciona `docs/revisao/`; o código é idêntico ao de `9b62237`, v1.25.14)
 - **Política combinada:** um commit por passo, Conventional Commits em português, IDs no rodapé (`Refs:`), sem coautoria do Claude; parar ao fim de cada onda; sem push nem merge. Aprovadas as ondas 1 a 3 em 2026-12-23; em seguida o usuário pediu para executar todas as ondas pendentes sem parar entre elas e testar tudo no final (isso vale como liberação das ondas 4 a 8). Um `chore(release)` ao fim de cada onda concluída (D12).
@@ -87,6 +87,16 @@ Comando completo: `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug 
 | 2026-12-23 | 5.6 | QLD-009 | `e9ca9b2` | `getGamePrices`, `getGamePricesBatch`, `ItadMapper` | `ItadMapper.toPrice`, `ItadMapperTest` (3) | Testes do repositório passam | Corrigido | `getGamePrices` agora também carrega a flag H/N e normaliza voucher em branco (diferença declarada) |
 | 2026-12-23 | 5.7 (parcial) | DAD-003 | `67780f6` | `ItadMapper`, `GameRepositoryImpl`, `PopularDealsPagingSource` | `isFreeOffer` + teste | Teste novo | Corrigido, **com desvio** | "Grátis" exige preço 0 **e** corte 100. **Não feito:** DTO com `amount` nulo (alcance grande: ~30 usos) e `PriceFormatter` (mostra "GRÁTIS" para 0,0 sem corte) |
 | 2026-12-23 | 5.9, 5.10, 5.11 | ARQ-002 (2), ARQ-001, ARQ-003, LNG-001 | — | — | — | — | **Não executados nesta rodada** | Refatorações estruturais grandes (runner via repositórios; interfaces de domínio para 12 features; use cases e parser) sem ganho visível para o usuário e com alto risco sem aparelho. Ficam para uma rodada própria; ver ocorrência 14 |
+| 2026-12-23 | 6.7 | RED-001 | `fde54f8` | `RateLimitInterceptor` | `RateLimitInterceptorTest` (6) | Sem MockWebServer no projeto: testado com `Interceptor.Chain` falso e `sleeper` injetável | Corrigido | Orçamento de 8 s, 2 tentativas de 1 a 4 s; `Retry-After` > 4 s devolve o 429 na hora; cancelada não espera |
+| 2026-12-23 | 6.9 | RED-003, CNC-001 | `19f6eba` | `HltbEndpointResolver`, `HltbRepositoryImpl` | `HltbEndpointResolverTest` (5), teste de 404 | Testes do repositório passam | Corrigido | 30 chunks, 2 MB por resposta, 10 s no total; fallback de falha não é guardado (nova tentativa após 5 min); 404 também invalida |
+| 2026-12-23 | 6.10 | CNC-002 (D6) | `674de5f`, `4570926` | `IgdbTokenAuthenticator`; Configurações → IGDB/Twitch | `IgdbTokenAuthenticatorTest` (3, **falha no código antigo**), 3 testes do repositório | Teste existente: só o construtor de `ApiKeyRepositoryImplTest` ganhou 1 parâmetro | Corrigido | Duas requisições simultâneas terminam com o token novo; novo campo **Client Secret** gera e renova o token |
+| 2026-12-23 | 6.6 | PRF-006 | `d7083f5` | `DealsPagingSource` | 2 testes (tempo virtual: chamadas sobrepostas; falha do `getPrices`) | Os 9 testes anteriores do feed passam sem alteração | Corrigido | `load()` dividido em `enrichPage()` por tamanho (detekt) |
+| 2026-12-23 | 6.4 | PRF-004 | `ab6099b` | `GameRepositoryImpl` (6 chamadas de `appdetails`) | `ShortLivedCache` + `ShortLivedCacheTest` (5) | Testes do repositório passam | Corrigido, **com desvio** | **Não feito:** coluna `steamEnrichedAt` no Room (exigiria migração; a memoização de 5 min já evita as chamadas repetidas) |
+| 2026-12-23 | 6.3 | PRF-003 | `3655c53` | `GameRepositoryImpl` (3 laços `getById`) | 2 testes novos (**falhavam antes**) | Testes do repositório passam | Corrigido, **com desvio** | `getByIds` em blocos de 500 e `getGameInfo` com 4 em paralelo. **Não feito:** projeção leve de colunas |
+| 2026-12-23 | 6.2 | PRF-002 (D10) | `997490b` | `MyListViewModel`, `MyListRepository`, `GameRepository`, `SavedGameDao` | `getAllTimeLowBatch` (3 testes), `MyListRepositoryImplTest` (4) | Sem testes de ViewModel (não existiam); lógica nova testada nos repositórios | Corrigido, **com desvio** | **Não feito:** `.flowOn(Dispatchers.Default)`. O refresh automático continua só para dados com mais de 24 h (já mais raro que 1 h) |
+| 2026-12-23 | 6.1 | PRF-001, FRT-003 (D3) | `04b2fb1` | `GameDetailScreen` (vídeos da descrição), `MediaViewerScreen` | — | Compilação e suíte; **só o roteiro manual valida** | Corrigido | Poster com play, 1 vídeo por vez, pausa em `ON_STOP`; trailer com foco de áudio |
+| 2026-12-23 | 6.5 | PRF-005 | `78e7f7f` | `GameCard`, `HeroCarousel`, `AchievementsBottomSheet` | — | Suíte; roteiro manual | Corrigido | Perde o shimmer das conquistas (vira cinza) |
+| 2026-12-23 | 6.8 | RED-002 | `6a26ef2` | `NetworkModule`, `DealHunterApp`, `app/build.gradle.kts` | — | Grafo do Hilt compila (`assembleDebug`); roteiro manual | Corrigido | Cliente base `@Named("base")`; 10 clientes derivam dele; o Coil usa o mesmo |
 
 
 ## Verificação ao fim de cada onda
@@ -98,6 +108,7 @@ Comando completo: `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug 
 | 3 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **236 testes, 236 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 falhas novas | Verificação de alertas (runner), migração 21→22, listas e poda de cache cobertos por testes na JVM; fluxos com aparelho (notificação real, foreground, boot) estão em `testes-manuais.md` | Banco passou a v22 |
 | 4 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **263 testes, 263 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK; `assembleRelease` também compila | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 falhas novas | Chaves, links, atalhos e notificações dependem de aparelho (roteiro em `testes-manuais.md`) | `applicationId` do debug mudou |
 | 5 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **289 testes, 289 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 falhas novas. Golden master sem diferença além das declaradas (COR-011, QLD-009) | Selos, descontos e melhor oferta iguais nas telas: roteiro em `testes-manuais.md` | Passos 5.9–5.11 não executados |
+| 6 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **323 testes, 323 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 falhas novas | Roteiro de vídeo, refresh da Minha Lista com 50 jogos, Ofertas e Detalhe: `testes-manuais.md` (medições de desempenho e `dumpsys media.codec` ficam para o aparelho) | — |
 
 
 ## Testes existentes alterados
@@ -107,6 +118,8 @@ Comando completo: `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug 
 | `GameDetailViewModelTest` (passo 1.8), asserção do texto de erro | O 2.2 passou a traduzir a mensagem técnica; o teste esperava o texto cru `"falha inesperada"`. Não muda regra de negócio, só o texto exibido | Dentro da aprovação do plano (FRT-004) |
 | `PriceAlertRunnerTest` (passo 3.8), jogo sem alerta | Passou de `coVerify { itad.getPrices(deals = true, ...) }` para `coVerify(exactly = 0)` da consulta com `deals = true`, porque a fase 2 deixou de usar `deals=true` | Dentro da aprovação do plano (COR-004) |
 | `ApiKeyRepositoryImplTest` (passo 4.2), validação de credencial IGDB inválida | `assertFalse(validateIgdbCredentials(...))` virou `assertEquals(KeyCheck.INVALID, ...)`, porque a função passou a devolver `KeyCheck` em vez de `Boolean` (plano: distinguir 401/403 de falha de rede). Mesma regra de negócio | Dentro da aprovação do plano (SEG-003) |
+| `ApiKeyRepositoryImplTest` (passo 6.10), construtor | `ApiKeyRepositoryImpl` ganhou o parâmetro `TwitchOAuthApiService` (geração do token IGDB). Só a montagem do objeto mudou; nenhuma asserção foi alterada | Dentro da aprovação do plano (D6 = A) |
+
 
 ## Ocorrências durante a execução
 

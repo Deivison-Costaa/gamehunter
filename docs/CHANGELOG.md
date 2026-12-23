@@ -13,6 +13,26 @@
 
 ---
 
+## [v1.25.20] — 2026-12-23
+
+Sexta onda da revisão geral (`docs/revisao/2026-12-17-geral`): desempenho, mídia e rede.
+
+### Adicionado
+- **IGDB/Twitch:** campo **Client Secret** em Configurações; com ele o app gera o token sozinho e o renova quando expira (~60 dias). O token passa a ser opcional (`CNC-002`)
+
+### Alterado
+- **Vídeos da descrição** viram poster com botão de play: só tocam após o toque, um por vez, e pausam em segundo plano. O trailer do visualizador pede foco de áudio e pausa ao desconectar o fone (`PRF-001`, `FRT-003`)
+- **Minha Lista:** o refresh busca menor preço histórico, preços e keyshop em lote e grava tudo em transações únicas (`PRF-002`)
+- Detalhe do jogo: `appdetails` da Steam fica 5 min em memória e uma só consulta ao Room por lote (`PRF-003`, `PRF-004`)
+- Filtro por loja em Ofertas: uma etapa de rede a menos por página (`PRF-006`)
+- Imagens de cards, carrossel e conquistas com `AsyncImage` (`PRF-005`)
+- Um cliente HTTP base compartilhado entre as APIs e o carregador de imagens (`RED-002`)
+
+### Corrigido
+- Erro 429: espera limitada a 8 s (antes podia segurar a tela por até ~30 s) (`RED-001`)
+- HowLongToBeat: descoberta do endpoint com limites de tamanho e de tempo; falha não vira definitiva; 404 também renova (`RED-003`, `CNC-001`)
+- Requisições simultâneas com token IGDB vencido deixam de falhar com 401 (`CNC-002`)
+
 ## [v1.25.19] — 2026-12-23
 
 Quinta onda da revisão geral (`docs/revisao/2026-12-17-geral`): regras de preço num lugar só. Onda **parcial**: refatorações estruturais (5.9 a 5.11) ficam para uma rodada própria.
