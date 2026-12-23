@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import java.io.File
@@ -200,6 +201,35 @@ class MigrationChainTest {
                 "${rs.getString("gameId")}|${rs.getDouble("keyshopPrice")}|${rs.getLong("keyshopUpdatedAt")}"
             }
         assertEquals(listOf("g1|40.0|0"), linhas)
+    }
+
+    @Test
+    fun `migracao 22 para 23 descarta as 4 tabelas sem uso e preserva jogos salvos e alertas`() {
+        val conexao = novaConexao().also { criaBancoDoSchema(it, 22) }
+        conexao.createStatement().use { st ->
+            st.execute(
+                "INSERT INTO saved_games (id, gameId, title, developer, description, prices, personalNote, savedAt, " +
+                    "hasFreshPrices, tags, ignoreKeyshopFromBestPrice, criticTier, keyshopUpdatedAt) " +
+                    "VALUES ('s1', 'g1', 'Jogo', '', '', '[]', 'nota', 1000, 0, '[]', 0, 'UNKNOWN', 0)",
+            )
+            st.execute(
+                "INSERT INTO price_alerts (gameId, alertType, threshold, storeIds, isEnabled, createdAt) " +
+                    "VALUES ('g1', 'MAX_PRICE', 25.0, '[]', 1, 5)",
+            )
+            st.execute("INSERT INTO search_history (query, searchedAt) VALUES ('hades', 1)")
+        }
+
+        ALL_MIGRATIONS_ORDENADAS.first { it.startVersion == 22 }.migrate(bancoFalso(conexao))
+
+        val tabelas =
+            conexao.consulta("SELECT name FROM sqlite_master WHERE type = 'table'") { it.getString("name") }
+        for (descartada in listOf("deals", "wishlist", "search_history", "price_history")) {
+            assertFalse("a tabela $descartada deveria ter sido descartada", descartada in tabelas)
+        }
+        val salvos = conexao.consulta("SELECT gameId, personalNote FROM saved_games") { "${it.getString(1)}|${it.getString(2)}" }
+        assertEquals(listOf("g1|nota"), salvos)
+        val alertas = conexao.consulta("SELECT gameId, threshold FROM price_alerts") { "${it.getString(1)}|${it.getDouble(2)}" }
+        assertEquals(listOf("g1|25.0"), alertas)
     }
 
     private fun colunas(

@@ -11,30 +11,22 @@ import com.dealhunter.app.core.data.database.dao.HltbCacheDao
 import com.dealhunter.app.core.data.database.dao.PriceAlertDao
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
 import com.dealhunter.app.core.data.database.entity.AlertLogEntity
-import com.dealhunter.app.core.data.database.entity.DealEntity
 import com.dealhunter.app.core.data.database.entity.EventCalendarCacheEntity
 import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.database.entity.HltbCacheEntity
 import com.dealhunter.app.core.data.database.entity.PriceAlertEntity
-import com.dealhunter.app.core.data.database.entity.PriceHistoryEntity
 import com.dealhunter.app.core.data.database.entity.SavedGameEntity
-import com.dealhunter.app.core.data.database.entity.SearchHistoryEntity
-import com.dealhunter.app.core.data.database.entity.WishlistEntity
 
 @Database(
     entities = [
         GameEntity::class,
-        DealEntity::class,
-        WishlistEntity::class,
         SavedGameEntity::class,
-        SearchHistoryEntity::class,
         AlertLogEntity::class,
-        PriceHistoryEntity::class,
         PriceAlertEntity::class,
         HltbCacheEntity::class,
         EventCalendarCacheEntity::class,
     ],
-    version = 22,
+    version = 23,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

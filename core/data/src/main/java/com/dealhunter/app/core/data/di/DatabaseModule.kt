@@ -130,6 +130,18 @@ object DatabaseModule {
             }
         }
 
+    // v23: descarta as tabelas sem leitura nem escrita (deals, wishlist, search_history, price_history).
+    // Nenhuma guardava dado do usuário em uso: Minha Lista e alertas (saved_games, price_alerts) ficam.
+    private val MIGRATION_22_23 =
+        object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS deals")
+                db.execSQL("DROP TABLE IF EXISTS wishlist")
+                db.execSQL("DROP TABLE IF EXISTS search_history")
+                db.execSQL("DROP TABLE IF EXISTS price_history")
+            }
+        }
+
     // v22: registra quando o preço keyshop de cada jogo salvo foi consultado (0 = nunca), para o
     // alerta de preço ignorar um valor antigo. Linhas existentes ficam em 0 e são tratadas como
     // vencidas até a próxima consulta.
@@ -307,6 +319,7 @@ object DatabaseModule {
             MIGRATION_19_20,
             MIGRATION_20_21,
             MIGRATION_21_22,
+            MIGRATION_22_23,
         )
 
     @Provides
@@ -315,14 +328,14 @@ object DatabaseModule {
         @ApplicationContext context: Context,
     ): DealHunterDatabase = Room
         .databaseBuilder(context, DealHunterDatabase::class.java, DealHunterDatabase.DB_NAME)
-        // Preserve user data (saved games, price alerts, wishlist) para qualquer versão ≥ 1.
+        // Preserve user data (saved games, price alerts) para qualquer versão ≥ 1.
         // v1-v3 agora têm migrations explícitas — não é mais necessário wipe destrutivo.
         // Apenas downgrade continua causando wipe (comportamento correto — impossível de reverter
         // colunas sem saber o estado anterior).
         .fallbackToDestructiveMigrationOnDowngrade()
         .addMigrations(*ALL_MIGRATIONS)
-        // SQLite não habilita FK constraints por padrão — sem isto, ON DELETE CASCADE
-        // declarado nas entidades (ex.: deals → games) é silenciosamente ignorado.
+        // SQLite não habilita FK constraints por padrão — sem isto, um ON DELETE CASCADE
+        // declarado nas entidades seria silenciosamente ignorado.
         .addCallback(
             object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {
