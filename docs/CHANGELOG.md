@@ -13,6 +13,26 @@
 
 ---
 
+## [v1.25.22] — 2026-12-23
+
+Oitava e última onda da revisão geral (`docs/revisao/2026-12-17-geral`): limpeza, testes, observabilidade e documentação.
+
+### Alterado
+- **Banco v23:** migração 22→23 descarta as tabelas `deals`, `wishlist`, `search_history` e `price_history`, que não tinham leitura nem escrita. Minha Lista e alertas ficam intactos (`QLD-005`).
+- **Diagnóstico:** Configurações → Diagnóstico agora inclui os últimos avisos e erros (com chaves de API redigidas), a tela atual e o horário com fuso no log de crash; ANR e crash nativo de execuções anteriores entram no log (`OBS-001`, `OBS-003`).
+- **Cancelamento:** `runCatching`/`catch (Exception)` em código que suspende deixam de engolir o cancelamento; telas não mostram mais "Job was cancelled" como erro (`CNF-003`).
+- A Home sem chave da ITAD mostra o convite para configurar em vez de um erro de chave recusada.
+- Um só limite de 24 h para "preço desatualizado" e constantes nomeadas no lugar de números soltos (`LNG-002`).
+
+### Removido
+- Telas placeholder Wishlist, Coleção e Lojas; 5 componentes da Home e 5 métodos de repositório sem uso; configuração de e-mail/WhatsApp (as chaves antigas, inclusive a senha SMTP em texto puro, são apagadas no primeiro start).
+- Dependências sem uso: JavaMail, activation, coil-gif, lottie e o plugin Hilt/KSP de `core:ui`; entradas do catálogo (firebase, vico, leakcanary, google-services, Jupiter, Turbine).
+
+### Interno
+- Regras do detekt reativadas (`TooGenericExceptionCaught`, `SwallowedException`, `UnusedPrivateMember` sem ignorar `@Composable`); Dependabot semanal; testes de `HomeViewModel` e `MyListViewModel`; `TESTES.md` reescrito; 7 ADRs em `docs/adr`; `CLAUDE.md` passa a ser versionado.
+
+---
+
 ## [v1.25.21] — 2026-12-23
 
 Sétima onda da revisão geral (`docs/revisao/2026-12-17-geral`): acessibilidade, UX e dados do usuário.

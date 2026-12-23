@@ -20,9 +20,9 @@ O que fazer primeiro: religar a rede de segurança (TST-001, DVO-001), corrigir 
 | --- | --- |
 | Crítica | 0 |
 | Alta | 16 |
-| Média | 42 |
+| Média | 43 |
 | Baixa | 31 |
-| **Total** | **89** |
+| **Total** | **90** |
 
 **Principais riscos**
 
@@ -96,6 +96,7 @@ O que fazer primeiro: religar a rede de segurança (TST-001, DVO-001), corrigir 
 | COR-009 | Média | Corretude | `filterToStoreLeader` compara preços de moedas diferentes | P | Alta | Aberto |
 | COR-010 | Média | Corretude | Filtro de lojas por substring: `contains("ea")` marca DRMs que não são da EA | P | Média | Aberto |
 | COR-011 | Média | Corretude | Dinheiro em `Double` e percentual com truncamento num lugar e arredondamento em outro | M | Alta | Aberto |
+| COR-012 | Média | Corretude | Alerta de preço máximo não dispara para jogo grátis (`current == 0`) | P | Alta | Aberto (acrescentado na execução, decisão D7) |
 | SEG-002 | Média | Segurança | Credencial não normalizada vira header HTTP: caractere inválido derruba o app em loop | P | Média | Aberto |
 | SEG-003 | Média | Segurança | "Testar" chave troca a chave global e, se cancelado, deixa a candidata gravada | P | Alta | Aberto |
 | SEG-004 | Média | Segurança | Recuperação do EncryptedSharedPreferences apaga as chaves em qualquer erro e cai para texto puro | M | Alta | Aberto |
@@ -600,6 +601,17 @@ O que fazer primeiro: religar a rede de segurança (TST-001, DVO-001), corrigir 
 - **Sugestão de mitigação:** uma função de domínio `discountPercent(current, regular): Int` com regra única (`floor` sobre centavos, como o `cut` da ITAD). A representação em centavos fica como decisão de médio prazo no plano.
 - **Como verificar a correção:** teste de borda (25.00, 49.99) com resultado idêntico no worker, no card, no BestOffer e no detalhe.
 - **Status:** Aberto
+
+#### COR-012 — Alerta de preço máximo não dispara para jogo grátis
+
+- **Severidade:** Média · **Esforço:** P · **Confiança:** Alta (acrescentado na execução, decisão D7)
+- **Dimensão e referência:** Corretude › "Casos de borda: zero, vazio, limites"
+- **Onde:** `core/domain/.../usecase/CheckPriceAlertsUseCase.kt` (`AlertType.MAX_PRICE`)
+- **Evidência:** a regra `price.current > 0 && price.current <= threshold` existe para ignorar dado ausente da loja (preço 0 sem oferta), mas também ignorava o jogo realmente gratuito.
+- **Impacto prático:** quem configura "avisar até R$ 30" não recebia o aviso quando o jogo ficava de graça (resgate temporário), justamente a melhor oferta possível.
+- **Sugestão de mitigação:** disparar quando `current == 0 && cut == 100` (grátis de verdade) e continuar ignorando `current == 0` sem corte (dado ausente). Decisão D7, opção A.
+- **Como verificar a correção:** teste: jogo a R$ 0 com `cut = 100` dispara; a R$ 0 sem `cut` não.
+- **Status:** Corrigido no passo 2.13 (`CheckPriceAlertsUseCase`, com teste)
 
 #### SEG-002 — Credencial não normalizada vira header HTTP: caractere inválido derruba o app em loop
 
