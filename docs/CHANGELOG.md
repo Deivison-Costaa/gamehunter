@@ -13,6 +13,28 @@
 
 ---
 
+## [v1.25.16] — 2026-12-23
+
+Segunda onda da revisão geral (`docs/revisao/2026-12-17-geral`): ofertas, filtros e alertas de preço.
+
+### Corrigido
+- **Botão "Configurar agora" da aba Deals não fazia nada:** agora abre Configurações (`FRT-001`)
+- **Mensagens de erro apareciam em inglês e técnicas** ("Unable to resolve host", "HTTP 401"): Home, Deals, Detalhe, Minha Lista e Jogos Grátis mostram texto em português para sem conexão, tempo esgotado, chave recusada, limite de requisições e falha do serviço (`FRT-004`)
+- **Detalhe de um jogo nunca aberto, sem rede, ficava vazio:** agora mostra o erro com "Tentar novamente" (`CNF-001`)
+- **Preço de keyshop em dólar aparecia como se fosse em reais**, trocando a loja oficial por um "Keyshop" falso nos feeds Deals e Em alta (`COR-001`)
+- **Filtro por loja comparava preços de moedas diferentes** e escondia jogos em que a loja escolhida era a mais barata (`COR-009`)
+- **Feed "Em alta" parava no primeiro lote sem resultado** com filtro de loja ou desconto alto; a Home "Populares" também descartava para sempre os jogos além dos 10 primeiros de cada lote (`COR-008`)
+- **Filtro de lojas confundia DRMs com nomes parecidos** (Beamdog, Headup, Battlestate, "Original…") com EA ou Battle.net; o casamento agora é por palavra inteira (`COR-010`)
+- **Datas de ofertas com deslocamento de fuso (`+02:00`) viravam "sem data" em Android 8 a 13:** uma única função de leitura de data substitui quatro cópias (`COR-006`)
+- **Jogo repetido na virada de página podia derrubar a lista de ofertas** (chave duplicada) (`DAD-002`)
+- **Alerta de percentual salvo com 0% notificava qualquer jogo:** limite abaixo de 1% nunca dispara, e o slider agora vai de 5% a 100% com padrão de 50% (`COR-002`)
+- **Preço máximo do alerta não aceitava vírgula** (`49,90` virava `4990`) e salvava sem avisar quando inválido: o campo aceita vírgula, ponto e milhar e mostra erro (`COR-003`)
+- **Alerta de preço máximo não disparava para jogo que ficou grátis** (R$ 0 com 100% de desconto) (`COR-012`)
+
+### Alterado
+- A primeira carga da seção "Populares" da Home pode trazer mais de 10 jogos (o lote inteiro, sem corte)
+- Testes de caracterização para os feeds de Deals e Em alta com serviços falsos (`TST-004`)
+
 ## [v1.25.15] — 2026-12-23
 
 Primeira onda da revisão geral (`docs/revisao/2026-12-17-geral`): rede de segurança e travamentos na abertura do app.
