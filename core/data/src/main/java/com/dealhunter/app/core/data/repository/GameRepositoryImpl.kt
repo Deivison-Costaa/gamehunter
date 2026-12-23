@@ -59,6 +59,7 @@ import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.RawgApiService
 import com.dealhunter.app.core.network.service.SteamApiService
 import com.dealhunter.app.core.network.service.SteamStoreApiService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -328,9 +329,13 @@ class GameRepositoryImpl
                     criticScore = openCriticScore,
                     genres = info.tags,
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "getGame failed for id=$gameId")
-                cached?.toDomain()
+                // Sem nenhum cache, não há o que mostrar: repassa a falha para a tela exibir o erro
+                // e o "Tentar novamente", em vez de devolver null e deixar o detalhe vazio.
+                cached?.toDomain() ?: throw e
             }
         }
 

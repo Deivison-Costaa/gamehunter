@@ -19,6 +19,10 @@ import com.dealhunter.app.core.domain.model.StoreCoupons
 import kotlinx.coroutines.flow.Flow
 
 interface GameRepository {
+    /**
+     * Devolve o jogo do cache ou da rede. Se a rede falhar, usa o cache (mesmo vencido); sem cache,
+     * lança a falha original para a tela poder mostrar o erro.
+     */
     suspend fun getGame(gameId: String): Game?
 
     /** Lê o jogo diretamente do Room sem TTL — usado para pegar campos enriquecidos após updates parciais. */
