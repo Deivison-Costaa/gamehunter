@@ -165,6 +165,20 @@ class DealsPagingSourceTest {
     }
 
     @Test
+    fun `keyshop em dolar nao substitui o preco da loja oficial em reais`() = runTest {
+        stubPrefs()
+        coEvery { itad.getDeals(any(), any(), any(), any(), any(), any()) } returns response(dealDto("a", item(49.9, regular = 99.8)))
+        coEvery { dao.getByIds(any()) } returns listOf(GameEntity(id = "a", title = "Jogo a", coverUrl = null, steamAppId = 730))
+        coEvery { gg.getPricesBySteamAppId(any(), any()) } returns ggPrice(730, "9.99", "USD")
+
+        val deal = source().carrega().data.single()
+
+        assertEquals("Steam", deal.storeName)
+        assertEquals(49.9, deal.salePrice, 0.001)
+        assertFalse(deal.isHotDeal)
+    }
+
+    @Test
     fun `preco igual ao minimo historico marca ATL e menor que o minimo marca HOT`() = runTest {
         stubPrefs(ggKey = null)
         coEvery { itad.getDeals(any(), any(), any(), any(), any(), any()) } returns

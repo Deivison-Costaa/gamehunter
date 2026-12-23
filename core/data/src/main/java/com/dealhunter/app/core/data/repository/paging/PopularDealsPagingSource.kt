@@ -271,8 +271,14 @@ class PopularDealsPagingSource(
                 steamAppIdToDealId.entries.firstOrNull { it.value == deal.id }?.key
                     ?: cachedGames[deal.id]?.steamAppId
                     ?: return@map deal
+            // A GG.deals responde em USD quando não há mercado keyshop no Brasil, mesmo com region=br.
+            // Comparar esse valor com o preço em reais troca a loja oficial por um "Keyshop" falso.
             val keyshopPrice =
-                keyshopData[steamAppId.toString()]?.prices?.currentKeyshops?.toDoubleOrNull()
+                keyshopData[steamAppId.toString()]
+                    ?.prices
+                    ?.takeIf { it.currency.isInCurrency(deal.currency) }
+                    ?.currentKeyshops
+                    ?.toDoubleOrNull()
                     ?: return@map deal
             if (keyshopPrice < deal.salePrice && substituteStore) {
                 val newSavings =
