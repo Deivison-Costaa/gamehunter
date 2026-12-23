@@ -32,6 +32,7 @@ class HltbRepositoryImpl
             const val CACHE_TTL_MS = 30L * 24 * 60 * 60 * 1_000
             const val MIN_CONFIDENCE = 0.8f
             const val FORBIDDEN = 403
+            const val NOT_FOUND = 404
             const val BASE_URL = "https://howlongtobeat.com/"
         }
 
@@ -84,7 +85,7 @@ class HltbRepositoryImpl
         private suspend fun searchWithRetry(query: String) = try {
             doSearch(query)
         } catch (e: HttpException) {
-            if (e.code() == FORBIDDEN) {
+            if (e.code() == FORBIDDEN || e.code() == NOT_FOUND) {
                 Timber.d("HLTB token/endpoint expirado, invalidando sessão e redescobindo endpoint")
                 sessionMutex.withLock { session = null }
                 resolver.invalidate()

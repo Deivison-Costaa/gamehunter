@@ -167,6 +167,27 @@ class HltbRepositoryImplTest {
     }
 
     @Test
+    fun `404 also invalidates resolver (endpoint rotated) and retries`() = runTest {
+        coEvery { dao.getByQuery("hades") } returns null
+        coEvery { service.init(any(), any()) } returnsMany
+            listOf(
+                HltbInitDto("tok1", "k1", "v1"),
+                HltbInitDto("tok2", "k2", "v2"),
+            )
+        coEvery { service.search(any(), "tok1", "k1", "v1", any()) } throws http(404)
+        coEvery { service.search(any(), "tok2", "k2", "v2", any()) } returns
+            HltbSearchResponseDto(count = 1, data = listOf(gameDto("Hades")))
+        coEvery { dao.upsert(any()) } just Runs
+
+        val result = repo.getTimes("Hades")
+
+        assertEquals("Hades", result?.matchedName)
+        coVerify(exactly = 2) { service.init(any(), any()) }
+        coVerify(exactly = 2) { service.search(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { resolver.invalidate() }
+    }
+
+    @Test
     fun `network failure returns stale cache when present`() = runTest {
         val stale =
             HltbCacheEntity(
