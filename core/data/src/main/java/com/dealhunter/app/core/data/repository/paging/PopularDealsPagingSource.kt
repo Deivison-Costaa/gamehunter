@@ -9,6 +9,7 @@ import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.util.isInCurrency
 import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.Deal
+import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
@@ -310,7 +311,7 @@ class PopularDealsPagingSource(
             if (keyshopPrice < deal.salePrice && substituteStore) {
                 val newSavings =
                     if (deal.normalPrice > 0) {
-                        ((1.0 - keyshopPrice / deal.normalPrice) * 100).toInt().coerceIn(0, 100)
+                        discountPercent(keyshopPrice, deal.normalPrice)
                     } else {
                         deal.savings
                     }

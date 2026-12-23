@@ -16,6 +16,7 @@ import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.data.util.isStoreNameAllowed
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
+import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
@@ -436,7 +437,7 @@ class PriceAlertRunner
                 } else {
                     firstOrNull { it.regular > 0 }?.regular ?: kp
                 }
-            val cut = if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceIn(0, 100) else 0
+            val cut = discountPercent(kp, regular)
             return this +
                 Price(
                     current = kp,

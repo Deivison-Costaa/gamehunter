@@ -123,6 +123,7 @@ import com.dealhunter.app.core.domain.model.SteamPlayerStats
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.domain.pricing.BestOffer
+import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.domain.pricing.resolveBestOffer
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
@@ -1830,7 +1831,7 @@ private fun computeWindowCut(
     val safePrice = price ?: return null
     val safeRegular = regular?.takeIf { it > 0.0 } ?: return null
     if (safePrice >= safeRegular) return null
-    return kotlin.math.round((1.0 - safePrice / safeRegular) * 100.0).toInt()
+    return discountPercent(safePrice, safeRegular)
 }
 
 @Composable

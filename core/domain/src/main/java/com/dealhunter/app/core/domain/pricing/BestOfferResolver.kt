@@ -36,7 +36,7 @@ fun resolveBestOffer(
             val regular = cheapest?.regular
             val cut =
                 if (regular != null && regular > 0) {
-                    ((1.0 - keyshopPrice.currentPrice / regular) * 100).toInt().coerceAtLeast(0)
+                    discountPercent(keyshopPrice.currentPrice, regular)
                 } else {
                     0
                 }

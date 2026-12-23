@@ -9,6 +9,7 @@ import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
@@ -291,7 +292,7 @@ class MyListViewModel
                 } else {
                     prices.firstOrNull { it.regular > 0 }?.regular ?: kp
                 }
-            val cut = if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceIn(0, 100) else 0
+            val cut = discountPercent(kp, regular)
             return prices +
                 Price(
                     current = kp,
@@ -427,7 +428,7 @@ class MyListViewModel
                             }
                             if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) {
                                 val regular = cheapestStore?.regular ?: kp
-                                if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceAtLeast(0) else 0
+                                discountPercent(kp, regular)
                             } else {
                                 cheapestStore?.cut ?: 0
                             }

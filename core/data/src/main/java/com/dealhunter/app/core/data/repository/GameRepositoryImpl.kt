@@ -37,6 +37,7 @@ import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.model.StoreCoupons
+import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.domain.repository.GameMedia
 import com.dealhunter.app.core.domain.repository.GameRepository
@@ -935,7 +936,7 @@ class GameRepositoryImpl
                         when {
                             useKeyshop && keyshopPrice != null -> {
                                 if (retailPrice != null && retailPrice > 0) {
-                                    ((1.0 - keyshopPrice / retailPrice) * 100).toInt().coerceIn(0, 100)
+                                    discountPercent(keyshopPrice, retailPrice)
                                 } else {
                                     itadEntry?.cut ?: 0
                                 }
@@ -1803,7 +1804,7 @@ class GameRepositoryImpl
                 if (keyshopPrice < deal.salePrice) {
                     val newSavings =
                         if (deal.normalPrice > 0) {
-                            ((1.0 - keyshopPrice / deal.normalPrice) * 100).toInt().coerceIn(0, 100)
+                            discountPercent(keyshopPrice, deal.normalPrice)
                         } else {
                             deal.savings
                         }

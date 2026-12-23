@@ -63,6 +63,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.dealhunter.app.core.domain.model.SavedGame
+import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.ErrorState
@@ -399,7 +400,7 @@ private fun SavedGameCard(
     val discount =
         when {
             useKeyshop && keyshopPrice != null && cheapest != null && cheapest.regular > 0 ->
-                ((1.0 - keyshopPrice / cheapest.regular) * 100).toInt().coerceAtLeast(0)
+                discountPercent(keyshopPrice, cheapest.regular)
             else -> cheapest?.cut ?: 0
         }
     val isStale =

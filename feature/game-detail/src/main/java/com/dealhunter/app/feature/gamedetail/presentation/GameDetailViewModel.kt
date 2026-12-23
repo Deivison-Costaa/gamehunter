@@ -22,6 +22,7 @@ import com.dealhunter.app.core.domain.model.SteamPlayerStats
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.domain.model.WindowLow
+import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.HltbLookupResult
 import com.dealhunter.app.core.domain.repository.HltbRepository
@@ -555,7 +556,7 @@ class GameDetailViewModel
             val allTimeWin = lowerOf(historyAllTime, currentOffer) ?: historyAllTime
             val regular = atl.regularPrice
             val cut = if (regular != null && regular > 0.0 && allTimeWin.price < regular) {
-                kotlin.math.round((1.0 - allTimeWin.price / regular) * 100.0).toInt()
+                discountPercent(allTimeWin.price, regular)
             } else {
                 0
             }
