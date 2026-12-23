@@ -17,6 +17,7 @@ import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
 import com.dealhunter.app.core.network.mapper.ItadMapper.toPriceList
 import com.dealhunter.app.core.network.service.ItadApiService
@@ -99,8 +100,8 @@ class PriceAlertRunner
 
         private suspend fun loadContext(bypassDedup: Boolean): RunContext? {
             // Lê preferências de lojas habilitadas uma única vez por execução.
-            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
-            val keyshopEnabled = runCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
+            val disabledStores = suspendRunCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+            val keyshopEnabled = suspendRunCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
             val allGames = savedGameDao.getAllOnce()
             if (allGames.isEmpty()) {
                 Timber.d("PriceAlertRunner: nenhum jogo salvo, encerrando")
@@ -111,7 +112,7 @@ class PriceAlertRunner
             // Lookup de publishers para inferência de DRM quando o ITAD não declara
             // (ex.: Humble vendendo GTA V Enhanced sem `drm` — assume Rockstar pelo publisher).
             // Tolerante a falha: jogos sem cache local ficam com publisher vazio.
-            val publisherByGameId = runCatching {
+            val publisherByGameId = suspendRunCatching {
                 gameDao.getByIds(allGames.map { it.gameId }).associate { it.id to it.publisher }
             }.getOrDefault(emptyMap())
 
@@ -148,7 +149,7 @@ class PriceAlertRunner
                 val shopsParam = itadStoreIds.takeIf { it.isNotEmpty() }?.joinToString(",")
 
                 entries.map { (gameId, _) -> gameId }.chunked(BATCH_SIZE).forEach { batch ->
-                    runCatching {
+                    suspendRunCatching {
                         val prices =
                             itadApiService.getPrices(
                                 country = "BR",
@@ -222,7 +223,7 @@ class PriceAlertRunner
 
             Timber.d("PriceAlertRunner: atualizando cache de %d jogos sem alerta", remainingGames.size)
             remainingGames.map { it.gameId }.chunked(BATCH_SIZE).forEach { batch ->
-                runCatching {
+                suspendRunCatching {
                     val batchPrices =
                         itadApiService.getPrices(
                             country = "BR",
@@ -246,7 +247,7 @@ class PriceAlertRunner
         // batch para evitar OOM, com 1 transação por chunk (`updateAllTimeLowBatch`).
         private suspend fun refreshAllTimeLows(context: RunContext) {
             context.allGames.map { it.gameId }.chunked(BATCH_SIZE).forEach { chunk ->
-                runCatching {
+                suspendRunCatching {
                     val atlUpdates =
                         itadApiService.getHistoryLow(ids = chunk).mapNotNull { hl ->
                             val low = hl.low ?: return@mapNotNull null
