@@ -81,6 +81,8 @@ class PriceAlertNotifier
                     context,
                     notificationId,
                     Intent(Intent.ACTION_VIEW, deepLink).apply {
+                        // Só este app trata o deep link: nenhum outro app pode capturar o intent.
+                        setPackage(context.packageName)
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     },
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

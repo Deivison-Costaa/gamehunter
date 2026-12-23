@@ -34,6 +34,9 @@ android {
         versionName = "1.25.17"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Package dos atalhos estáticos (shortcuts.xml não aceita ${applicationId}); o debug sobrescreve.
+        resValue("string", "shortcut_target_package", "com.dealhunter.app")
     }
 
     if (hasKeystore) {
@@ -54,6 +57,7 @@ android {
             // (com.dealhunter.app.debug): assim a chave de release nunca assina um APK
             // depurável e os dois builds convivem no mesmo aparelho, com dados separados.
             applicationIdSuffix = ".debug"
+            resValue("string", "shortcut_target_package", "com.dealhunter.app.debug")
         }
         release {
             isMinifyEnabled = true
