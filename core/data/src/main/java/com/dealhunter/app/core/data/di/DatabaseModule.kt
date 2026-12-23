@@ -270,18 +270,9 @@ object DatabaseModule {
             }
         }
 
-    @Provides
-    @Singleton
-    fun provideDatabase(
-        @ApplicationContext context: Context,
-    ): DealHunterDatabase = Room
-        .databaseBuilder(context, DealHunterDatabase::class.java, DealHunterDatabase.DB_NAME)
-        // Preserve user data (saved games, price alerts, wishlist) para qualquer versão ≥ 1.
-        // v1-v3 agora têm migrations explícitas — não é mais necessário wipe destrutivo.
-        // Apenas downgrade continua causando wipe (comportamento correto — impossível de reverter
-        // colunas sem saber o estado anterior).
-        .fallbackToDestructiveMigrationOnDowngrade()
-        .addMigrations(
+    /** Todas as migrações, em ordem. Exposta ao módulo para os testes da cadeia de migração. */
+    internal val ALL_MIGRATIONS: Array<Migration> =
+        arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
             MIGRATION_3_4,
@@ -303,6 +294,19 @@ object DatabaseModule {
             MIGRATION_19_20,
             MIGRATION_20_21,
         )
+
+    @Provides
+    @Singleton
+    fun provideDatabase(
+        @ApplicationContext context: Context,
+    ): DealHunterDatabase = Room
+        .databaseBuilder(context, DealHunterDatabase::class.java, DealHunterDatabase.DB_NAME)
+        // Preserve user data (saved games, price alerts, wishlist) para qualquer versão ≥ 1.
+        // v1-v3 agora têm migrations explícitas — não é mais necessário wipe destrutivo.
+        // Apenas downgrade continua causando wipe (comportamento correto — impossível de reverter
+        // colunas sem saber o estado anterior).
+        .fallbackToDestructiveMigrationOnDowngrade()
+        .addMigrations(*ALL_MIGRATIONS)
         // SQLite não habilita FK constraints por padrão — sem isto, ON DELETE CASCADE
         // declarado nas entidades (ex.: deals → games) é silenciosamente ignorado.
         .addCallback(
