@@ -17,5 +17,6 @@ class SaveApiKeyUseCase
         suspend fun saveIgdbCredentials(
             clientId: String,
             token: String,
-        ) = apiKeyRepository.saveIgdbCredentials(clientId, token)
+            clientSecret: String? = null,
+        ) = apiKeyRepository.saveIgdbCredentials(clientId, token, clientSecret)
     }

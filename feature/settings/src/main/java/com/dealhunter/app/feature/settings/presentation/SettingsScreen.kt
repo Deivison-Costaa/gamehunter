@@ -203,9 +203,10 @@ fun SettingsScreen(
             IgdbCredentialsCard(
                 title = "IGDB / Twitch",
                 description =
-                    "Opcional. Habilita o card 'Ao vivo no Twitch' na tela de detalhe (e " +
-                        "qualquer integração IGDB futura). Mesma credencial Twitch — gratuita, " +
-                        "criada em dev.twitch.tv/console/apps. O token expira em ~60 dias.",
+                    "Opcional. Habilita o card 'Ao vivo no Twitch' na tela de detalhe. " +
+                        "Credencial Twitch gratuita, criada em dev.twitch.tv/console/apps. " +
+                        "Informe o Client ID e o Client Secret e o app gera e renova o token sozinho " +
+                        "(ele expira em ~60 dias). Sem o Secret, cole o token e renove-o à mão.",
                 currentClientId = uiState.currentIgdbClientId,
                 currentToken = uiState.currentIgdbToken,
                 status = uiState.igdbStatus,

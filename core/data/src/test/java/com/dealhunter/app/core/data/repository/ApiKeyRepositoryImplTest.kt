@@ -5,6 +5,8 @@ import com.dealhunter.app.core.domain.model.KeyCheck
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.TwitchHelixApiService
+import com.dealhunter.app.core.network.service.TwitchOAuthApiService
+import com.dealhunter.app.core.network.service.TwitchTokenResponse
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -23,7 +25,8 @@ class ApiKeyRepositoryImplTest {
     private val twitch = mockk<TwitchHelixApiService>()
     private val itad = mockk<ItadApiService>()
     private val ggDeals = mockk<GgDealsApiService>()
-    private val repo = ApiKeyRepositoryImpl(dataStore, itad, ggDeals, twitch)
+    private val twitchOAuth = mockk<TwitchOAuthApiService>()
+    private val repo = ApiKeyRepositoryImpl(dataStore, itad, ggDeals, twitch, twitchOAuth)
 
     private fun http(code: Int) = HttpException(Response.error<Any>(code, "".toResponseBody(null)))
 
@@ -116,5 +119,27 @@ class ApiKeyRepositoryImplTest {
         assertEquals(KeyCheck.VALID, repo.validateIgdbCredentials("cid", "tok"))
 
         coVerify(exactly = 0) { dataStore.saveIgdbCredentials(any(), any()) }
+    }
+
+    @Test
+    fun `client secret opcional e gravado limpo junto das credenciais`() = runTest {
+        repo.saveIgdbCredentials("client-id", "token-1", " segredo\n")
+
+        coVerify { dataStore.saveIgdbCredentials("client-id", "token-1", "segredo") }
+    }
+
+    @Test
+    fun `gera token a partir do client id e do secret`() = runTest {
+        coEvery { twitchOAuth.fetchToken("client-id", "segredo", any()) } returns TwitchTokenResponse(accessToken = "tok")
+
+        assertEquals("tok", repo.generateIgdbToken(" client-id", "segredo\n"))
+    }
+
+    @Test
+    fun `Twitch recusando ou sem rede nao gera token`() = runTest {
+        coEvery { twitchOAuth.fetchToken(any(), any(), any()) } throws http(400)
+
+        assertEquals(null, repo.generateIgdbToken("client-id", "errado"))
+        assertEquals(null, repo.generateIgdbToken("", "segredo"))
     }
 }

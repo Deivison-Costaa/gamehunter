@@ -7,6 +7,7 @@ import com.dealhunter.app.core.network.ApiCredentials
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.TwitchHelixApiService
+import com.dealhunter.app.core.network.service.TwitchOAuthApiService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -23,6 +24,7 @@ class ApiKeyRepositoryImpl
         private val itadApiService: ItadApiService,
         private val ggDealsApiService: GgDealsApiService,
         private val twitchHelixApiService: TwitchHelixApiService,
+        private val twitchOAuthApiService: TwitchOAuthApiService,
     ) : ApiKeyRepository {
         override fun isSecureStorageAvailable(): Flow<Boolean> = apiKeyDataStore.secureStorageAvailable
 
@@ -45,15 +47,38 @@ class ApiKeyRepositoryImpl
         override suspend fun saveIgdbCredentials(
             clientId: String,
             token: String,
+            clientSecret: String?,
         ) {
             // O interceptor agora lê snapshot em memória do ApiKeyDataStore, então
             // saveIgdbCredentials já basta — não precisa propagar manualmente ao interceptor.
             val cleanClientId = ApiCredentials.sanitize(clientId)
             val cleanToken = ApiCredentials.sanitize(token)
-            require(ApiCredentials.isHeaderSafe(cleanClientId) && ApiCredentials.isHeaderSafe(cleanToken)) {
+            val cleanSecret = clientSecret?.let(ApiCredentials::sanitize)?.takeIf { it.isNotBlank() }
+            require(
+                ApiCredentials.isHeaderSafe(cleanClientId) &&
+                    ApiCredentials.isHeaderSafe(cleanToken) &&
+                    (cleanSecret == null || ApiCredentials.isHeaderSafe(cleanSecret)),
+            ) {
                 "Credenciais IGDB com caracteres inválidos"
             }
-            apiKeyDataStore.saveIgdbCredentials(cleanClientId, cleanToken)
+            apiKeyDataStore.saveIgdbCredentials(cleanClientId, cleanToken, cleanSecret)
+        }
+
+        override suspend fun generateIgdbToken(
+            clientId: String,
+            clientSecret: String,
+        ): String? {
+            val id = ApiCredentials.sanitize(clientId)
+            val secret = ApiCredentials.sanitize(clientSecret)
+            if (id.isBlank() || secret.isBlank()) return null
+            return try {
+                twitchOAuthApiService.fetchToken(id, secret).accessToken.takeIf { it.isNotBlank() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "ApiKeyRepository: Twitch recusou gerar o token")
+                null
+            }
         }
 
         override fun getIgdbClientId(): Flow<String?> = apiKeyDataStore.getIgdbClientId()

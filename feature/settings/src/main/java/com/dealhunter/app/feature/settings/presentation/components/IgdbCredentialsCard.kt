@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.dealhunter.app.core.ui.util.openWebUri
 
 /**
- * Card específico pra credenciais IGDB/Twitch (Client ID + access token).
+ * Card específico pra credenciais IGDB/Twitch (Client ID + access token, ou Client ID + Client Secret).
  * Diferente do [ApiKeyCard] padrão (que assume uma única string), aqui são
  * dois campos que precisam ser salvos juntos. Validação testa via Twitch
  * Helix `/games?name=Hades` — qualquer resposta 200 prova que ambas as
@@ -60,15 +60,11 @@ fun IgdbCredentialsCard(
     currentClientId: String,
     currentToken: String,
     status: ApiKeyStatus,
-    onSave: (clientId: String, token: String) -> Unit,
-    onTest: (clientId: String, token: String) -> Unit,
+    onSave: (clientId: String, token: String, clientSecret: String) -> Unit,
+    onTest: (clientId: String, token: String, clientSecret: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var clientIdInput by remember(currentClientId) { mutableStateOf(currentClientId) }
-    var tokenInput by remember(currentToken) { mutableStateOf(currentToken) }
-    var showToken by remember { mutableStateOf(false) }
-    val uriHandler = LocalUriHandler.current
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -106,94 +102,140 @@ fun IgdbCredentialsCard(
             }
 
             AnimatedVisibility(visible = expanded) {
-                Column {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    TextButton(
-                        onClick = {
-                            uriHandler.openWebUri("https://dev.twitch.tv/console/apps")
-                        },
-                    ) {
-                        Text("Como obter →")
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = clientIdInput,
-                        onValueChange = { clientIdInput = it },
-                        label = { Text("Client ID") },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions =
-                            KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                autoCorrectEnabled = false,
-                                imeAction = ImeAction.Next,
-                            ),
-                        singleLine = true,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = tokenInput,
-                        onValueChange = { tokenInput = it },
-                        label = { Text("Access Token") },
-                        modifier = Modifier.fillMaxWidth(),
-                        visualTransformation =
-                            if (showToken) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                        trailingIcon = {
-                            IconButton(onClick = { showToken = !showToken }) {
-                                Icon(
-                                    if (showToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (showToken) "Ocultar" else "Mostrar",
-                                )
-                            }
-                        },
-                        keyboardOptions =
-                            KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                autoCorrectEnabled = false,
-                                imeAction = ImeAction.Done,
-                            ),
-                        keyboardActions = KeyboardActions(onDone = { onSave(clientIdInput, tokenInput) }),
-                        singleLine = true,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row {
-                        Button(
-                            onClick = { onSave(clientIdInput, tokenInput) },
-                            enabled =
-                                clientIdInput.isNotBlank() &&
-                                    tokenInput.isNotBlank() &&
-                                    status != ApiKeyStatus.VALIDATING,
-                        ) {
-                            Text("Salvar")
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(
-                            onClick = { onTest(clientIdInput, tokenInput) },
-                            enabled =
-                                clientIdInput.isNotBlank() &&
-                                    tokenInput.isNotBlank() &&
-                                    status != ApiKeyStatus.VALIDATING,
-                        ) {
-                            if (status == ApiKeyStatus.VALIDATING) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp))
-                            } else {
-                                Text("Testar")
-                            }
-                        }
-                    }
+                IgdbCredentialsForm(
+                    description = description,
+                    currentClientId = currentClientId,
+                    currentToken = currentToken,
+                    status = status,
+                    onSave = onSave,
+                    onTest = onTest,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IgdbCredentialsForm(
+    description: String,
+    currentClientId: String,
+    currentToken: String,
+    status: ApiKeyStatus,
+    onSave: (clientId: String, token: String, clientSecret: String) -> Unit,
+    onTest: (clientId: String, token: String, clientSecret: String) -> Unit,
+) {
+    var clientIdInput by remember(currentClientId) { mutableStateOf(currentClientId) }
+    var tokenInput by remember(currentToken) { mutableStateOf(currentToken) }
+    var secretInput by remember { mutableStateOf("") }
+    var showToken by remember { mutableStateOf(false) }
+    var showSecret by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    // O token pode ficar em branco quando o Client Secret é informado: o app gera o token.
+    val canSubmit = clientIdInput.isNotBlank() && (tokenInput.isNotBlank() || secretInput.isNotBlank())
+
+    Column {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        TextButton(onClick = { uriHandler.openWebUri("https://dev.twitch.tv/console/apps") }) {
+            Text("Como obter →")
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = clientIdInput,
+            onValueChange = { clientIdInput = it },
+            label = { Text("Client ID") },
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions =
+                KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Next,
+                ),
+            singleLine = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        SecretField(
+            value = tokenInput,
+            onValueChange = { tokenInput = it },
+            label = if (secretInput.isNotBlank()) "Access Token (opcional)" else "Access Token",
+            visible = showToken,
+            onToggleVisible = { showToken = !showToken },
+            imeAction = ImeAction.Next,
+        )
+        Spacer(Modifier.height(8.dp))
+        SecretField(
+            value = secretInput,
+            onValueChange = { secretInput = it },
+            label = "Client Secret (opcional)",
+            visible = showSecret,
+            onToggleVisible = { showSecret = !showSecret },
+            imeAction = ImeAction.Done,
+            supporting = "Permite ao app gerar e renovar o token sozinho.",
+            onDone = { if (canSubmit) onSave(clientIdInput, tokenInput, secretInput) },
+        )
+        Spacer(Modifier.height(8.dp))
+        Row {
+            Button(
+                onClick = { onSave(clientIdInput, tokenInput, secretInput) },
+                enabled = canSubmit && status != ApiKeyStatus.VALIDATING,
+            ) {
+                Text("Salvar")
+            }
+            Spacer(Modifier.width(8.dp))
+            TextButton(
+                onClick = { onTest(clientIdInput, tokenInput, secretInput) },
+                enabled = canSubmit && status != ApiKeyStatus.VALIDATING,
+            ) {
+                if (status == ApiKeyStatus.VALIDATING) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp))
+                } else {
+                    Text("Testar")
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SecretField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    visible: Boolean,
+    onToggleVisible: () -> Unit,
+    imeAction: ImeAction,
+    supporting: String? = null,
+    onDone: () -> Unit = {},
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        supportingText = supporting?.let { { Text(it) } },
+        modifier = Modifier.fillMaxWidth(),
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            IconButton(onClick = onToggleVisible) {
+                Icon(
+                    if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    contentDescription = if (visible) "Ocultar" else "Mostrar",
+                )
+            }
+        },
+        keyboardOptions =
+            KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false,
+                imeAction = imeAction,
+            ),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        singleLine = true,
+    )
 }
 
 @Composable

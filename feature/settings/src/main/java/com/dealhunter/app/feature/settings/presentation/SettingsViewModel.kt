@@ -228,13 +228,21 @@ class SettingsViewModel
         fun onSaveIgdbCredentials(
             clientId: String,
             token: String,
+            clientSecret: String,
         ) {
             viewModelScope.launch {
+                _uiState.update { it.copy(igdbStatus = ApiKeyStatus.VALIDATING) }
+                // Sem token mas com Client Secret: o app gera o token sozinho (e depois o renova).
+                val finalToken = resolveIgdbToken(clientId, token, clientSecret)
+                if (finalToken == null) {
+                    _uiState.update { it.copy(igdbStatus = ApiKeyStatus.INVALID) }
+                    return@launch
+                }
                 // Credencial com caractere fora do ASCII imprimível não pode ir num header HTTP:
                 // o repositório recusa e o card mostra "inválida" em vez de gravar um valor que quebraria as chamadas.
                 val gravou =
                     try {
-                        saveApiKeyUseCase.saveIgdbCredentials(clientId, token)
+                        saveApiKeyUseCase.saveIgdbCredentials(clientId, finalToken, clientSecret.takeIf { it.isNotBlank() })
                         true
                     } catch (e: IllegalArgumentException) {
                         Timber.w(e, "SettingsViewModel: credenciais IGDB recusadas")
@@ -250,12 +258,29 @@ class SettingsViewModel
         fun onTestIgdbCredentials(
             clientId: String,
             token: String,
+            clientSecret: String,
         ) {
             viewModelScope.launch {
                 _uiState.update { it.copy(igdbStatus = ApiKeyStatus.VALIDATING) }
-                val result = apiKeyRepository.validateIgdbCredentials(clientId, token)
+                val finalToken = resolveIgdbToken(clientId, token, clientSecret)
+                if (finalToken == null) {
+                    _uiState.update { it.copy(igdbStatus = ApiKeyStatus.INVALID) }
+                    return@launch
+                }
+                val result = apiKeyRepository.validateIgdbCredentials(clientId, finalToken)
                 _uiState.update { it.copy(igdbStatus = result.toStatus()) }
             }
+        }
+
+        /** O token digitado, ou um novo gerado pela Twitch quando só o Client Secret foi informado; `null` se não der. */
+        private suspend fun resolveIgdbToken(
+            clientId: String,
+            token: String,
+            clientSecret: String,
+        ): String? = when {
+            token.isNotBlank() -> token
+            clientSecret.isNotBlank() -> apiKeyRepository.generateIgdbToken(clientId, clientSecret)
+            else -> null
         }
 
         fun onDismissRestartDialog() {
