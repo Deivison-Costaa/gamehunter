@@ -16,7 +16,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private val Context.userPrefsDataStore: DataStore<Preferences>
-    by preferencesDataStore(name = "user_preferences")
+    by preferencesDataStore(name = "user_preferences", corruptionHandler = preferencesCorruptionHandler)
 
 @Singleton
 class UserPreferencesDataStore

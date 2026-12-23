@@ -46,6 +46,7 @@ import com.google.accompanist.permissions.rememberPermissionState
 import com.google.accompanist.permissions.shouldShowRationale
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -75,7 +76,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             AppContent(
-                dynamicColorsFlow = userPreferences.getDynamicColorsEnabled(),
+                dynamicColorsFlow = userPreferences.getDynamicColorsEnabled().catch { emit(false) },
                 activity = this,
             )
         }

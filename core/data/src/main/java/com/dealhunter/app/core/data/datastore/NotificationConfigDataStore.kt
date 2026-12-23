@@ -16,7 +16,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private val Context.notifPrefsDataStore: DataStore<Preferences>
-    by preferencesDataStore(name = "notification_config")
+    by preferencesDataStore(name = "notification_config", corruptionHandler = preferencesCorruptionHandler)
 
 @Singleton
 class NotificationConfigDataStore

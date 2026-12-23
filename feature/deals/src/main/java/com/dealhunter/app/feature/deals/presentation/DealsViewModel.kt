@@ -69,7 +69,7 @@ class DealsViewModel
                 userPreferences
                     .getDealsViewMode()
                     .catch { Timber.e(it, "DealsViewModel: erro ao observar viewMode") }
-                    .collect { mode -> _uiState.update { it.copy(viewMode = ViewMode.valueOf(mode)) } }
+                    .collect { mode -> _uiState.update { it.copy(viewMode = ViewMode.fromName(mode)) } }
             }
         }
 

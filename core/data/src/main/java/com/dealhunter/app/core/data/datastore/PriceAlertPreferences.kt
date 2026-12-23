@@ -18,7 +18,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private val Context.priceAlertDataStore: DataStore<Preferences>
-    by preferencesDataStore(name = "price_alert_config")
+    by preferencesDataStore(name = "price_alert_config", corruptionHandler = preferencesCorruptionHandler)
 
 @Singleton
 class PriceAlertPreferences
