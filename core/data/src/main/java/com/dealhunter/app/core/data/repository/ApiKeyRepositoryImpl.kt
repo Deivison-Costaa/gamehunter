@@ -24,6 +24,8 @@ class ApiKeyRepositoryImpl
         private val ggDealsApiService: GgDealsApiService,
         private val twitchHelixApiService: TwitchHelixApiService,
     ) : ApiKeyRepository {
+        override fun isSecureStorageAvailable(): Flow<Boolean> = apiKeyDataStore.secureStorageAvailable
+
         override fun isItadConfigured(): Flow<Boolean> = apiKeyDataStore.getItadKey().map { !it.isNullOrBlank() }
 
         override suspend fun validateItadKey(key: String): KeyCheck {

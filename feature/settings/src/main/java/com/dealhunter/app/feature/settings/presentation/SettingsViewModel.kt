@@ -45,6 +45,7 @@ data class SettingsUiState(
     val currentIgdbClientId: String = "",
     val currentIgdbToken: String = "",
     val showRestartDialog: Boolean = false,
+    val secureStorageAvailable: Boolean = true,
     val savedGamesCount: Int = 0,
     val priceAlertsCount: Int = 0,
     val databaseSizeBytes: Long = 0L,
@@ -146,6 +147,9 @@ class SettingsViewModel
                         notifWeekday = schedule.weekday,
                     )
                 }
+            }
+            apiKeyRepository.isSecureStorageAvailable().launchAndCollect { available ->
+                _uiState.update { it.copy(secureStorageAvailable = available) }
             }
             combine(alertRunStatusStore.getStatus(), notificationConfigDataStore.getSchedule()) { status, schedule ->
                 status to AlertRunHealth.isStale(clock.millis(), schedule, status.lastSuccessfulRunAt)

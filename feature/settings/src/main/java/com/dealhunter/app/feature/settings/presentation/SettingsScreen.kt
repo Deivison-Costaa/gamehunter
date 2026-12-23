@@ -154,6 +154,15 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(vertical = 4.dp),
             )
+            if (!uiState.secureStorageAvailable) {
+                Text(
+                    text =
+                        "Não foi possível abrir o armazenamento seguro deste aparelho. As chaves " +
+                            "digitadas valem só até fechar o app e precisarão ser digitadas de novo.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
 
             ApiKeyCard(
                 title = "IsThereAnyDeal (ITAD)",

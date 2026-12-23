@@ -35,6 +35,11 @@ class ApiKeyDataStore
         private val _igdbToken = MutableStateFlow<String?>(null)
         private val _ggDealsKey = MutableStateFlow<String?>(null)
 
+        private val _secureStorageAvailable = MutableStateFlow(true)
+
+        /** `false` quando o armazenamento cifrado não abriu e as chaves valem só até fechar o app. */
+        val secureStorageAvailable: Flow<Boolean> = _secureStorageAvailable.asStateFlow()
+
         /**
          * Carrega valores criptografados em memória. Deve ser chamado o quanto antes
          * (ex: `DealHunterApp.onCreate`) a partir de coroutine em `Dispatchers.IO`.
@@ -129,11 +134,19 @@ class ApiKeyDataStore
             _ggDealsKey.value = null
         }
 
-        private fun createEncryptedPrefs(): SharedPreferences = try {
-            buildEncryptedPrefs()
-        } catch (e: Exception) {
-            Timber.e(e, "EncryptedSharedPreferences corrupted, attempting recovery")
-            recoverEncryptedPrefs()
+        private fun createEncryptedPrefs(): SharedPreferences {
+            val opened =
+                EncryptedPrefsOpener(
+                    build = ::buildEncryptedPrefs,
+                    deleteStored = ::deleteStoredPrefs,
+                ).open()
+            _secureStorageAvailable.value = opened.encrypted
+            if (opened.encrypted) {
+                migrateLegacyPlainPrefs(opened.prefs)
+            } else {
+                Timber.e("ApiKeyDataStore: armazenamento cifrado indisponível, chaves só em memória nesta sessão")
+            }
+            return opened.prefs
         }
 
         private fun buildEncryptedPrefs(): SharedPreferences {
@@ -151,19 +164,26 @@ class ApiKeyDataStore
             )
         }
 
-        private fun recoverEncryptedPrefs(): SharedPreferences {
+        private fun deleteStoredPrefs() {
             try {
                 context.deleteSharedPreferences(PREFS_FILE_NAME)
             } catch (_: Exception) {
-                val prefsFile = java.io.File(context.filesDir.parent, "shared_prefs/$PREFS_FILE_NAME.xml")
-                prefsFile.delete()
+                java.io.File(context.filesDir.parent, "shared_prefs/$PREFS_FILE_NAME.xml").delete()
             }
-            return try {
-                buildEncryptedPrefs()
-            } catch (e: Exception) {
-                Timber.e(e, "EncryptedSharedPreferences recovery failed, falling back to plain prefs")
-                context.getSharedPreferences(PREFS_FILE_NAME + "_plain", Context.MODE_PRIVATE)
-            }
+        }
+
+        /**
+         * Versões antigas gravavam as chaves em texto puro (`*_plain`) quando a cifra falhava.
+         * Agora que o armazenamento cifrado abriu, leva as chaves para ele e apaga o arquivo antigo.
+         */
+        private fun migrateLegacyPlainPrefs(encrypted: SharedPreferences) {
+            val plainName = PREFS_FILE_NAME + "_plain"
+            val plainFile = java.io.File(context.filesDir.parent, "shared_prefs/$plainName.xml")
+            if (!plainFile.exists()) return
+            runCatching {
+                migratePlainPrefs(context.getSharedPreferences(plainName, Context.MODE_PRIVATE), encrypted)
+                context.deleteSharedPreferences(plainName)
+            }.onFailure { Timber.e(it, "ApiKeyDataStore: falha ao migrar chaves do arquivo antigo") }
         }
 
         private companion object {

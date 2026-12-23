@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.Flow
 interface ApiKeyRepository {
     fun isItadConfigured(): Flow<Boolean>
 
+    /** `false` quando as chaves não puderam ser guardadas com segurança e valem só nesta sessão. */
+    fun isSecureStorageAvailable(): Flow<Boolean>
+
     suspend fun validateItadKey(key: String): KeyCheck
 
     suspend fun saveItadKey(key: String)
