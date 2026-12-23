@@ -21,6 +21,7 @@ import com.dealhunter.app.core.network.dto.itad.ItadShopRefDto
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
@@ -224,5 +225,28 @@ class DealsPagingSourceTest {
         val pagina = source(DealsFilter(storeIds = listOf("61"))).carrega()
 
         assertTrue(pagina.data.isEmpty())
+    }
+
+    @Test
+    fun `filtro de loja ignora precos em outra moeda ao comparar`() = runTest {
+        stubPrefs(ggKey = null)
+        coEvery { itad.getDeals(any(), any(), any(), any(), any(), any()) } returns response(dealDto("a", item(60.0)))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns
+            listOf(prices("a", item(60.0, shopId = 61), item(5.0, currency = "USD", shopId = 35, shopName = "GOG")))
+
+        val pagina = source(DealsFilter(storeIds = listOf("61"))).carrega()
+
+        assertEquals("US\$ 5,00 não pode vencer R\$ 60,00", listOf("a"), pagina.data.map { it.id })
+    }
+
+    @Test
+    fun `comparacao por loja pede os precos com cupom para bater com os do feed`() = runTest {
+        stubPrefs(ggKey = null)
+        coEvery { itad.getDeals(any(), any(), any(), any(), any(), any()) } returns response(dealDto("a", item(40.0)))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(prices("a", item(40.0)))
+
+        source(DealsFilter(storeIds = listOf("61"))).carrega()
+
+        coVerify { itad.getPrices(any(), any(), any(), vouchers = true, any()) }
     }
 }

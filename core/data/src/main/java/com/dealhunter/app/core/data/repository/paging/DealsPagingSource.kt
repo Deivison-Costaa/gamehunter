@@ -77,7 +77,7 @@ class DealsPagingSource(
     ): List<Deal> {
         val gameIds = deals.map { it.id }
         val allPrices = runCatching {
-            itadApiService.getPrices(ids = gameIds, country = filter.country)
+            itadApiService.getPrices(ids = gameIds, country = filter.country, vouchers = true)
         }.getOrNull() ?: return deals
 
         return deals.filter { deal ->
@@ -85,7 +85,13 @@ class DealsPagingSource(
             // → excluir. Não precisamos de comparação extra de preço.
             if (deal.storeName == "Keyshop") return@filter false
 
-            val gamePrices = allPrices.find { it.id == deal.id }?.deals ?: return@filter true
+            // Só compara preços na mesma moeda da oferta: um valor em USD (loja sem cobertura BRL)
+            // parece "mais barato" que o equivalente em reais e excluiria jogos indevidamente.
+            val gamePrices = allPrices
+                .find { it.id == deal.id }
+                ?.deals
+                ?.filter { it.price.currency.isInCurrency(deal.currency) }
+                ?: return@filter true
 
             // Menor preço entre TODAS as lojas ITAD habilitadas (comparação global sem keyshop,
             // pois o keyshop já foi tratado acima via deal.storeName)
