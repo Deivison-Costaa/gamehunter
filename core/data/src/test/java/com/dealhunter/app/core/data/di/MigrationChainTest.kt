@@ -157,6 +157,36 @@ class MigrationChainTest {
         }
     }
 
+    @Test
+    fun `migracao 2 para 3 acrescenta as colunas de alert_log e preserva as linhas`() {
+        val conexao = novaConexao()
+        // alert_log na versão 2, antes de 54e2a2d acrescentar 6 colunas à entidade.
+        conexao.createStatement().use { st ->
+            st.execute(
+                "CREATE TABLE alert_log (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, gameId TEXT NOT NULL, " +
+                    "gameName TEXT NOT NULL, currentPrice REAL NOT NULL, channels TEXT NOT NULL, sentAt INTEGER NOT NULL)",
+            )
+            st.execute("INSERT INTO alert_log (gameId, gameName, currentPrice, channels, sentAt) VALUES ('g1', 'Jogo', 19.9, '[]', 1000)")
+        }
+
+        ALL_MIGRATIONS_ORDENADAS.first { it.startVersion == 2 }.migrate(bancoFalso(conexao))
+
+        val esperado = novaConexao().also { criaBancoDoSchema(it, 9) }
+        for (tabela in listOf("alert_log", "price_alerts")) {
+            assertEquals("tabela $tabela", colunas(esperado, tabela), colunas(conexao, tabela))
+        }
+        val linhas =
+            conexao.consulta("SELECT gameId, sentAt, storeName, discount FROM alert_log") { rs ->
+                "${rs.getString("gameId")}|${rs.getLong("sentAt")}|${rs.getString("storeName")}|${rs.getInt("discount")}"
+            }
+        assertEquals(listOf("g1|1000||0"), linhas)
+    }
+
+    private fun colunas(
+        conexao: Connection,
+        tabela: String,
+    ): Set<String> = descreve(conexao, tabela).filter { it.startsWith("coluna ") }.toSet()
+
     private companion object {
         val ALL_MIGRATIONS_ORDENADAS = DatabaseModule.ALL_MIGRATIONS.sortedBy { it.startVersion }
     }

@@ -34,10 +34,17 @@ object DatabaseModule {
             }
         }
 
-    // v2→v3: tabela price_alerts criada pela primeira vez.
+    // v2→v3: tabela price_alerts criada pela primeira vez e alert_log ganhou 6 colunas
+    // (commit 54e2a2d). Sem elas o Room recusava o banco migrado e o app travava ao abrir.
     private val MIGRATION_2_3 =
         object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE alert_log ADD COLUMN storeName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE alert_log ADD COLUMN storeId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE alert_log ADD COLUMN alertType TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE alert_log ADD COLUMN threshold REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE alert_log ADD COLUMN discount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE alert_log ADD COLUMN dealUrl TEXT NOT NULL DEFAULT ''")
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS price_alerts (
