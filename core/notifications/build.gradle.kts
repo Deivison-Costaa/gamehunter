@@ -45,8 +45,6 @@ dependencies {
     implementation(libs.hilt.work)
     ksp(libs.hilt.work.compiler)
     implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.android.mail)
-    implementation(libs.android.activation)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.timber)
 

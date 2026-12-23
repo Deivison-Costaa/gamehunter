@@ -72,16 +72,6 @@
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
 
-# ─── JavaMail (android-mail) ─────────────────────────────────────────────────
--keep class com.sun.mail.** { *; }
--keep class javax.mail.** { *; }
--dontwarn com.sun.mail.**
--dontwarn javax.activation.**
-
-# ─── Firebase ────────────────────────────────────────────────────────────────
--keep class com.google.firebase.** { *; }
--dontwarn com.google.firebase.**
-
 # ─── Coroutines ──────────────────────────────────────────────────────────────
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
