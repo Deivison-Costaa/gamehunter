@@ -68,4 +68,18 @@ class CheckPriceAlertsUseCaseTest {
 
         assertTrue("limite 0 gravado por versões antigas não pode virar alerta de tudo", resultado.isEmpty())
     }
+
+    @Test
+    fun `preco maximo dispara com jogo gratis de verdade com 100 por cento de desconto`() {
+        val resultado = useCase(listOf(price(0.0, cut = 100)), alert(AlertType.MAX_PRICE, 30.0))
+
+        assertEquals(listOf(0.0), resultado.map { it.current })
+    }
+
+    @Test
+    fun `preco zero sem desconto de 100 por cento e dado ausente e nao dispara`() {
+        val resultado = useCase(listOf(price(0.0, cut = 0)), alert(AlertType.MAX_PRICE, 30.0))
+
+        assertTrue(resultado.isEmpty())
+    }
 }

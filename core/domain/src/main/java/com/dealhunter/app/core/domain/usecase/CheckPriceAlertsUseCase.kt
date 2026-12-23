@@ -39,7 +39,9 @@ class CheckPriceAlertsUseCase
                     // Limite <= 0 nunca dispara: alertas gravados por versões antigas (slider começava em 0)
                     // virariam "avisar de qualquer preço" e notificariam todo jogo da lista.
                     AlertType.PERCENTAGE -> alert.threshold >= 1.0 && price.cut >= alert.threshold.toInt()
-                    AlertType.MAX_PRICE -> price.current > 0 && price.current <= alert.threshold
+                    // R$ 0 com desconto de 100% é jogo grátis de verdade e dispara; R$ 0 sem esse corte é
+                    // dado ausente da loja e continua ignorado.
+                    AlertType.MAX_PRICE -> (price.current > 0 || price.cut == 100) && price.current <= alert.threshold
                 }
             }
         }
