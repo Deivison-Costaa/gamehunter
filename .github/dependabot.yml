@@ -1,0 +1,33 @@
+# Atualizações automáticas de dependências (revisão 2026-12, DVO-002).
+# O Dependabot só abre PRs; cada atualização é revisada e mergeada à mão, uma por vez.
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      # Pacotes que precisam subir juntos (mesma família, mesma versão).
+      androidx-compose:
+        patterns:
+          - "androidx.compose*"
+      kotlin-ksp:
+        patterns:
+          - "org.jetbrains.kotlin*"
+          - "com.google.devtools.ksp*"
+      hilt:
+        patterns:
+          - "com.google.dagger*"
+          - "androidx.hilt*"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci(deps)"
