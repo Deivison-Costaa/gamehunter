@@ -3,7 +3,6 @@ package com.dealhunter.app.core.data.repository
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
-import com.dealhunter.app.core.data.database.dao.DealDao
 import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.entity.DealEntity
 import com.dealhunter.app.core.data.database.entity.GameEntity
@@ -19,7 +18,6 @@ import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.data.util.isStoreNameAllowed
 import com.dealhunter.app.core.domain.model.AchievementsHighlight
 import com.dealhunter.app.core.domain.model.AllTimeLow
-import com.dealhunter.app.core.domain.model.Coupon
 import com.dealhunter.app.core.domain.model.CriticTier
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.Game
@@ -37,7 +35,6 @@ import com.dealhunter.app.core.domain.model.SteamCategory
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.Store
-import com.dealhunter.app.core.domain.model.StoreCoupons
 import com.dealhunter.app.core.domain.pricing.ItadFlag
 import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.domain.pricing.isFreeOffer
@@ -143,7 +140,6 @@ class GameRepositoryImpl
         private val ggDealsApiService: GgDealsApiService,
         private val apiKeyDataStore: ApiKeyDataStore,
         private val gameDao: GameDao,
-        private val dealDao: DealDao,
         private val userPreferences: UserPreferencesDataStore,
         private val clock: Clock,
     ) : GameRepository {
@@ -683,14 +679,6 @@ class GameRepositoryImpl
             }
 
             return null
-        }
-
-        override suspend fun findGameIdBySteamAppId(steamAppId: Int): String? = try {
-            val result = itadApiService.lookupGameByAppId(steamAppId)
-            if (result.found) result.game?.id else null
-        } catch (e: Exception) {
-            Timber.e(e, "findGameIdBySteamAppId failed for appId=$steamAppId")
-            null
         }
 
         // Resolve Steam shop IDs (ex.: "sub/123", "app/456") para ITAD game UUIDs.
@@ -1245,35 +1233,6 @@ class GameRepositoryImpl
             },
         ).flow
 
-        override suspend fun getTopDeals(
-            limit: Int,
-            offset: Int,
-        ): List<Deal> {
-            if (offset == 0) {
-                val cached = dealDao.getTopDeals(limit)
-                if (cached.isNotEmpty() && !isCacheExpired(cached.first().cachedAt, DEALS_TTL_MS)) {
-                    return cached.map { it.toDomain() }
-                }
-            }
-            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
-            return try {
-                val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "trending")
-                val deals =
-                    with(ItadMapper) {
-                        response.list
-                            .filter { it.isSteamNonEpic(disabledStores) }
-                            .take(limit)
-                            .map { it.toDomain() }
-                    }
-                val enriched = enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
-                if (offset == 0) dealDao.upsertAll(enriched.map { it.toEntity() })
-                enriched
-            } catch (e: Exception) {
-                Timber.e(e, "getTopDeals failed")
-                if (offset == 0) dealDao.getTopDeals(limit).map { it.toDomain() } else emptyList()
-            }
-        }
-
         override suspend fun getNewestDeals(
             limit: Int,
             offset: Int,
@@ -1292,59 +1251,6 @@ class GameRepositoryImpl
                         .map { it.toDomain() }
                 }
             return enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
-        }
-
-        override suspend fun getLowestPriceDeals(
-            limit: Int,
-            offset: Int,
-        ): List<Deal> {
-            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
-            val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "price")
-            val deals =
-                with(ItadMapper) {
-                    response.list
-                        .filter {
-                            val priceCurrency = it.deal.price.currency
-                            it.deal.price.amount > 0 &&
-                                priceCurrency.isExpectedCurrency() &&
-                                it.isSteamNonEpic(disabledStores)
-                        }.take(limit)
-                        .map { it.toDomain() }
-                }
-            return enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
-        }
-
-        override suspend fun getAllTimeLowDeals(
-            limit: Int,
-            offset: Int,
-        ): List<Deal> {
-            if (offset == 0) {
-                val cached = dealDao.getAllTimeLowDeals(limit)
-                if (cached.isNotEmpty() && !isCacheExpired(cached.first().cachedAt, DEALS_TTL_MS)) {
-                    return cached.map { it.toDomain() }
-                }
-            }
-            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
-            return try {
-                val response = itadApiService.getDeals(offset = offset, limit = limit, sort = "-cut")
-                val deals =
-                    with(ItadMapper) {
-                        response.list
-                            .filter {
-                                val priceCurrency = it.deal.price.currency
-                                it.deal.cut >= 50 &&
-                                    priceCurrency.isExpectedCurrency() &&
-                                    it.isSteamNonEpic(disabledStores)
-                            }.take(limit)
-                            .map { it.toDomain() }
-                    }
-                val enriched = enrichDealsWithVoucherAtl(enrichDealsWithKeyshopPrice(enrichDealsWithCovers(deals)))
-                if (offset == 0) dealDao.upsertAll(enriched.map { it.toEntity() })
-                enriched
-            } catch (e: Exception) {
-                Timber.e(e, "getAllTimeLowDeals failed")
-                if (offset == 0) dealDao.getAllTimeLowDeals(limit).map { it.toDomain() } else emptyList()
-            }
         }
 
         override suspend fun getPopularDeals(
@@ -1470,111 +1376,6 @@ class GameRepositoryImpl
                     Timber.e(e, "getStores failed")
                     cachedStoresRaw?.first ?: emptyList()
                 }
-            }
-        }
-
-        override suspend fun getCoupons(): List<StoreCoupons> {
-            return try {
-                // 1. Cast a wide net: 4 sources in parallel
-                data class Sources(
-                    val pop1: List<com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto>,
-                    val pop2: List<com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto>,
-                    val trending: com.dealhunter.app.core.network.dto.itad.ItadDealsResponseDto,
-                    val bestCuts: com.dealhunter.app.core.network.dto.itad.ItadDealsResponseDto,
-                    val voucherDeals: com.dealhunter.app.core.network.dto.itad.ItadDealsResponseDto,
-                )
-                val src =
-                    coroutineScope {
-                        val d1 = async { itadApiService.getMostPopular(offset = 0, limit = 100) }
-                        val d2 = async { itadApiService.getMostPopular(offset = 100, limit = 100) }
-                        val d3 = async { itadApiService.getDeals(offset = 0, limit = 200, sort = "trending") }
-                        val d4 = async { itadApiService.getDeals(offset = 0, limit = 200, sort = "-cut") }
-                        val d5 = async { itadApiService.getDeals(offset = 0, limit = 200, vouchers = true) }
-                        Sources(d1.await(), d2.await(), d3.await(), d4.await(), d5.await())
-                    }
-                val popularTitleMap = (src.pop1 + src.pop2).associate { it.id to it.title }
-                val dealsTitleMap = (src.trending.list + src.bestCuts.list + src.voucherDeals.list).associate { it.id to it.title }
-                val titleMap = dealsTitleMap + popularTitleMap // popular takes precedence
-                val ids = (popularTitleMap.keys + dealsTitleMap.keys).distinct()
-                if (ids.isEmpty()) return emptyList()
-
-                // 2. Fetch prices with vouchers=true in chunks
-                val prices =
-                    coroutineScope {
-                        ids
-                            .chunked(50)
-                            .map { chunk ->
-                                async { itadApiService.getPrices(deals = true, vouchers = true, ids = chunk) }
-                            }.flatMap { it.await() }
-                    }
-
-                // 3. Collect deal items with a voucher code
-                data class VoucherEntry(
-                    val gameId: String,
-                    val gameTitle: String,
-                    val shopId: Int,
-                    val shopName: String,
-                    val voucher: String,
-                    val cut: Int,
-                    val priceAmount: Double,
-                    val currency: String,
-                    val url: String,
-                )
-
-                val entries =
-                    prices.flatMap { priceDto ->
-                        priceDto.deals
-                            .filter { !it.voucher.isNullOrBlank() }
-                            .map { deal ->
-                                VoucherEntry(
-                                    gameId = priceDto.id,
-                                    gameTitle = titleMap[priceDto.id] ?: "",
-                                    shopId = deal.shop.id,
-                                    shopName = deal.shop.name,
-                                    voucher = deal.voucher.orEmpty(),
-                                    cut = deal.cut,
-                                    priceAmount = deal.price.amount,
-                                    currency = deal.price.currency,
-                                    url = deal.url,
-                                )
-                            }
-                    }
-
-                // 4. Group by store, then deduplicate by voucher code (one entry per unique code)
-                entries
-                    .groupBy { it.shopId }
-                    .map { (_, shopEntries) ->
-                        val first = shopEntries.first()
-                        val store =
-                            Store(
-                                id = first.shopId.toString(),
-                                name = first.shopName,
-                                logoUrl = "",
-                                color = 0xFF00E5C8L,
-                            )
-                        // Each unique code → best-discount representative + how many games use it
-                        val coupons =
-                            shopEntries
-                                .groupBy { it.voucher }
-                                .mapNotNull { (code, codeEntries) ->
-                                    val best = codeEntries.maxByOrNull { it.cut } ?: return@mapNotNull null
-                                    Coupon(
-                                        code = code,
-                                        gameTitle = best.gameTitle,
-                                        gameId = best.gameId,
-                                        discountPct = best.cut,
-                                        priceAmount = best.priceAmount,
-                                        currency = best.currency,
-                                        dealUrl = best.url,
-                                        gamesCount = codeEntries.map { it.gameId }.distinct().size,
-                                    )
-                                }.sortedByDescending { it.discountPct }
-                        StoreCoupons(store = store, coupons = coupons)
-                    }.filter { it.coupons.isNotEmpty() }
-                    .sortedByDescending { it.coupons.maxOf { c -> c.discountPct } }
-            } catch (e: Exception) {
-                Timber.e(e, "getCoupons failed")
-                emptyList()
             }
         }
 
@@ -1960,24 +1761,6 @@ class GameRepositoryImpl
             isAllTimeLow = isATL,
             isFree = isFree,
             isHotDeal = isHot,
-            currency = currency,
-            voucher = voucher,
-        )
-
-        private fun Deal.toEntity(): DealEntity = DealEntity(
-            id = id,
-            gameId = gameId,
-            title = title,
-            coverUrl = coverUrl,
-            salePrice = salePrice,
-            normalPrice = normalPrice,
-            savings = savings,
-            storeName = storeName,
-            storeId = storeId,
-            dealUrl = dealUrl,
-            isATL = isAllTimeLow,
-            isFree = isFree,
-            isHot = isHotDeal,
             currency = currency,
             voucher = voucher,
         )

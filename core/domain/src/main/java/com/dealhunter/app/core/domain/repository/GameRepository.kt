@@ -15,7 +15,6 @@ import com.dealhunter.app.core.domain.model.SteamAchievements
 import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.Store
-import com.dealhunter.app.core.domain.model.StoreCoupons
 import com.dealhunter.app.core.domain.pricing.ItadFlag
 import kotlinx.coroutines.flow.Flow
 
@@ -60,30 +59,13 @@ interface GameRepository {
 
     suspend fun getSteamPackages(gameId: String): List<SteamPackage>
 
-    suspend fun findGameIdBySteamAppId(steamAppId: Int): String?
-
     suspend fun getSteamUserReviews(steamAppId: Int): SteamUserReviews?
 
     suspend fun getSteamAchievements(steamAppId: Int): SteamAchievements?
 
     fun getDeals(filter: DealsFilter = DealsFilter()): Flow<PagingData<Deal>>
 
-    suspend fun getTopDeals(
-        limit: Int = 5,
-        offset: Int = 0,
-    ): List<Deal>
-
     suspend fun getNewestDeals(
-        limit: Int = 10,
-        offset: Int = 0,
-    ): List<Deal>
-
-    suspend fun getLowestPriceDeals(
-        limit: Int = 10,
-        offset: Int = 0,
-    ): List<Deal>
-
-    suspend fun getAllTimeLowDeals(
         limit: Int = 10,
         offset: Int = 0,
     ): List<Deal>
@@ -98,8 +80,6 @@ interface GameRepository {
     suspend fun getF2PGames(): List<Game>
 
     suspend fun getStores(): List<Store>
-
-    suspend fun getCoupons(): List<StoreCoupons>
 
     suspend fun getKeyshopPrice(steamAppId: Int): KeyshopPrice?
 

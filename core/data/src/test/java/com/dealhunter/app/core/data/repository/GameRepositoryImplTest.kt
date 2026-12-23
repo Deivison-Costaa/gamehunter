@@ -1,6 +1,5 @@
 package com.dealhunter.app.core.data.repository
 
-import com.dealhunter.app.core.data.database.dao.DealDao
 import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
@@ -56,7 +55,6 @@ class GameRepositoryImplTest {
         ggDealsApiService = gg,
         apiKeyDataStore = apiKeys,
         gameDao = gameDao,
-        dealDao = mockk<DealDao>(relaxed = true),
         userPreferences = prefs,
         clock = clock,
     )
