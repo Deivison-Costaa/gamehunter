@@ -13,6 +13,7 @@ import com.dealhunter.app.core.data.repository.paging.DealsPagingSource
 import com.dealhunter.app.core.data.repository.paging.GameSearchPagingSource
 import com.dealhunter.app.core.data.repository.paging.PopularDealsPagingSource
 import com.dealhunter.app.core.data.util.DelistedSteamAppIds
+import com.dealhunter.app.core.data.util.ShortLivedCache
 import com.dealhunter.app.core.data.util.isInCurrency
 import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.data.util.isStoreNameAllowed
@@ -47,6 +48,7 @@ import com.dealhunter.app.core.domain.repository.GameMedia
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.network.dto.itad.ItadDealDto
 import com.dealhunter.app.core.network.dto.steam.SteamAppDetailsDataDto
+import com.dealhunter.app.core.network.dto.steam.SteamAppDetailsEntryDto
 import com.dealhunter.app.core.network.dto.steam.extractRequirementString
 import com.dealhunter.app.core.network.mapper.EpicMapper
 import com.dealhunter.app.core.network.mapper.FreeToGameMapper
@@ -145,7 +147,22 @@ class GameRepositoryImpl
         private val userPreferences: UserPreferencesDataStore,
         private val clock: Clock,
     ) : GameRepository {
+        // `appdetails` é pedido por vários caminhos ao abrir um jogo (detalhe, mídia, DLCs, pacotes):
+        // respostas de sucesso valem 5 min e pedidos simultâneos dividem uma única chamada.
+        private val appDetailsCache = ShortLivedCache<Map<String, SteamAppDetailsEntryDto>>(clock, APP_DETAILS_TTL_MS)
+
+        private suspend fun appDetails(
+            appId: String,
+            language: String = "english",
+        ): Map<String, SteamAppDetailsEntryDto> {
+            val loadDetails: suspend () -> Map<String, SteamAppDetailsEntryDto> = {
+                steamStoreApiService.getAppDetails(appIds = appId, language = language)
+            }
+            return appDetailsCache.get("$appId|$language", loadDetails)
+        }
+
         private companion object {
+            const val APP_DETAILS_TTL_MS = 5 * 60 * 1_000L // 5 min
             const val DEALS_TTL_MS = 5 * 60 * 1_000L // 5 min
             const val GAME_TTL_MS = 24 * 60 * 60 * 1_000L // 24h
             const val STORE_PAGE_MAX_BYTES = 512 * 1024 // 512 KB — suficiente para o carousel no topo
@@ -202,8 +219,7 @@ class GameRepositoryImpl
                     cached.steamAppId != null
                 ) {
                     return runCatching {
-                        val data = steamStoreApiService
-                            .getAppDetails(appIds = cached.steamAppId.toString(), language = "brazilian")
+                        val data = appDetails(cached.steamAppId.toString(), "brazilian")
                             .get(cached.steamAppId.toString())
                             ?.takeIf { it.success }
                             ?.data
@@ -300,8 +316,7 @@ class GameRepositoryImpl
                     )
                 ) {
                     runCatching {
-                        val data = steamStoreApiService
-                            .getAppDetails(appIds = info.appid.toString(), language = "brazilian")
+                        val data = appDetails(info.appid.toString(), "brazilian")
                             .get(info.appid.toString())
                             ?.takeIf { it.success }
                             ?.data
@@ -462,7 +477,7 @@ class GameRepositoryImpl
                 val steamDetailsDeferred = if (steamAppId != null) {
                     async {
                         runCatching {
-                            steamStoreApiService.getAppDetails(steamAppId.toString())
+                            appDetails(steamAppId.toString())
                         }.getOrNull()
                     }
                 } else {
@@ -692,7 +707,7 @@ class GameRepositoryImpl
             val steamAppId = gameDao.getById(gameId)?.steamAppId ?: return emptyList()
             return try {
                 // 1. Obter IDs dos pacotes Steam via appdetails
-                val response = steamStoreApiService.getAppDetails(steamAppId.toString())
+                val response = appDetails(steamAppId.toString())
                 val packageIds =
                     response[steamAppId.toString()]
                         ?.takeIf { it.success }
@@ -803,7 +818,7 @@ class GameRepositoryImpl
             val steamAppId = gameDao.getById(gameId)?.steamAppId ?: return emptyList()
             return try {
                 // 1. Obter lista de DLC app IDs via appdetails do jogo principal
-                val gameResponse = steamStoreApiService.getAppDetails(steamAppId.toString())
+                val gameResponse = appDetails(steamAppId.toString())
                 val dlcAppIds =
                     gameResponse[steamAppId.toString()]
                         ?.takeIf { it.success }
@@ -823,7 +838,7 @@ class GameRepositoryImpl
                                     dlcSemaphore.withPermit {
                                         delay(100)
                                         runCatching {
-                                            val dlcResponse = steamStoreApiService.getAppDetails(dlcId.toString())
+                                            val dlcResponse = appDetails(dlcId.toString())
                                             dlcResponse[dlcId.toString()]?.takeIf { it.success }?.data?.toDlc()
                                         }.getOrNull()
                                     }
@@ -967,8 +982,7 @@ class GameRepositoryImpl
         ): GameMedia? {
             // Busca appdetails uma vez: shortDescription (sempre) + screenshots (fallback).
             val appDetailsData: SteamAppDetailsDataDto? = runCatching {
-                steamStoreApiService
-                    .getAppDetails(appIds = steamAppId.toString(), language = "brazilian")
+                appDetails(steamAppId.toString(), "brazilian")
                     .get(steamAppId.toString())
                     ?.takeIf { it.success }
                     ?.data
@@ -1107,7 +1121,7 @@ class GameRepositoryImpl
             gameId: String,
             steamAppId: Int,
         ): GameMedia? {
-            val response = steamStoreApiService.getAppDetails(appIds = steamAppId.toString())
+            val response = appDetails(steamAppId.toString())
             val data = response[steamAppId.toString()]?.takeIf { it.success }?.data ?: return null
             return fetchSteamAppDetailsScreenshotsFromData(gameId, steamAppId, data)
         }
