@@ -334,4 +334,47 @@ class PriceAlertRunnerTest {
         assertTrue(erro is IllegalStateException)
         coVerify { alertLogDao.deleteByIds(listOf(1L)) }
     }
+
+    private fun alertaDoJogo(
+        id: String,
+        loja: Int,
+    ) = PriceAlert(id, AlertType.MAX_PRICE, 50.0, listOf(loja), true, Instant.EPOCH)
+
+    @Test
+    fun `lote que falhou entra no relatorio e os outros seguem`() = runTest {
+        preparar(
+            listOf(jogo("a"), jogo("b"), jogo("c")),
+            alertasPorJogo = listOf(alertaDoJogo("a", 61), alertaDoJogo("b", 35), alertaDoJogo("c", 16)),
+        )
+        coEvery { itad.getPrices(any(), any(), "61", any(), any()) } returns listOf(precos("a", oferta(40.0)))
+        coEvery { itad.getPrices(any(), any(), "35", any(), any()) } throws IOException("sem rede")
+        coEvery { itad.getPrices(any(), any(), "16", any(), any()) } returns listOf(precos("c", oferta(30.0, "Epic Games Store", 16)))
+
+        val relatorio = runner().run(bypassDedup = false)
+
+        assertEquals(3, relatorio.batchesTotal)
+        assertEquals(1, relatorio.batchesFailed)
+        assertEquals(listOf("a", "c"), enviadas.single().map { it.gameId })
+    }
+
+    @Test
+    fun `execucao sem falhas gera relatorio limpo`() = runTest {
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        val relatorio = runner().run(bypassDedup = false)
+
+        assertEquals(0, relatorio.batchesFailed)
+        assertEquals(RunDecision.SUCCESS, relatorio.decide(attempt = 0))
+    }
+
+    @Test
+    fun `falha parcial pede nova tentativa ate o teto e depois falha com motivo`() {
+        val parcial = RunReport(batchesTotal = 3, batchesFailed = 1)
+
+        assertEquals(RunDecision.RETRY, parcial.decide(attempt = 0))
+        assertEquals(RunDecision.RETRY, parcial.decide(attempt = MAX_ATTEMPTS - 2))
+        assertEquals(RunDecision.FAILURE, parcial.decide(attempt = MAX_ATTEMPTS - 1))
+        assertEquals("1 de 3 lotes de preços falharam", parcial.failureReason())
+    }
 }

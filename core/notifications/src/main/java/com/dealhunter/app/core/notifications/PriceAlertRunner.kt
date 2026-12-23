@@ -52,6 +52,32 @@ data class MatchingDeal(
     val currency: String,
 )
 
+/** Máximo de execuções do worker por ciclo (a 1ª mais as novas tentativas). */
+const val MAX_ATTEMPTS = 5
+
+enum class RunDecision { SUCCESS, RETRY, FAILURE }
+
+/**
+ * Resultado de uma execução. Só os lotes de preços dos jogos **com alerta** (fase 1) contam como
+ * falha: são eles que decidem se um aviso deixou de ser enviado. As fases de cache de preços e de
+ * menor preço histórico continuam tolerantes.
+ */
+data class RunReport(
+    val batchesTotal: Int,
+    val batchesFailed: Int,
+) {
+    val hasFailures: Boolean get() = batchesFailed > 0
+
+    /** Falha parcial pede nova tentativa; no teto de tentativas, o ciclo termina como falha. */
+    fun decide(attempt: Int): RunDecision = when {
+        !hasFailures -> RunDecision.SUCCESS
+        attempt < MAX_ATTEMPTS - 1 -> RunDecision.RETRY
+        else -> RunDecision.FAILURE
+    }
+
+    fun failureReason(): String = "$batchesFailed de $batchesTotal lotes de preços falharam"
+}
+
 /** Quem exibe as notificações de oferta. Existe para o runner não depender de Android. */
 interface AlertNotifier {
     /** `false` se o usuário (ou o sistema) bloqueou as notificações do app ou do canal de alertas. */
@@ -88,18 +114,25 @@ class PriceAlertRunner
             val recentlyNotified: Set<String>,
         )
 
-        suspend fun run(bypassDedup: Boolean) {
-            val context = loadContext(bypassDedup) ?: return
+        suspend fun run(bypassDedup: Boolean): RunReport {
+            val context = loadContext(bypassDedup) ?: return RunReport(batchesTotal = 0, batchesFailed = 0)
 
             // 1) Verificar alertas e atualizar cache dos jogos COM alerta
-            val allMatches = checkAlertedGames(context)
+            val check = checkAlertedGames(context)
             // 2) Atualizar cache de preços dos jogos SEM alerta
             refreshGamesWithoutAlert(context)
             // 3) Atualizar allTimeLow de todos os jogos
             refreshAllTimeLows(context)
             // 4) Enviar notificações dos matches encontrados
-            notifyMatches(allMatches, bypassDedup)
+            notifyMatches(check.matches, bypassDedup)
+            return RunReport(check.batchesTotal, check.batchesFailed)
         }
+
+        private class AlertCheck(
+            val matches: List<MatchingDeal>,
+            val batchesTotal: Int,
+            val batchesFailed: Int,
+        )
 
         private suspend fun loadContext(bypassDedup: Boolean): RunContext? {
             // Lê preferências de lojas habilitadas uma única vez por execução.
@@ -138,12 +171,14 @@ class PriceAlertRunner
             return RunContext(allGames, disabledStores, keyshopEnabled, publisherByGameId, effectiveAlerts, recentlyNotified)
         }
 
-        private suspend fun checkAlertedGames(context: RunContext): List<MatchingDeal> {
+        private suspend fun checkAlertedGames(context: RunContext): AlertCheck {
             val effectiveAlerts = context.effectiveAlerts
-            if (effectiveAlerts.isEmpty()) return emptyList()
+            if (effectiveAlerts.isEmpty()) return AlertCheck(emptyList(), 0, 0)
 
             Timber.d("PriceAlertRunner: verificando alertas para %d jogos", effectiveAlerts.size)
             val allMatches = mutableListOf<MatchingDeal>()
+            var batchesTotal = 0
+            var batchesFailed = 0
             val byStoreFilter = effectiveAlerts.entries.groupBy { (_, alert) -> alert.storeIds.sorted() }
 
             for ((storeIds, entries) in byStoreFilter) {
@@ -152,6 +187,7 @@ class PriceAlertRunner
                 val shopsParam = itadStoreIds.takeIf { it.isNotEmpty() }?.joinToString(",")
 
                 entries.map { (gameId, _) -> gameId }.chunked(BATCH_SIZE).forEach { batch ->
+                    batchesTotal++
                     suspendRunCatching {
                         val prices =
                             itadApiService.getPrices(
@@ -173,10 +209,13 @@ class PriceAlertRunner
                         if (priceUpdates.isNotEmpty()) {
                             savedGameDao.updatePricesBatch(priceUpdates)
                         }
-                    }.onFailure { Timber.e(it, "Erro ao verificar preços para batch $batch") }
+                    }.onFailure {
+                        batchesFailed++
+                        Timber.e(it, "Erro ao verificar preços para batch $batch")
+                    }
                 }
             }
-            return allMatches
+            return AlertCheck(allMatches, batchesTotal, batchesFailed)
         }
 
         /** Preços em BRL, de lojas permitidas, já com a inferência de DRM pelo publisher. */

@@ -9,6 +9,7 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
@@ -24,6 +25,7 @@ class PriceAlertWorker
     ) : CoroutineWorker(context, params) {
         companion object {
             const val KEY_BYPASS_DEDUP = "bypass_dedup"
+            const val KEY_FAILURE_REASON = "failure_reason"
             private const val WORKER_NOTIFICATION_ID = 2001
         }
 
@@ -51,9 +53,9 @@ class PriceAlertWorker
 
         override suspend fun doWork(): Result = runCatching {
             // Cap de tentativas: evita retry infinito em outage prolongado da API.
-            if (runAttemptCount >= 5) {
+            if (runAttemptCount >= MAX_ATTEMPTS) {
                 Timber.w("PriceAlertWorker: máximo de tentativas atingido, desistindo")
-                return Result.success()
+                return Result.failure(workDataOf(KEY_FAILURE_REASON to "máximo de tentativas atingido"))
             }
             // Promove a foreground para não ser encerrado em execuções longas (Android 14+), mas é
             // opcional: o sistema pode recusar (ForegroundServiceStartNotAllowedException, permissão
@@ -65,9 +67,21 @@ class PriceAlertWorker
             } catch (e: Exception) {
                 Timber.w(e, "PriceAlertWorker: setForeground recusado, seguindo sem foreground")
             }
-            runner.run(bypassDedup = inputData.getBoolean(KEY_BYPASS_DEDUP, false))
-            Timber.d("PriceAlertWorker: concluído com sucesso")
-            Result.success()
+            val report = runner.run(bypassDedup = inputData.getBoolean(KEY_BYPASS_DEDUP, false))
+            when (report.decide(attempt = runAttemptCount)) {
+                RunDecision.SUCCESS -> {
+                    Timber.d("PriceAlertWorker: concluído com sucesso")
+                    Result.success()
+                }
+                RunDecision.RETRY -> {
+                    Timber.w("PriceAlertWorker: %s, nova tentativa", report.failureReason())
+                    Result.retry()
+                }
+                RunDecision.FAILURE -> {
+                    Timber.e("PriceAlertWorker: %s, desistindo", report.failureReason())
+                    Result.failure(workDataOf(KEY_FAILURE_REASON to report.failureReason()))
+                }
+            }
         }.getOrElse { e ->
             Timber.e(e, "PriceAlertWorker falhou")
             Result.retry()
