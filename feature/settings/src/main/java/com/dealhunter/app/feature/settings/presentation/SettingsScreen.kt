@@ -1,12 +1,15 @@
 package com.dealhunter.app.feature.settings.presentation
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -80,6 +83,13 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Esta tela exibe chaves de API: bloqueia captura de tela, gravação e miniatura em "recentes".
+    DisposableEffect(context) {
+        val window = context.findHostActivity()?.window
+        window?.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
 
     // Atualiza status de bateria ao voltar do Settings do Android
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -731,4 +741,10 @@ fun SettingsScreen(
             )
         }
     }
+}
+
+private tailrec fun Context.findHostActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findHostActivity()
+    else -> null
 }
