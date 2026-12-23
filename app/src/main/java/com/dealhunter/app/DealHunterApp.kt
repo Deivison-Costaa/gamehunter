@@ -8,6 +8,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.dealhunter.app.core.data.database.DatabaseCleanup
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.diagnostics.CrashReporter
@@ -23,9 +24,11 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 import okio.Path.Companion.toPath
 import timber.log.Timber
 import javax.inject.Inject
+import javax.inject.Named
 
 @HiltAndroidApp
 class DealHunterApp :
@@ -33,6 +36,12 @@ class DealHunterApp :
     Configuration.Provider,
     SingletonImageLoader.Factory {
     @Inject lateinit var workerFactory: HiltWorkerFactory
+
+    // Mesmo cliente base das APIs (pool de conexões e threads compartilhados); Lazy porque o Coil
+    // pode pedir o loader antes de a injeção terminar.
+    @Inject
+    @Named("base")
+    lateinit var baseHttpClient: dagger.Lazy<OkHttpClient>
 
     @Inject lateinit var databaseCleanup: DatabaseCleanup
 
@@ -57,6 +66,7 @@ class DealHunterApp :
         val maxMemory = Runtime.getRuntime().maxMemory()
         return ImageLoader
             .Builder(context)
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { baseHttpClient.get() })) }
             .memoryCache {
                 MemoryCache
                     .Builder()

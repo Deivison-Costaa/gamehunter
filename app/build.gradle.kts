@@ -152,6 +152,8 @@ dependencies {
 
     // Logging
     implementation(libs.timber)
+    implementation(libs.okhttp)
+    implementation(libs.coil.network.okhttp)
 
     // Process restart
     implementation(libs.process.phoenix)

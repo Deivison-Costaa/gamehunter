@@ -86,18 +86,31 @@ object NetworkModule {
         redactHeader("X-API-Key")
     }
 
+    /**
+     * Cliente base: um só pool de conexões, dispatcher e timeouts para o app todo. Os clientes de cada
+     * API derivam dele com `newBuilder()` (só mudam os interceptors), e o Coil usa este mesmo cliente
+     * para as imagens. Antes eram 10 clientes independentes, cada um com pool e threads próprios.
+     */
+    @Provides
+    @Singleton
+    @Named("base")
+    fun provideBaseOkHttpClient(): OkHttpClient = OkHttpClient
+        .Builder()
+        .withDefaultTimeouts()
+        .build()
+
     // ── ITAD ──────────────────────────────────────────────────────────────────
 
     @Provides
     @Singleton
     @Named("itad")
     fun provideItadOkHttpClient(
+        @Named("base") base: OkHttpClient,
         apiKeyInterceptor: ApiKeyInterceptor,
         rateLimitInterceptor: RateLimitInterceptor,
         loggingInterceptor: HttpLoggingInterceptor,
-    ): OkHttpClient = OkHttpClient
-        .Builder()
-        .withDefaultTimeouts()
+    ): OkHttpClient = base
+        .newBuilder()
         .addInterceptor(apiKeyInterceptor)
         .addInterceptor(rateLimitInterceptor)
         .addInterceptor(loggingInterceptor)
@@ -120,9 +133,11 @@ object NetworkModule {
     @Provides
     @Singleton
     @Named("rawg")
-    fun provideRawgOkHttpClient(loggingInterceptor: HttpLoggingInterceptor): OkHttpClient = OkHttpClient
-        .Builder()
-        .withDefaultTimeouts()
+    fun provideRawgOkHttpClient(
+        @Named("base") base: OkHttpClient,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = base
+        .newBuilder()
         .addInterceptor(loggingInterceptor)
         .build()
 
@@ -144,12 +159,12 @@ object NetworkModule {
     @Singleton
     @Named("igdb")
     fun provideIgdbOkHttpClient(
+        @Named("base") base: OkHttpClient,
         igdbAuthInterceptor: IgdbAuthInterceptor,
         igdbTokenAuthenticator: IgdbTokenAuthenticator,
         loggingInterceptor: HttpLoggingInterceptor,
-    ): OkHttpClient = OkHttpClient
-        .Builder()
-        .withDefaultTimeouts()
+    ): OkHttpClient = base
+        .newBuilder()
         .addInterceptor(igdbAuthInterceptor)
         .authenticator(igdbTokenAuthenticator)
         .addInterceptor(loggingInterceptor)
@@ -173,9 +188,11 @@ object NetworkModule {
     @Provides
     @Singleton
     @Named("twitchOAuth")
-    fun provideTwitchOAuthOkHttpClient(loggingInterceptor: HttpLoggingInterceptor): OkHttpClient = OkHttpClient
-        .Builder()
-        .withDefaultTimeouts()
+    fun provideTwitchOAuthOkHttpClient(
+        @Named("base") base: OkHttpClient,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = base
+        .newBuilder()
         .addInterceptor(loggingInterceptor)
         .build()
 
@@ -199,12 +216,12 @@ object NetworkModule {
     @Singleton
     @Named("twitchHelix")
     fun provideTwitchHelixOkHttpClient(
+        @Named("base") base: OkHttpClient,
         igdbAuthInterceptor: IgdbAuthInterceptor,
         igdbTokenAuthenticator: IgdbTokenAuthenticator,
         loggingInterceptor: HttpLoggingInterceptor,
-    ): OkHttpClient = OkHttpClient
-        .Builder()
-        .withDefaultTimeouts()
+    ): OkHttpClient = base
+        .newBuilder()
         .addInterceptor(igdbAuthInterceptor)
         .authenticator(igdbTokenAuthenticator)
         .addInterceptor(loggingInterceptor)
@@ -227,9 +244,11 @@ object NetworkModule {
     @Provides
     @Singleton
     @Named("steam")
-    fun provideSteamOkHttpClient(loggingInterceptor: HttpLoggingInterceptor): OkHttpClient = OkHttpClient
-        .Builder()
-        .withDefaultTimeouts()
+    fun provideSteamOkHttpClient(
+        @Named("base") base: OkHttpClient,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = base
+        .newBuilder()
         .addInterceptor(loggingInterceptor)
         .build()
 
@@ -251,12 +270,12 @@ object NetworkModule {
     @Singleton
     @Named("steamStore")
     fun provideSteamStoreOkHttpClient(
+        @Named("base") base: OkHttpClient,
         rateLimitInterceptor: RateLimitInterceptor,
         loggingInterceptor: HttpLoggingInterceptor,
         steamAgeGateInterceptor: SteamAgeGateInterceptor,
-    ): OkHttpClient = OkHttpClient
-        .Builder()
-        .withDefaultTimeouts()
+    ): OkHttpClient = base
+        .newBuilder()
         .addInterceptor(rateLimitInterceptor)
         .addInterceptor(loggingInterceptor)
         // Cookie de bypass do age gate da Steam, enviado só com "Permitir conteúdo adulto" ligado.
@@ -281,12 +300,12 @@ object NetworkModule {
     @Singleton
     @Named("ggdeals")
     fun provideGgDealsOkHttpClient(
+        @Named("base") base: OkHttpClient,
         ggDealsApiKeyInterceptor: GgDealsApiKeyInterceptor,
         rateLimitInterceptor: RateLimitInterceptor,
         loggingInterceptor: HttpLoggingInterceptor,
-    ): OkHttpClient = OkHttpClient
-        .Builder()
-        .withDefaultTimeouts()
+    ): OkHttpClient = base
+        .newBuilder()
         .addInterceptor(ggDealsApiKeyInterceptor)
         .addInterceptor(rateLimitInterceptor)
         .addInterceptor(loggingInterceptor)
@@ -310,11 +329,11 @@ object NetworkModule {
     @Singleton
     @Named("hltb")
     fun provideHltbOkHttpClient(
+        @Named("base") base: OkHttpClient,
         hltbBrowserHeadersInterceptor: HltbBrowserHeadersInterceptor,
         loggingInterceptor: HttpLoggingInterceptor,
-    ): OkHttpClient = OkHttpClient
-        .Builder()
-        .withDefaultTimeouts()
+    ): OkHttpClient = base
+        .newBuilder()
         .addInterceptor(hltbBrowserHeadersInterceptor)
         .addInterceptor(loggingInterceptor)
         .build()
@@ -342,9 +361,11 @@ object NetworkModule {
     @Provides
     @Singleton
     @Named("default")
-    fun provideDefaultOkHttpClient(loggingInterceptor: HttpLoggingInterceptor): OkHttpClient = OkHttpClient
-        .Builder()
-        .withDefaultTimeouts()
+    fun provideDefaultOkHttpClient(
+        @Named("base") base: OkHttpClient,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = base
+        .newBuilder()
         .addInterceptor(loggingInterceptor)
         .build()
 
