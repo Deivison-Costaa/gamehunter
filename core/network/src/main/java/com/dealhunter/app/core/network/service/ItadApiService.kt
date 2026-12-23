@@ -1,5 +1,6 @@
 package com.dealhunter.app.core.network.service
 
+import com.dealhunter.app.core.network.CredentialOverride
 import com.dealhunter.app.core.network.dto.itad.ItadBundleDto
 import com.dealhunter.app.core.network.dto.itad.ItadDealsResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadGameDto
@@ -15,6 +16,7 @@ import com.dealhunter.app.core.network.dto.itad.ItadStoreLowResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadSubsResponseDto
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -24,6 +26,7 @@ interface ItadApiService {
     suspend fun searchGames(
         @Query("title") title: String,
         @Query("results") results: Int = 20,
+        @Header(CredentialOverride.KEY) keyOverride: String? = null,
     ): List<ItadGameDto>
 
     @POST("games/prices/v3")

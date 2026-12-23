@@ -1,6 +1,7 @@
 package com.dealhunter.app.core.network.interceptor
 
 import com.dealhunter.app.core.network.ApiKeyProvider
+import com.dealhunter.app.core.network.CredentialOverride
 import com.dealhunter.app.core.network.service.TwitchOAuthApiService
 import dagger.Lazy
 import kotlinx.coroutines.runBlocking
@@ -38,6 +39,8 @@ class IgdbTokenAuthenticator
             route: Route?,
             response: Response,
         ): Request? {
+            // 401 ao testar credenciais candidatas é a resposta que se quer observar: não renova.
+            if (response.request.header(CredentialOverride.CLIENT_ID) != null) return null
             if (responseCount(response) >= 2) {
                 Timber.w("IgdbTokenAuthenticator: limite de retry atingido, abortando refresh")
                 return null

@@ -2,6 +2,7 @@ package com.dealhunter.app.core.network.interceptor
 
 import com.dealhunter.app.core.network.ApiCredentials
 import com.dealhunter.app.core.network.ApiKeyProvider
+import com.dealhunter.app.core.network.CredentialOverride
 import okhttp3.Interceptor
 import okhttp3.Response
 import timber.log.Timber
@@ -21,8 +22,10 @@ class IgdbAuthInterceptor
         private val apiKeyProvider: ApiKeyProvider,
     ) : Interceptor {
         override fun intercept(chain: Interceptor.Chain): Response {
-            val clientId = apiKeyProvider.getIgdbClientIdSync()
-            val token = apiKeyProvider.getIgdbTokenSync()
+            // Teste de credenciais candidatas: usa os valores da requisição, sem tocar nas salvas.
+            val original = chain.request()
+            val clientId = original.header(CredentialOverride.CLIENT_ID) ?: apiKeyProvider.getIgdbClientIdSync()
+            val token = original.header(CredentialOverride.TOKEN) ?: apiKeyProvider.getIgdbTokenSync()
 
             if (clientId == null || token == null) {
                 Timber.w("IgdbAuthInterceptor: missing credentials, skipping auth headers")
@@ -36,9 +39,10 @@ class IgdbAuthInterceptor
             }
 
             val request =
-                chain
-                    .request()
+                original
                     .newBuilder()
+                    .removeHeader(CredentialOverride.CLIENT_ID)
+                    .removeHeader(CredentialOverride.TOKEN)
                     .header("Client-ID", clientId)
                     .header("Authorization", "Bearer $token")
                     .build()

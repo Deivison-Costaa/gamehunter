@@ -1,11 +1,12 @@
 package com.dealhunter.app.core.domain.repository
 
+import com.dealhunter.app.core.domain.model.KeyCheck
 import kotlinx.coroutines.flow.Flow
 
 interface ApiKeyRepository {
     fun isItadConfigured(): Flow<Boolean>
 
-    suspend fun validateItadKey(key: String): Boolean
+    suspend fun validateItadKey(key: String): KeyCheck
 
     suspend fun saveItadKey(key: String)
 
@@ -25,7 +26,7 @@ interface ApiKeyRepository {
     suspend fun validateIgdbCredentials(
         clientId: String,
         token: String,
-    ): Boolean
+    ): KeyCheck
 
     fun getItadKey(): Flow<String?>
 
@@ -37,5 +38,5 @@ interface ApiKeyRepository {
 
     suspend fun clearGgDealsKey()
 
-    suspend fun validateGgDealsKey(key: String): Boolean
+    suspend fun validateGgDealsKey(key: String): KeyCheck
 }

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -198,6 +199,13 @@ private fun StatusIndicator(status: ApiKeyStatus) {
                 Icons.Default.Error,
                 contentDescription = "Inválida",
                 tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp),
+            )
+        ApiKeyStatus.UNVERIFIED ->
+            Icon(
+                Icons.Default.Warning,
+                contentDescription = "Não foi possível validar (sem conexão ou serviço indisponível)",
+                tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(20.dp),
             )
         ApiKeyStatus.VALIDATING -> CircularProgressIndicator(modifier = Modifier.size(20.dp))

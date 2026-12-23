@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,8 +42,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.dealhunter.app.core.domain.model.KeyCheck
 
-enum class ApiKeyStatus { UNCONFIGURED, VALID, INVALID, VALIDATING }
+/** `UNVERIFIED`: o teste não pôde ser concluído (sem rede, tempo esgotado), o que não prova chave ruim. */
+enum class ApiKeyStatus { UNCONFIGURED, VALID, INVALID, UNVERIFIED, VALIDATING }
+
+fun KeyCheck.toStatus(): ApiKeyStatus = when (this) {
+    KeyCheck.VALID -> ApiKeyStatus.VALID
+    KeyCheck.INVALID -> ApiKeyStatus.INVALID
+    KeyCheck.UNAVAILABLE -> ApiKeyStatus.UNVERIFIED
+}
 
 @Composable
 fun ApiKeyCard(
@@ -167,6 +176,13 @@ private fun StatusIndicator(status: ApiKeyStatus) {
                 Icons.Default.Error,
                 contentDescription = "Inválida",
                 tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp),
+            )
+        ApiKeyStatus.UNVERIFIED ->
+            Icon(
+                Icons.Default.Warning,
+                contentDescription = "Não foi possível validar (sem conexão ou serviço indisponível)",
+                tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(20.dp),
             )
         ApiKeyStatus.VALIDATING -> CircularProgressIndicator(modifier = Modifier.size(20.dp))

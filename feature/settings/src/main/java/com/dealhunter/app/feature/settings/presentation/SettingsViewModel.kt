@@ -20,6 +20,7 @@ import com.dealhunter.app.core.notifications.AlertRunHealth
 import com.dealhunter.app.core.notifications.PriceAlertNotifier
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
+import com.dealhunter.app.feature.settings.presentation.components.toStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -197,8 +198,8 @@ class SettingsViewModel
         fun onTestItadKey(key: String) {
             viewModelScope.launch {
                 _uiState.update { it.copy(itadKeyStatus = ApiKeyStatus.VALIDATING) }
-                val isValid = checkApiKeyUseCase.validate(key)
-                _uiState.update { it.copy(itadKeyStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
+                val result = checkApiKeyUseCase.validate(key)
+                _uiState.update { it.copy(itadKeyStatus = result.toStatus()) }
             }
         }
 
@@ -211,8 +212,8 @@ class SettingsViewModel
         fun onTestGgDealsKey(key: String) {
             viewModelScope.launch {
                 _uiState.update { it.copy(ggDealsKeyStatus = ApiKeyStatus.VALIDATING) }
-                val isValid = apiKeyRepository.validateGgDealsKey(key)
-                _uiState.update { it.copy(ggDealsKeyStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
+                val result = apiKeyRepository.validateGgDealsKey(key)
+                _uiState.update { it.copy(ggDealsKeyStatus = result.toStatus()) }
             }
         }
 
@@ -244,8 +245,8 @@ class SettingsViewModel
         ) {
             viewModelScope.launch {
                 _uiState.update { it.copy(igdbStatus = ApiKeyStatus.VALIDATING) }
-                val isValid = apiKeyRepository.validateIgdbCredentials(clientId, token)
-                _uiState.update { it.copy(igdbStatus = if (isValid) ApiKeyStatus.VALID else ApiKeyStatus.INVALID) }
+                val result = apiKeyRepository.validateIgdbCredentials(clientId, token)
+                _uiState.update { it.copy(igdbStatus = result.toStatus()) }
             }
         }
 
