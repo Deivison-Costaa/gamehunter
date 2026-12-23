@@ -44,7 +44,19 @@ class PriceAlertRunnerTest {
     private val alertLogDao = mockk<AlertLogDao>(relaxed = true)
     private val prefs = mockk<UserPreferencesDataStore>()
     private val enviadas = mutableListOf<List<MatchingDeal>>()
-    private val notifier = AlertNotifier { enviadas += it }
+    private val eventos = mutableListOf<String>()
+    private var notificacoesAtivas = true
+    private var falhaAoNotificar: Exception? = null
+    private val notifier =
+        object : AlertNotifier {
+            override fun areNotificationsEnabled() = notificacoesAtivas
+
+            override fun notifyDeals(matches: List<MatchingDeal>) {
+                eventos += "notificar"
+                falhaAoNotificar?.let { throw it }
+                enviadas += matches
+            }
+        }
     private val clock: Clock = Clock.fixed(Instant.parse("2026-05-01T10:00:00Z"), ZoneOffset.UTC)
 
     private fun runner() = PriceAlertRunner(
@@ -107,6 +119,10 @@ class PriceAlertRunnerTest {
         every { prefs.getDisabledStores() } returns flowOf(lojasDesativadas)
         every { prefs.getKeyshopEnabled() } returns flowOf(keyshopLigado)
         coEvery { itad.getHistoryLow(any(), any()) } returns emptyList()
+        coEvery { alertLogDao.insertAll(any()) } coAnswers {
+            eventos += "gravar"
+            firstArg<List<AlertLogEntity>>().indices.map { it + 1L }
+        }
     }
 
     private fun precos(
@@ -135,10 +151,10 @@ class PriceAlertRunnerTest {
         assertEquals("a", envio.gameId)
         assertEquals(40.0, envio.price, 0.001)
         assertEquals("Steam", envio.storeName)
-        val log = slot<AlertLogEntity>()
-        coVerify { alertLogDao.insert(capture(log)) }
-        assertEquals("a", log.captured.gameId)
-        assertEquals(40.0, log.captured.currentPrice, 0.001)
+        val logs = slot<List<AlertLogEntity>>()
+        coVerify { alertLogDao.insertAll(capture(logs)) }
+        assertEquals("a", logs.captured.single().gameId)
+        assertEquals(40.0, logs.captured.single().currentPrice, 0.001)
     }
 
     @Test
@@ -181,7 +197,7 @@ class PriceAlertRunnerTest {
         runner().run(bypassDedup = true)
 
         assertEquals(1, enviadas.size)
-        coVerify(exactly = 0) { alertLogDao.insert(any()) }
+        coVerify(exactly = 0) { alertLogDao.insertAll(any()) }
     }
 
     @Test
@@ -283,5 +299,39 @@ class PriceAlertRunnerTest {
                 .atlJson
                 .isNullOrBlank(),
         )
+    }
+
+    @Test
+    fun `o log de envio e gravado antes da notificacao`() = runTest {
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertEquals(listOf("gravar", "notificar"), eventos)
+    }
+
+    @Test
+    fun `notificacoes desativadas nao notificam nem gravam o log`() = runTest {
+        notificacoesAtivas = false
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertTrue(eventos.isEmpty())
+        coVerify(exactly = 0) { alertLogDao.insertAll(any()) }
+    }
+
+    @Test
+    fun `falha ao notificar desfaz o log e repassa o erro para o worker tentar de novo`() = runTest {
+        falhaAoNotificar = IllegalStateException("sem permissão")
+        preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        val erro = runCatching { runner().run(bypassDedup = false) }.exceptionOrNull()
+
+        assertTrue(erro is IllegalStateException)
+        coVerify { alertLogDao.deleteByIds(listOf(1L)) }
     }
 }

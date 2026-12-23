@@ -10,6 +10,13 @@ interface AlertLogDao {
     @Insert
     suspend fun insert(log: AlertLogEntity)
 
+    /** Grava todos os registros numa única transação e devolve os ids gerados. */
+    @Insert
+    suspend fun insertAll(logs: List<AlertLogEntity>): List<Long>
+
+    @Query("DELETE FROM alert_log WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
     @Query("SELECT * FROM alert_log WHERE sentAt > :afterMillis ORDER BY sentAt DESC")
     suspend fun getRecent(afterMillis: Long): List<AlertLogEntity>
 

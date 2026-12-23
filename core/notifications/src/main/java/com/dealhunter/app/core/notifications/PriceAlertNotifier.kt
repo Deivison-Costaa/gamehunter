@@ -40,6 +40,12 @@ class PriceAlertNotifier
             notificationManager.notify(NOTIFICATION_ID_TEST, notification)
         }
 
+        override fun areNotificationsEnabled(): Boolean {
+            if (!notificationManager.areNotificationsEnabled()) return false
+            val channel = notificationManager.getNotificationChannel(PriceAlertNotificationChannel.CHANNEL_ID)
+            return channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
+        }
+
         override fun notifyDeals(matches: List<MatchingDeal>) {
             if (matches.isEmpty()) return
 

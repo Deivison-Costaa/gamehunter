@@ -53,7 +53,10 @@ data class MatchingDeal(
 )
 
 /** Quem exibe as notificações de oferta. Existe para o runner não depender de Android. */
-fun interface AlertNotifier {
+interface AlertNotifier {
+    /** `false` se o usuário (ou o sistema) bloqueou as notificações do app ou do canal de alertas. */
+    fun areNotificationsEnabled(): Boolean
+
     fun notifyDeals(matches: List<MatchingDeal>)
 }
 
@@ -281,27 +284,38 @@ class PriceAlertRunner
                 Timber.d("PriceAlertRunner: nenhuma oferta corresponde aos alertas")
                 return
             }
+            if (!notifier.areNotificationsEnabled()) {
+                // Sem permissão não há como avisar: não grava o log, para o alerta ainda poder
+                // disparar quando o usuário reativar as notificações.
+                Timber.w("PriceAlertRunner: notificações desativadas, %d ofertas não enviadas", allMatches.size)
+                return
+            }
             Timber.d("PriceAlertRunner: %d ofertas encontradas, notificando", allMatches.size)
-            notifier.notifyDeals(allMatches)
 
-            if (!bypassDedup) {
-                allMatches.forEach { match ->
-                    alertLogDao.insert(
-                        AlertLogEntity(
-                            gameId = match.gameId,
-                            gameName = match.gameTitle,
-                            currentPrice = match.price,
-                            storeName = match.storeName,
-                            storeId = match.storeId,
-                            alertType = match.alert.alertType.name,
-                            threshold = match.alert.threshold,
-                            discount = match.discount,
-                            dealUrl = match.dealUrl,
-                        ),
-                    )
-                }
+            // Grava o log ANTES de notificar (numa única transação): se o processo morrer entre os
+            // dois passos, a próxima execução não repete a notificação. Se a notificação falhar
+            // com exceção, desfaz o log para a nova tentativa do worker ainda poder avisar.
+            val logIds = if (bypassDedup) emptyList() else alertLogDao.insertAll(allMatches.map { it.toLog() })
+            try {
+                notifier.notifyDeals(allMatches)
+            } catch (e: Exception) {
+                if (logIds.isNotEmpty()) alertLogDao.deleteByIds(logIds)
+                throw e
             }
         }
+
+        private fun MatchingDeal.toLog() = AlertLogEntity(
+            gameId = gameId,
+            gameName = gameTitle,
+            currentPrice = price,
+            storeName = storeName,
+            storeId = storeId,
+            alertType = alert.alertType.name,
+            threshold = alert.threshold,
+            discount = discount,
+            dealUrl = dealUrl,
+            sentAt = clock.millis(),
+        )
 
         private fun List<Price>.withKeyshop(
             keyshopPrice: Double?,
