@@ -4,6 +4,8 @@ import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.Price
+import com.dealhunter.app.core.domain.pricing.BestOffer
+import com.dealhunter.app.core.domain.pricing.resolveBestOffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

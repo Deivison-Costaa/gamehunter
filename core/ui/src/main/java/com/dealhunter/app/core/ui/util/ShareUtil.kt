@@ -3,6 +3,7 @@ package com.dealhunter.app.core.ui.util
 import android.content.Context
 import androidx.core.app.ShareCompat
 import com.dealhunter.app.core.domain.model.Game
+import com.dealhunter.app.core.domain.pricing.BestOffer
 
 object ShareUtil {
     fun buildGameDealShareText(

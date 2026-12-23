@@ -122,15 +122,15 @@ import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamPlayerStats
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
+import com.dealhunter.app.core.domain.pricing.BestOffer
+import com.dealhunter.app.core.domain.pricing.resolveBestOffer
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.PriceTag
 import com.dealhunter.app.core.ui.components.PriceTagType
-import com.dealhunter.app.core.ui.util.BestOffer
 import com.dealhunter.app.core.ui.util.PriceFormatter
 import com.dealhunter.app.core.ui.util.ShareUtil
 import com.dealhunter.app.core.ui.util.openWebUri
-import com.dealhunter.app.core.ui.util.resolveBestOffer
 import com.dealhunter.app.feature.gamedetail.presentation.components.AchievementsBottomSheet
 import com.dealhunter.app.feature.gamedetail.presentation.components.CategoryChip
 import com.dealhunter.app.feature.gamedetail.presentation.components.HowLongToBeatErrorChip

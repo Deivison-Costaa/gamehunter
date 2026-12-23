@@ -1,4 +1,4 @@
-package com.dealhunter.app.core.ui.util
+package com.dealhunter.app.core.domain.pricing
 
 import com.dealhunter.app.core.domain.model.AllTimeLow
 import com.dealhunter.app.core.domain.model.KeyshopPrice
