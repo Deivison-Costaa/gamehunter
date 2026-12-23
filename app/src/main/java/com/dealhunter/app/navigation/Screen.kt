@@ -35,12 +35,6 @@ sealed class Screen(
     }
 
     // Other screens (accessible via AppBar/drawer)
-    data object Wishlist : Screen("wishlist")
-
-    data object Collection : Screen("collection")
-
-    data object Stores : Screen("stores")
-
     data object Events : Screen("events")
 
     data object Settings : Screen("settings")

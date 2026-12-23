@@ -9,7 +9,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
-import com.dealhunter.app.feature.collection.presentation.CollectionScreen
 import com.dealhunter.app.feature.deals.presentation.DealsScreen
 import com.dealhunter.app.feature.events.presentation.EventsScreen
 import com.dealhunter.app.feature.freegames.presentation.FreeGamesScreen
@@ -19,8 +18,6 @@ import com.dealhunter.app.feature.mediaviewer.presentation.MediaViewerScreen
 import com.dealhunter.app.feature.mylist.presentation.MyListScreen
 import com.dealhunter.app.feature.search.presentation.SearchScreen
 import com.dealhunter.app.feature.settings.presentation.SettingsScreen
-import com.dealhunter.app.feature.stores.presentation.StoresScreen
-import com.dealhunter.app.feature.wishlist.presentation.WishlistScreen
 
 // O esquema vale com "D" maiúsculo (como os links antigos) e minúsculo (o que navegadores e a maioria
 // dos apps enviam: esquemas são minúsculos por convenção). O manifest declara as duas formas.
@@ -157,20 +154,6 @@ fun DealHunterNavGraph(
         }
 
         // ─── Other Screens ──────────────────────────────────────────────────
-
-        composable(route = Screen.Wishlist.route) {
-            WishlistScreen()
-        }
-
-        composable(route = Screen.Collection.route) {
-            CollectionScreen()
-        }
-
-        composable(route = Screen.Stores.route) {
-            StoresScreen(
-                onStoreClick = { navController.navigate(Screen.Deals.route) },
-            )
-        }
 
         composable(
             route = Screen.Events.route,

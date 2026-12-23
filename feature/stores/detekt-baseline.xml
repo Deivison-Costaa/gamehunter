@@ -1,7 +1,0 @@
-<?xml version="1.0" ?>
-<SmellBaseline>
-  <ManuallySuppressedIssues></ManuallySuppressedIssues>
-  <CurrentIssues>
-    <ID>UnusedParameter:StoresScreen.kt$onStoreClick: (String) -&gt; Unit = {}</ID>
-  </CurrentIssues>
-</SmellBaseline>
