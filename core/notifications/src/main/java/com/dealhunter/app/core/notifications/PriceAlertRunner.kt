@@ -14,6 +14,7 @@ import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.data.util.isStoreNameAllowed
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
+import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
 import com.dealhunter.app.core.domain.util.suspendRunCatching
@@ -30,6 +31,12 @@ import javax.inject.Inject
 
 private const val BATCH_SIZE = 200
 private const val DEDUP_WINDOW_MS = 22 * 60 * 60 * 1000L
+
+/** Idade máxima do preço keyshop gravado para ele entrar na comparação do alerta. */
+private const val KEYSHOP_MAX_AGE_MS = 24 * 60 * 60 * 1000L
+
+/** Limite de IDs por consulta ao GG.deals. */
+private const val KEYSHOP_BATCH_SIZE = 100
 
 /**
  * Moeda esperada para alertas e preços salvos no cache da MyList. As chamadas usam
@@ -101,8 +108,16 @@ class PriceAlertRunner
         private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase,
         private val notifier: AlertNotifier,
         private val userPreferences: UserPreferencesDataStore,
+        private val gameRepository: GameRepository,
         private val clock: Clock,
     ) {
+        /** Último preço keyshop conhecido de um jogo e quando foi consultado. */
+        private class KeyshopSnapshot(
+            val price: Double,
+            val currency: String?,
+            val updatedAt: Long,
+        )
+
         /** Dados lidos uma única vez por execução e compartilhados pelas fases. */
         private class RunContext(
             val allGames: List<SavedGameEntity>,
@@ -111,6 +126,7 @@ class PriceAlertRunner
             val publisherByGameId: Map<String, String>,
             val effectiveAlerts: Map<String, PriceAlert>,
             val recentlyNotified: Set<String>,
+            val keyshop: MutableMap<String, KeyshopSnapshot>,
         )
 
         suspend fun run(bypassDedup: Boolean): RunReport {
@@ -167,7 +183,13 @@ class PriceAlertRunner
                 } else {
                     alertLogDao.getRecent(clock.millis() - DEDUP_WINDOW_MS).map { it.gameId }.toSet()
                 }
-            return RunContext(allGames, disabledStores, keyshopEnabled, publisherByGameId, effectiveAlerts, recentlyNotified)
+            val keyshop =
+                allGames
+                    .mapNotNull { game ->
+                        game.keyshopPrice?.let { game.gameId to KeyshopSnapshot(it, game.keyshopCurrency, game.keyshopUpdatedAt) }
+                    }.toMap()
+                    .toMutableMap()
+            return RunContext(allGames, disabledStores, keyshopEnabled, publisherByGameId, effectiveAlerts, recentlyNotified, keyshop)
         }
 
         private suspend fun checkAlertedGames(context: RunContext): AlertCheck {
@@ -184,6 +206,7 @@ class PriceAlertRunner
             // alerta é aplicado pelo CheckPriceAlertsUseCase, só para decidir o disparo.
             effectiveAlerts.keys.toList().chunked(BATCH_SIZE).forEach { batch ->
                 batchesTotal++
+                refreshKeyshopPrices(batch, context)
                 suspendRunCatching {
                     val prices =
                         itadApiService.getPrices(
@@ -212,6 +235,33 @@ class PriceAlertRunner
             return AlertCheck(allMatches, batchesTotal, batchesFailed)
         }
 
+        /**
+         * Consulta o GG.deals dos jogos com alerta e grava o preço keyshop com a hora da consulta.
+         * Sem isso o alerta compararia um valor gravado quando o jogo foi salvo (ou na última vez
+         * que a Minha Lista foi aberta), possivelmente de semanas atrás. Falha aqui não conta como
+         * falha de lote: o keyshop é opcional e o valor antigo só vale se tiver menos de 24h.
+         */
+        private suspend fun refreshKeyshopPrices(
+            gameIds: List<String>,
+            context: RunContext,
+        ) {
+            if (!context.keyshopEnabled) return
+            val ignorados = context.allGames
+                .filter { it.ignoreKeyshopFromBestPrice }
+                .map { it.gameId }
+                .toSet()
+            gameIds.filter { it !in ignorados }.chunked(KEYSHOP_BATCH_SIZE).forEach { chunk ->
+                suspendRunCatching { gameRepository.getKeyshopPricesBatch(chunk) }
+                    .onSuccess { prices ->
+                        val now = clock.millis()
+                        prices.forEach { (gameId, price) ->
+                            savedGameDao.updateKeyshopPrice(gameId, price.currentPrice, price.currency, now)
+                            context.keyshop[gameId] = KeyshopSnapshot(price.currentPrice, price.currency, now)
+                        }
+                    }.onFailure { Timber.w(it, "Erro ao atualizar keyshop para %d jogos", chunk.size) }
+            }
+        }
+
         /** Preços em BRL, de lojas permitidas, já com a inferência de DRM pelo publisher. */
         private fun freshPricesFor(
             priceDto: ItadPriceDto,
@@ -235,7 +285,9 @@ class PriceAlertRunner
             val game = context.allGames.find { it.gameId == gameId } ?: return null
             val pricesForAlert =
                 if (context.keyshopEnabled && !game.ignoreKeyshopFromBestPrice) {
-                    freshPrices.withKeyshop(game.keyshopPrice, game.keyshopCurrency)
+                    // Só usa o keyshop consultado nas últimas 24h.
+                    val keyshop = context.keyshop[gameId]?.takeIf { clock.millis() - it.updatedAt <= KEYSHOP_MAX_AGE_MS }
+                    freshPrices.withKeyshop(keyshop?.price, keyshop?.currency)
                 } else {
                     freshPrices
                 }

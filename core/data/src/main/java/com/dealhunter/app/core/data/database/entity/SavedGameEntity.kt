@@ -23,5 +23,6 @@ data class SavedGameEntity(
     val tags: String = "[]", // JSON List<String>
     val keyshopPrice: Double? = null,
     val keyshopCurrency: String? = null,
+    val keyshopUpdatedAt: Long = 0L, // epoch millis da última consulta ao GG.deals; 0 = nunca
     val ignoreKeyshopFromBestPrice: Boolean = false,
 )

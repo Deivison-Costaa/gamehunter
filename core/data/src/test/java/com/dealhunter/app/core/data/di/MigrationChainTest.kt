@@ -182,6 +182,26 @@ class MigrationChainTest {
         assertEquals(listOf("g1|1000||0"), linhas)
     }
 
+    @Test
+    fun `migracao 21 para 22 acrescenta keyshopUpdatedAt zerado e preserva os jogos salvos`() {
+        val conexao = novaConexao().also { criaBancoDoSchema(it, 21) }
+        conexao.createStatement().use { st ->
+            st.execute(
+                "INSERT INTO saved_games (id, gameId, title, developer, description, prices, personalNote, savedAt, " +
+                    "hasFreshPrices, tags, keyshopPrice, keyshopCurrency, ignoreKeyshopFromBestPrice, criticTier) " +
+                    "VALUES ('s1', 'g1', 'Jogo', '', '', '[]', '', 1000, 0, '[]', 40.0, 'BRL', 0, 'UNKNOWN')",
+            )
+        }
+
+        ALL_MIGRATIONS_ORDENADAS.first { it.startVersion == 21 }.migrate(bancoFalso(conexao))
+
+        val linhas =
+            conexao.consulta("SELECT gameId, keyshopPrice, keyshopUpdatedAt FROM saved_games") { rs ->
+                "${rs.getString("gameId")}|${rs.getDouble("keyshopPrice")}|${rs.getLong("keyshopUpdatedAt")}"
+            }
+        assertEquals(listOf("g1|40.0|0"), linhas)
+    }
+
     private fun colunas(
         conexao: Connection,
         tabela: String,

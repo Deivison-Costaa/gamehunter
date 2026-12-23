@@ -91,11 +91,15 @@ interface SavedGameDao {
         path: String?,
     )
 
-    @Query("UPDATE saved_games SET keyshopPrice = :price, keyshopCurrency = :currency WHERE gameId = :gameId")
+    @Query(
+        "UPDATE saved_games SET keyshopPrice = :price, keyshopCurrency = :currency, keyshopUpdatedAt = :updatedAt " +
+            "WHERE gameId = :gameId",
+    )
     suspend fun updateKeyshopPrice(
         gameId: String,
         price: Double?,
         currency: String?,
+        updatedAt: Long,
     )
 
     @Query("UPDATE saved_games SET ignoreKeyshopFromBestPrice = :ignore WHERE gameId = :gameId")

@@ -9,7 +9,9 @@ import com.dealhunter.app.core.data.database.entity.AlertLogEntity
 import com.dealhunter.app.core.data.database.entity.SavedGameEntity
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.domain.model.AlertType
+import com.dealhunter.app.core.domain.model.KeyshopPrice
 import com.dealhunter.app.core.domain.model.PriceAlert
+import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
 import com.dealhunter.app.core.network.dto.itad.ItadAmountDto
@@ -43,6 +45,7 @@ class PriceAlertRunnerTest {
     private val itad = mockk<ItadApiService>()
     private val alertLogDao = mockk<AlertLogDao>(relaxed = true)
     private val prefs = mockk<UserPreferencesDataStore>()
+    private val gameRepository = mockk<GameRepository>()
     private val enviadas = mutableListOf<List<MatchingDeal>>()
     private val eventos = mutableListOf<String>()
     private var notificacoesAtivas = true
@@ -68,12 +71,14 @@ class PriceAlertRunnerTest {
         checkPriceAlertsUseCase = CheckPriceAlertsUseCase(),
         notifier = notifier,
         userPreferences = prefs,
+        gameRepository = gameRepository,
         clock = clock,
     )
 
     private fun jogo(
         id: String,
         keyshop: Double? = null,
+        keyshopHa: Long? = 60 * 60 * 1000L,
     ) = SavedGameEntity(
         id = id,
         gameId = id,
@@ -82,6 +87,7 @@ class PriceAlertRunnerTest {
         savedAt = 0L,
         keyshopPrice = keyshop,
         keyshopCurrency = "BRL",
+        keyshopUpdatedAt = keyshopHa?.let { clock.millis() - it } ?: 0L,
     )
 
     private fun oferta(
@@ -119,6 +125,7 @@ class PriceAlertRunnerTest {
         every { prefs.getDisabledStores() } returns flowOf(lojasDesativadas)
         every { prefs.getKeyshopEnabled() } returns flowOf(keyshopLigado)
         coEvery { itad.getHistoryLow(any(), any()) } returns emptyList()
+        coEvery { gameRepository.getKeyshopPricesBatch(any()) } returns emptyMap()
         coEvery { alertLogDao.insertAll(any()) } coAnswers {
             eventos += "gravar"
             firstArg<List<AlertLogEntity>>().indices.map { it + 1L }
@@ -403,5 +410,54 @@ class PriceAlertRunnerTest {
         assertEquals(RunDecision.RETRY, parcial.decide(attempt = MAX_ATTEMPTS - 2))
         assertEquals(RunDecision.FAILURE, parcial.decide(attempt = MAX_ATTEMPTS - 1))
         assertEquals("1 de 3 lotes de preços falharam", parcial.failureReason())
+    }
+
+    private fun keyshopDe(valor: Double) = KeyshopPrice(currentPrice = valor, historicalLow = null, currency = "BRL", gameUrl = "")
+
+    @Test
+    fun `keyshop antigo e atualizado antes de comparar e o valor novo manda`() = runTest {
+        // Gravado a R$ 40 há 3 dias; o GG.deals agora responde R$ 70. O alerta é até R$ 50.
+        val tresDias = 3 * 24 * 60 * 60 * 1000L
+        preparar(listOf(jogo("a", keyshop = 40.0, keyshopHa = tresDias)), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(60.0)))
+        coEvery { gameRepository.getKeyshopPricesBatch(listOf("a")) } returns mapOf("a" to keyshopDe(70.0))
+
+        runner().run(bypassDedup = false)
+
+        assertTrue("R$ 40 é antigo; o preço novo (R$ 70) não atende ao alerta", enviadas.isEmpty())
+        coVerify { savedGameDao.updateKeyshopPrice("a", 70.0, "BRL", clock.millis()) }
+    }
+
+    @Test
+    fun `keyshop com mais de 24h e sem como atualizar e ignorado`() = runTest {
+        val doisDias = 2 * 24 * 60 * 60 * 1000L
+        preparar(listOf(jogo("a", keyshop = 40.0, keyshopHa = doisDias)), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(60.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertTrue(enviadas.isEmpty())
+    }
+
+    @Test
+    fun `keyshop atualizado ha menos de 24h e usado mesmo sem nova resposta`() = runTest {
+        preparar(listOf(jogo("a", keyshop = 40.0, keyshopHa = 2 * 60 * 60 * 1000L)), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(60.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertEquals("Keyshop", enviadas.single().single().storeName)
+    }
+
+    @Test
+    fun `jogo que ignora o keyshop nao e consultado no GG deals`() = runTest {
+        val ignorando = jogo("a", keyshop = 40.0).copy(ignoreKeyshopFromBestPrice = true)
+        preparar(listOf(ignorando), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(60.0)))
+
+        runner().run(bypassDedup = false)
+
+        coVerify(exactly = 0) { gameRepository.getKeyshopPricesBatch(any()) }
+        assertTrue(enviadas.isEmpty())
     }
 }

@@ -134,6 +134,16 @@ object DatabaseModule {
             }
         }
 
+    // v22: registra quando o preço keyshop de cada jogo salvo foi consultado (0 = nunca), para o
+    // alerta de preço ignorar um valor antigo. Linhas existentes ficam em 0 e são tratadas como
+    // vencidas até a próxima consulta.
+    private val MIGRATION_21_22 =
+        object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE saved_games ADD COLUMN keyshopUpdatedAt INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
     // v21: adiciona steamCategories, achievementsTotal, achievementsHighlighted; força refetch em jogos Steam.
     private val MIGRATION_20_21 =
         object : Migration(20, 21) {
@@ -300,6 +310,7 @@ object DatabaseModule {
             MIGRATION_18_19,
             MIGRATION_19_20,
             MIGRATION_20_21,
+            MIGRATION_21_22,
         )
 
     @Provides

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.time.Clock
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,6 +24,7 @@ class MyListRepositoryImpl
     @Inject
     constructor(
         private val savedGameDao: SavedGameDao,
+        private val clock: Clock,
     ) : MyListRepository {
         override fun getSavedGames(): Flow<List<SavedGame>> = savedGameDao.getAll().map { entities -> entities.map { it.toDomain() } }
 
@@ -95,7 +97,7 @@ class MyListRepositoryImpl
             price: Double?,
             currency: String?,
         ) {
-            savedGameDao.updateKeyshopPrice(gameId, price, currency)
+            savedGameDao.updateKeyshopPrice(gameId, price, currency, clock.millis())
         }
 
         override suspend fun updateIgnoreKeyshop(
@@ -213,6 +215,7 @@ class MyListRepositoryImpl
             tags = json.encodeToString(tags),
             keyshopPrice = keyshopPrice,
             keyshopCurrency = keyshopCurrency,
+            keyshopUpdatedAt = if (keyshopPrice != null) clock.millis() else 0L,
             ignoreKeyshopFromBestPrice = ignoreKeyshopFromBestPrice,
         )
     }
