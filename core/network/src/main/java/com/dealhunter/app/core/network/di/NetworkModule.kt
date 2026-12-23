@@ -7,6 +7,7 @@ import com.dealhunter.app.core.network.interceptor.HltbBrowserHeadersInterceptor
 import com.dealhunter.app.core.network.interceptor.IgdbAuthInterceptor
 import com.dealhunter.app.core.network.interceptor.IgdbTokenAuthenticator
 import com.dealhunter.app.core.network.interceptor.RateLimitInterceptor
+import com.dealhunter.app.core.network.interceptor.SteamAgeGateInterceptor
 import com.dealhunter.app.core.network.service.EpicFreeGamesApiService
 import com.dealhunter.app.core.network.service.FreeToGameApiService
 import com.dealhunter.app.core.network.service.GamerPowerApiService
@@ -252,22 +253,15 @@ object NetworkModule {
     fun provideSteamStoreOkHttpClient(
         rateLimitInterceptor: RateLimitInterceptor,
         loggingInterceptor: HttpLoggingInterceptor,
+        steamAgeGateInterceptor: SteamAgeGateInterceptor,
     ): OkHttpClient = OkHttpClient
         .Builder()
         .withDefaultTimeouts()
         .addInterceptor(rateLimitInterceptor)
         .addInterceptor(loggingInterceptor)
-        // Cookies de bypass do age gate da Steam — sem eles, jogos com conteúdo adulto
-        // (ex: The Witcher 3) redirecionam para a página de verificação de idade e o
-        // gamehighlight_desktopcarousel com trailers não é encontrado no HTML.
-        .addInterceptor { chain ->
-            val request = chain
-                .request()
-                .newBuilder()
-                .addHeader("Cookie", "birthtime=628502401; wants_mature_content=1")
-                .build()
-            chain.proceed(request)
-        }.build()
+        // Cookie de bypass do age gate da Steam, enviado só com "Permitir conteúdo adulto" ligado.
+        .addInterceptor(steamAgeGateInterceptor)
+        .build()
 
     @Provides
     @Singleton

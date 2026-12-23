@@ -39,6 +39,7 @@ class UserPreferencesDataStore
             val MY_LIST_SORT_DIRECTION = stringPreferencesKey("my_list_sort_direction")
             val IGNORED_KEYSHOP_GAME_IDS = stringSetPreferencesKey("ignored_keyshop_game_ids")
             val KEYSHOP_ENABLED = booleanPreferencesKey("keyshop_enabled")
+            val ALLOW_MATURE_CONTENT = booleanPreferencesKey("allow_mature_content")
             val HLTB_ENABLED = booleanPreferencesKey("hltb_enabled")
             val PROTONDB_ENABLED = booleanPreferencesKey("protondb_enabled")
             val DYNAMIC_COLORS_ENABLED = booleanPreferencesKey("dynamic_colors_enabled")
@@ -110,6 +111,11 @@ class UserPreferencesDataStore
         fun getKeyshopEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.KEYSHOP_ENABLED] ?: true }
 
         suspend fun saveKeyshopEnabled(enabled: Boolean) = dataStore.edit { it[Keys.KEYSHOP_ENABLED] = enabled }
+
+        /** Permite o cookie de bypass do age gate da Steam. Ligado por padrão (decisão D11). */
+        fun getAllowMatureContent(): Flow<Boolean> = dataStore.data.map { it[Keys.ALLOW_MATURE_CONTENT] ?: true }
+
+        suspend fun saveAllowMatureContent(enabled: Boolean) = dataStore.edit { it[Keys.ALLOW_MATURE_CONTENT] = enabled }
 
         // HLTB integration is opt-in (default OFF) — labeled "beta" in UI because it
         // depends on a non-official endpoint that may break unannounced.

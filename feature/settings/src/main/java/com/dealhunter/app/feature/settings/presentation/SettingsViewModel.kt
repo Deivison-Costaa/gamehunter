@@ -61,6 +61,7 @@ data class SettingsUiState(
     val alertRunStale: Boolean = false,
     val isBatteryOptimizationDisabled: Boolean = false,
     val keyshopEnabled: Boolean = true,
+    val allowMatureContent: Boolean = true,
     val hltbEnabled: Boolean = false,
     val protonDbEnabled: Boolean = true,
     val dynamicColorsEnabled: Boolean = false,
@@ -155,6 +156,9 @@ class SettingsViewModel
                 status to AlertRunHealth.isStale(clock.millis(), schedule, status.lastSuccessfulRunAt)
             }.launchAndCollect { (status, stale) ->
                 _uiState.update { it.copy(alertRunStatus = status, alertRunStale = stale) }
+            }
+            userPreferences.getAllowMatureContent().launchAndCollect { allowed ->
+                _uiState.update { it.copy(allowMatureContent = allowed) }
             }
             userPreferences.getKeyshopEnabled().launchAndCollect { enabled ->
                 _uiState.update { it.copy(keyshopEnabled = enabled) }
@@ -313,6 +317,10 @@ class SettingsViewModel
                 CrashReporter.clearCrashLog(appContext)
                 _uiState.update { it.copy(crashLog = null) }
             }
+        }
+
+        fun onToggleAllowMatureContent(enabled: Boolean) {
+            viewModelScope.launch { userPreferences.saveAllowMatureContent(enabled) }
         }
 
         fun onToggleKeyshop(enabled: Boolean) {
