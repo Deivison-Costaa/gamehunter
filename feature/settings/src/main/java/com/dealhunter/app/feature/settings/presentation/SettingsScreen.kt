@@ -66,6 +66,7 @@ import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.core.data.util.ExcludedStoreKeys
 import com.dealhunter.app.feature.settings.presentation.components.AlertRunStatusCard
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyCard
+import com.dealhunter.app.feature.settings.presentation.components.BackupCard
 import com.dealhunter.app.feature.settings.presentation.components.DiagnosticsCard
 import com.dealhunter.app.feature.settings.presentation.components.IgdbCredentialsCard
 import com.dealhunter.app.feature.settings.presentation.components.NotificationScheduleCard
@@ -115,6 +116,13 @@ fun SettingsScreen(
         if (uiState.cacheClearedFeedback) {
             snackbarHostState.showSnackbar("Cache limpo. Seus jogos salvos e alertas foram preservados.")
             viewModel.onDismissCacheClearedFeedback()
+        }
+    }
+
+    LaunchedEffect(uiState.backupMessage) {
+        uiState.backupMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.onBackupMessageShown()
         }
     }
 
@@ -757,6 +765,12 @@ fun SettingsScreen(
                 )
                 Text("Testar alertas de preço agora")
             }
+
+            BackupCard(
+                busy = uiState.backupBusy,
+                onExport = viewModel::onExportBackup,
+                onImport = viewModel::onImportBackup,
+            )
 
             // ── About section ──────────────────────────────────────────────────
             Spacer(Modifier.height(8.dp))

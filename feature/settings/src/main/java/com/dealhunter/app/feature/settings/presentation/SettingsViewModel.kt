@@ -1,6 +1,7 @@
 package com.dealhunter.app.feature.settings.presentation
 
 import android.content.Context
+import android.net.Uri
 import android.os.PowerManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,17 +13,22 @@ import com.dealhunter.app.core.data.datastore.NotificationMode
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
+import com.dealhunter.app.core.domain.repository.InvalidBackupException
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
+import com.dealhunter.app.core.domain.repository.UserDataBackupRepository
 import com.dealhunter.app.core.domain.usecase.CheckApiKeyUseCase
 import com.dealhunter.app.core.domain.usecase.SaveApiKeyUseCase
 import com.dealhunter.app.core.notifications.AlertRunHealth
 import com.dealhunter.app.core.notifications.PriceAlertNotifier
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
+import com.dealhunter.app.feature.settings.R
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
 import com.dealhunter.app.feature.settings.presentation.components.toStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +37,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.Clock
 import java.time.DayOfWeek
@@ -69,6 +76,8 @@ data class SettingsUiState(
     val steamPlayersEnabled: Boolean = true,
     val disabledStores: Set<String> = emptySet(),
     val crashLog: String? = null,
+    val backupBusy: Boolean = false,
+    val backupMessage: String? = null,
 )
 
 @HiltViewModel
@@ -87,6 +96,7 @@ class SettingsViewModel
         private val databaseCleanup: DatabaseCleanup,
         private val userPreferences: UserPreferencesDataStore,
         private val alertRunStatusStore: AlertRunStatusStore,
+        private val userDataBackup: UserDataBackupRepository,
         private val clock: Clock,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(SettingsUiState())
@@ -302,6 +312,70 @@ class SettingsViewModel
             _uiState.update { it.copy(notificationTestTriggered = false) }
         }
 
+        /** Grava o backup no arquivo escolhido pelo usuário (seletor de documentos do sistema). */
+        fun onExportBackup(uri: Uri) {
+            if (_uiState.value.backupBusy) return
+            viewModelScope.launch {
+                _uiState.update { it.copy(backupBusy = true) }
+                val message =
+                    try {
+                        val text = userDataBackup.exportJson()
+                        withContext(Dispatchers.IO) {
+                            appContext.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                                ?: error("sem saída")
+                        }
+                        appContext.getString(R.string.backup_exported)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.w(e, "SettingsViewModel: falha ao exportar o backup")
+                        appContext.getString(R.string.backup_export_failed)
+                    }
+                _uiState.update { it.copy(backupBusy = false, backupMessage = message) }
+            }
+        }
+
+        /** Lê o arquivo escolhido e adiciona o que faltar; um arquivo inválido não altera nada. */
+        fun onImportBackup(uri: Uri) {
+            if (_uiState.value.backupBusy) return
+            viewModelScope.launch {
+                _uiState.update { it.copy(backupBusy = true) }
+                val message =
+                    try {
+                        val text = withContext(Dispatchers.IO) { readBackupText(uri) }
+                        val r = userDataBackup.importJson(text)
+                        appContext.getString(R.string.backup_imported, r.gamesAdded, r.gamesSkipped, r.alertsAdded)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: InvalidBackupException) {
+                        e.message ?: appContext.getString(R.string.backup_import_failed)
+                    } catch (e: Exception) {
+                        Timber.w(e, "SettingsViewModel: falha ao importar o backup")
+                        appContext.getString(R.string.backup_import_failed)
+                    }
+                _uiState.update { it.copy(backupBusy = false, backupMessage = message) }
+            }
+        }
+
+        fun onBackupMessageShown() {
+            _uiState.update { it.copy(backupMessage = null) }
+        }
+
+        private fun readBackupText(uri: Uri): String {
+            val stream = appContext.contentResolver.openInputStream(uri) ?: error("sem entrada")
+            stream.bufferedReader(Charsets.UTF_8).use { reader ->
+                val out = StringBuilder()
+                val buffer = CharArray(READ_CHUNK)
+                while (true) {
+                    val n = reader.read(buffer)
+                    if (n < 0) break
+                    out.append(buffer, 0, n)
+                    if (out.length > MAX_BACKUP_CHARS) throw InvalidBackupException(appContext.getString(R.string.backup_import_too_big))
+                }
+                return out.toString()
+            }
+        }
+
         fun onClearCache() {
             if (_uiState.value.isClearingCache) return
             viewModelScope.launch {
@@ -391,3 +465,6 @@ class SettingsViewModel
             }
         }
     }
+
+private const val MAX_BACKUP_CHARS = 5_000_000
+private const val READ_CHUNK = 8_192
