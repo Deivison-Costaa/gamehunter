@@ -126,7 +126,7 @@ class DealsPagingSource(
                 ?.amount ?: return@filter false
 
             // Mantém se a loja selecionada empatar ou vencer o preço ITAD global
-            selectedStorePrice <= cheapestOverall * 1.01
+            selectedStorePrice <= cheapestOverall * STORE_LEADER_TOLERANCE
         }
     }
 
@@ -351,3 +351,6 @@ class DealsPagingSource(
         }
     }
 }
+
+/** Margem de 1% para considerar que a loja escolhida "empata" com o menor preço entre todas as lojas. */
+private const val STORE_LEADER_TOLERANCE = 1.01

@@ -68,6 +68,7 @@ import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.pricing.KeyshopStore
 import com.dealhunter.app.core.domain.pricing.dealBadges
 import com.dealhunter.app.core.domain.pricing.discountPercent
+import com.dealhunter.app.core.domain.pricing.isPriceStale
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.ErrorState
@@ -410,9 +411,7 @@ private fun SavedGameCard(
         }
     val isStale =
         game.prices.isNotEmpty() &&
-            game.pricesUpdatedAt?.let {
-                System.currentTimeMillis() - it.toEpochMilli() > 24 * 60 * 60 * 1000L
-            } ?: true
+            isPriceStale(game.pricesUpdatedAt?.toEpochMilli(), System.currentTimeMillis())
 
     Card(
         modifier =

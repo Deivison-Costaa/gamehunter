@@ -11,6 +11,7 @@ import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.pricing.KeyshopStore
 import com.dealhunter.app.core.domain.pricing.discountPercent
+import com.dealhunter.app.core.domain.pricing.isPriceStale
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
@@ -62,8 +63,6 @@ data class MyListUiState(
     val keyshopEnabled: Boolean = true,
     val disabledStores: Set<String> = emptySet(),
 )
-
-private val PRICE_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000L // 24h
 
 @HiltViewModel
 class MyListViewModel
@@ -155,7 +154,7 @@ class MyListViewModel
                     .getMyListViewMode()
                     .catch { Timber.e(it, "MyListViewModel: erro ao observar viewMode") }
                     .collect { mode ->
-                        val viewMode = suspendRunCatching { ViewMode.valueOf(mode) }.getOrDefault(ViewMode.GRID)
+                        val viewMode = ViewMode.fromName(mode)
                         _uiState.update { it.copy(viewMode = viewMode) }
                     }
             }
@@ -331,8 +330,7 @@ class MyListViewModel
                 } else {
                     games
                         .filter { game ->
-                            val updatedAt = game.pricesUpdatedAt?.toEpochMilli() ?: 0L
-                            game.prices.isEmpty() || (now - updatedAt) > PRICE_STALE_THRESHOLD_MS
+                            game.prices.isEmpty() || isPriceStale(game.pricesUpdatedAt?.toEpochMilli(), now)
                         }.map { it.gameId }
                 }
 

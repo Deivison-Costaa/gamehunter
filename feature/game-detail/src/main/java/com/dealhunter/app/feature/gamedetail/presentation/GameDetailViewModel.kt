@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.time.Instant
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.days
 
 sealed class DlcNavEvent {
     data class InApp(
@@ -550,8 +551,8 @@ class GameDetailViewModel
             if (atl == null) return null
             val historyAllTime = minInWindow(history, cutoff = 0L) ?: return null
             val now = System.currentTimeMillis()
-            val cutoff3m = now - 90L * 24 * 60 * 60 * 1000
-            val cutoff1y = now - 365L * 24 * 60 * 60 * 1000
+            val cutoff3m = now - 90.days.inWholeMilliseconds
+            val cutoff1y = now - 365.days.inWholeMilliseconds
             val currentOffer = prices
                 .filter { it.current > 0.0 }
                 .minByOrNull { it.current }

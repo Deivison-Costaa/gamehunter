@@ -13,6 +13,7 @@ import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.days
 
 @Singleton
 class DatabaseCleanup
@@ -24,8 +25,8 @@ class DatabaseCleanup
     ) {
         suspend fun pruneOldData() = withContext(Dispatchers.IO) {
             suspendRunCatching {
-                val sevenDaysAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
-                val thirtyDaysAgo = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+                val sevenDaysAgo = System.currentTimeMillis() - 7.days.inWholeMilliseconds
+                val thirtyDaysAgo = System.currentTimeMillis() - 30.days.inWholeMilliseconds
 
                 gameDao.deleteCachedBefore(sevenDaysAgo)
                 alertLogDao.deleteOlderThan(thirtyDaysAgo)
