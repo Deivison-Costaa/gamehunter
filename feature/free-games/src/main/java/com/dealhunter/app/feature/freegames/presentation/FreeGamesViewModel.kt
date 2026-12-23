@@ -6,6 +6,7 @@ import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.UiState
 import com.dealhunter.app.core.domain.repository.GameRepository
+import com.dealhunter.app.core.network.error.toUserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,7 +67,7 @@ class FreeGamesViewModel
                         },
                         onFailure = { e ->
                             Timber.e(e, "getFreeGames failed")
-                            val err = UiState.Error(e.message ?: "Erro ao carregar")
+                            val err = UiState.Error(e.toUserMessage())
                             err to err
                         },
                     )
@@ -80,7 +81,7 @@ class FreeGamesViewModel
                                 onSuccess = { UiState.Success(it) },
                                 onFailure = { e ->
                                     Timber.e(e, "getF2PGames failed")
-                                    UiState.Error(e.message ?: "Erro ao carregar")
+                                    UiState.Error(e.toUserMessage())
                                 },
                             ),
                         isRefreshing = false,

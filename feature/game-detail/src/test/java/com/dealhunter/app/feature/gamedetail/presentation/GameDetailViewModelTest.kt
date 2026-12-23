@@ -71,7 +71,7 @@ class GameDetailViewModelTest {
 
         val estado = vm.uiState.value
         assertFalse(estado.isLoading)
-        assertEquals("falha inesperada", estado.error)
+        assertEquals("Não foi possível carregar os dados. Tente de novo.", estado.error)
     }
 
     @Test

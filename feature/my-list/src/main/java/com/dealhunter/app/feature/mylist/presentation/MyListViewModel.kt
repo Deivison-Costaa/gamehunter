@@ -14,6 +14,7 @@ import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
 import com.dealhunter.app.core.domain.usecase.GetStoresUseCase
+import com.dealhunter.app.core.network.error.toUserMessage
 import com.dealhunter.app.core.ui.components.ViewMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
@@ -209,7 +210,7 @@ class MyListViewModel
                     .getSavedGames()
                     .catch { e ->
                         Timber.e(e, "Erro ao carregar jogos")
-                        _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar jogos") }
+                        _uiState.update { it.copy(isLoading = false, error = e.toUserMessage()) }
                     }.collect { games ->
                         val current = _uiState.value
                         val filtered = applyStoreFilterToSavedGames(games, current.disabledStores)

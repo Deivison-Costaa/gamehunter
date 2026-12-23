@@ -39,6 +39,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.dealhunter.app.core.domain.model.Deal
+import com.dealhunter.app.core.network.error.toUserMessage
 import com.dealhunter.app.core.ui.components.ApiKeyLockedState
 import com.dealhunter.app.core.ui.components.ErrorState
 import com.dealhunter.app.core.ui.components.GameCard
@@ -129,7 +130,7 @@ fun DealsScreen(
                     }
                 deals.loadState.refresh is LoadState.Error ->
                     ErrorState(
-                        message = (deals.loadState.refresh as LoadState.Error).error.message ?: "Erro",
+                        message = (deals.loadState.refresh as LoadState.Error).error.toUserMessage(),
                         onRetry = { deals.retry() },
                         modifier = Modifier.align(Alignment.Center),
                     )

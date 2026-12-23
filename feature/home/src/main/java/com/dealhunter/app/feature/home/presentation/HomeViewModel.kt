@@ -7,6 +7,7 @@ import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.UiState
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.repository.GameRepository
+import com.dealhunter.app.core.network.error.toUserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -177,7 +178,7 @@ class HomeViewModel
             throw e
         } catch (e: Exception) {
             Timber.e(e, "Failed to load deals")
-            UiState.Error(e.message ?: "Erro")
+            UiState.Error(e.toUserMessage())
         }
 
         fun onRefresh() = loadContent()

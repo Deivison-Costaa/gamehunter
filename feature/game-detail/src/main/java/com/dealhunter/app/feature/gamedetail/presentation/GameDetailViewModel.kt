@@ -29,6 +29,7 @@ import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.ProtonDbRepository
 import com.dealhunter.app.core.domain.repository.SteamPlayersRepository
 import com.dealhunter.app.core.domain.repository.TwitchRepository
+import com.dealhunter.app.core.network.error.toUserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -382,7 +383,7 @@ class GameDetailViewModel
                     throw e
                 } catch (e: Exception) {
                     Timber.e(e, "GameDetail load failed for id=$gameId")
-                    _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar") }
+                    _uiState.update { it.copy(isLoading = false, error = e.toUserMessage()) }
                 }
             }
         }
