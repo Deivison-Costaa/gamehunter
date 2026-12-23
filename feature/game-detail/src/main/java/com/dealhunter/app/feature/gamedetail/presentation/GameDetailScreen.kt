@@ -1728,19 +1728,25 @@ private fun DescriptionImageOverlay(
             url = url,
             modifier = Modifier.fillMaxSize(),
         )
+        // O botão tem a área de toque mínima de 48 dp; o círculo visível (40 dp) fica dentro dele.
         IconButton(
             onClick = onDismiss,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 8.dp, top = 40.dp)
-                .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                .size(40.dp),
+                .padding(start = 4.dp, top = 36.dp),
         ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Fechar",
-                tint = Color.White,
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Fechar",
+                    tint = Color.White,
+                )
+            }
         }
     }
 }
@@ -2085,7 +2091,6 @@ private fun PriceRow(price: Price) {
                 if (price.url.isNotEmpty()) {
                     IconButton(
                         onClick = { uriHandler.openWebUri(price.url) },
-                        modifier = Modifier.size(36.dp),
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.OpenInNew,
@@ -2108,7 +2113,7 @@ private fun PriceRow(price: Price) {
                     Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color(0xFFFFAA00).copy(alpha = 0.12f))
-                        .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        .padding(start = 10.dp, end = 4.dp),
             ) {
                 Text(
                     text = "🏷 ${price.voucher}",
@@ -2118,7 +2123,6 @@ private fun PriceRow(price: Price) {
                 )
                 IconButton(
                     onClick = { clipboard.setText(AnnotatedString(price.voucher.orEmpty())) },
-                    modifier = Modifier.size(28.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.ContentCopy,

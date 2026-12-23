@@ -188,7 +188,6 @@ private fun CouponRow(
         }
         IconButton(
             onClick = { clipboard.setText(AnnotatedString(coupon.code)) },
-            modifier = Modifier.size(36.dp),
         ) {
             Icon(
                 imageVector = Icons.Default.ContentCopy,

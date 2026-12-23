@@ -446,11 +446,7 @@ private fun SavedGameCard(
                 // Delete button top-left
                 IconButton(
                     onClick = onDelete,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .size(32.dp)
-                            .padding(4.dp),
+                    modifier = Modifier.align(Alignment.TopStart),
                 ) {
                     Icon(
                         Icons.Default.BookmarkRemove,

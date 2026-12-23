@@ -219,18 +219,23 @@ private fun BackButton(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Área de toque de 48 dp; o círculo visível (40 dp) fica dentro dela.
     IconButton(
         onClick = onBackClick,
-        modifier = modifier
-            .padding(start = 8.dp, top = 40.dp)
-            .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-            .size(40.dp),
+        modifier = modifier.padding(start = 4.dp, top = 36.dp),
     ) {
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = "Voltar",
-            tint = Color.White,
-        )
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Voltar",
+                tint = Color.White,
+            )
+        }
     }
 }
 
