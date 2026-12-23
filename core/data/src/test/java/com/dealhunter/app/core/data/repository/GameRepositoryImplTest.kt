@@ -5,6 +5,9 @@ import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.network.dto.ggdeals.GgDealsGamePriceDto
+import com.dealhunter.app.core.network.dto.ggdeals.GgDealsPricesDto
+import com.dealhunter.app.core.network.dto.ggdeals.GgDealsResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadAmountDto
 import com.dealhunter.app.core.network.dto.itad.ItadDealItemDto
 import com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto
@@ -40,7 +43,7 @@ class GameRepositoryImplTest {
     private val prefs = mockk<UserPreferencesDataStore>(relaxed = true)
     private val clock: Clock = Clock.fixed(Instant.parse("2026-05-01T10:00:00Z"), ZoneOffset.UTC)
 
-    private fun repo() = GameRepositoryImpl(
+    private fun repo(gg: GgDealsApiService = mockk<GgDealsApiService>()) = GameRepositoryImpl(
         itadApiService = itad,
         rawgApiService = mockk<RawgApiService>(),
         steamStoreApiService = mockk<SteamStoreApiService>(),
@@ -48,7 +51,7 @@ class GameRepositoryImplTest {
         epicService = mockk<EpicFreeGamesApiService>(),
         f2pService = mockk<FreeToGameApiService>(),
         gamerPowerService = mockk<GamerPowerApiService>(),
-        ggDealsApiService = mockk<GgDealsApiService>(),
+        ggDealsApiService = gg,
         apiKeyDataStore = apiKeys,
         gameDao = gameDao,
         dealDao = mockk<DealDao>(relaxed = true),
@@ -116,5 +119,50 @@ class GameRepositoryImplTest {
         val deals = repo().getPopularDeals(limit = 10, offset = 0)
 
         assertEquals(25, deals.size)
+    }
+
+    @Test
+    fun `keyshop em lote resolve os appIds com uma unica consulta ao Room`() = runTest {
+        val gg = mockk<GgDealsApiService>()
+        every { apiKeys.getGgDealsKey() } returns flowOf("chave")
+        coEvery { gameDao.getByIds(any()) } returns
+            listOf(
+                GameEntity(id = "g1", title = "Um", coverUrl = null, steamAppId = 10),
+                GameEntity(id = "g2", title = "Dois", coverUrl = null, steamAppId = 20),
+                GameEntity(id = "g3", title = "Tres", coverUrl = null, steamAppId = 30),
+            )
+        coEvery { gg.getPricesBySteamAppId(any(), any()) } returns
+            GgDealsResponseDto(
+                success = true,
+                data =
+                    mapOf(
+                        "10" to GgDealsGamePriceDto(prices = GgDealsPricesDto(currentKeyshops = "9.90", currency = "BRL")),
+                        "30" to GgDealsGamePriceDto(prices = GgDealsPricesDto(currentKeyshops = "30.00", currency = "BRL")),
+                    ),
+            )
+
+        val r = repo(gg).getKeyshopPricesBatch(listOf("g1", "g2", "g3"))
+
+        assertEquals(setOf("g1", "g3"), r.keys)
+        assertEquals(9.90, r.getValue("g1").currentPrice, 0.0)
+        coVerify(exactly = 1) { gameDao.getByIds(any()) }
+        coVerify(exactly = 0) { gameDao.getById(any()) }
+    }
+
+    @Test
+    fun `jogo sem steamAppId no Room busca no ITAD sem travar os demais`() = runTest {
+        val gg = mockk<GgDealsApiService>()
+        every { apiKeys.getGgDealsKey() } returns flowOf("chave")
+        coEvery { gameDao.getByIds(any()) } returns listOf(GameEntity(id = "g1", title = "Um", coverUrl = null, steamAppId = 10))
+        coEvery { itad.getGameInfo("g2") } throws IOException("sem rede")
+        coEvery { gg.getPricesBySteamAppId(any(), any()) } returns
+            GgDealsResponseDto(
+                success = true,
+                data = mapOf("10" to GgDealsGamePriceDto(prices = GgDealsPricesDto(currentKeyshops = "9.90", currency = "BRL"))),
+            )
+
+        val r = repo(gg).getKeyshopPricesBatch(listOf("g1", "g2"))
+
+        assertEquals(setOf("g1"), r.keys)
     }
 }

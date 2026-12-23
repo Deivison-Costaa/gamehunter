@@ -162,6 +162,8 @@ class GameRepositoryImpl
         }
 
         private companion object {
+            const val ROOM_IN_CHUNK = 500
+            const val GAME_INFO_PARALLELISM = 4
             const val APP_DETAILS_TTL_MS = 5 * 60 * 1_000L // 5 min
             const val DEALS_TTL_MS = 5 * 60 * 1_000L // 5 min
             const val GAME_TTL_MS = 24 * 60 * 60 * 1_000L // 24h
@@ -1556,8 +1558,9 @@ class GameRepositoryImpl
             // Resolve steamAppId from DB cache for each ITAD gameId
             val steamAppIdToGameId = mutableMapOf<Int, String>()
             val missingGameIds = mutableListOf<String>()
+            val cached = cachedGamesById(gameIds)
             for (gameId in gameIds) {
-                val steamAppId = runCatching { gameDao.getById(gameId) }.getOrNull()?.steamAppId
+                val steamAppId = cached[gameId]?.steamAppId
                 if (steamAppId != null) {
                     steamAppIdToGameId[steamAppId] = gameId
                 } else {
@@ -1566,9 +1569,22 @@ class GameRepositoryImpl
             }
 
             // Fetch steamAppId via ITAD for games not in DB cache
-            for (gameId in missingGameIds) {
-                val info = runCatching { itadApiService.getGameInfo(gameId) }.getOrNull() ?: continue
-                val appId = info.appid ?: DelistedSteamAppIds.lookup(info.title) ?: continue
+            val infoLimit = Semaphore(GAME_INFO_PARALLELISM)
+            val resolved =
+                coroutineScope {
+                    missingGameIds
+                        .map { gameId ->
+                            async {
+                                infoLimit.withPermit {
+                                    val info = runCatching { itadApiService.getGameInfo(gameId) }.getOrNull()
+                                    val appId = info?.let { it.appid ?: DelistedSteamAppIds.lookup(it.title) }
+                                    appId?.let { gameId to it }
+                                }
+                            }
+                        }.awaitAll()
+                        .filterNotNull()
+                }
+            for ((gameId, appId) in resolved) {
                 steamAppIdToGameId[appId] = gameId
                 runCatching { gameDao.updateSteamAppIdIfMissing(gameId, appId) }
             }
@@ -1642,8 +1658,9 @@ class GameRepositoryImpl
 
             // 1. Try to resolve covers from local DB cache (no network)
             val cachedCovers = mutableMapOf<String, String>()
+            val cachedGames = cachedGamesById(missing.map { it.id })
             for (deal in missing) {
-                val cachedCover = gameDao.getById(deal.id)?.coverUrl
+                val cachedCover = cachedGames[deal.id]?.coverUrl
                 if (!cachedCover.isNullOrBlank()) {
                     cachedCovers[deal.id] = cachedCover
                 }
@@ -1744,6 +1761,15 @@ class GameRepositoryImpl
             }
         }
 
+        /** Jogos do Room por id, numa só consulta (em blocos, por causa do limite de variáveis do SQLite). */
+        private suspend fun cachedGamesById(ids: Collection<String>): Map<String, GameEntity> = runCatching {
+            ids
+                .distinct()
+                .chunked(ROOM_IN_CHUNK)
+                .flatMap { gameDao.getByIds(it) }
+                .associateBy { it.id }
+        }.getOrDefault(emptyMap())
+
         private suspend fun enrichDealsWithKeyshopPrice(deals: List<Deal>): List<Deal> {
             val keyshopEnabled = runCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
             if (!keyshopEnabled) return deals
@@ -1755,9 +1781,10 @@ class GameRepositoryImpl
 
             // Resolve steamAppId for each deal via Room cache
             val steamAppIdToDealId = mutableMapOf<Int, String>()
+            val cachedGames = cachedGamesById(deals.filter { it.id !in ignoredIds }.map { it.id })
             for (deal in deals) {
                 if (deal.id in ignoredIds) continue
-                val steamAppId = runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId ?: continue
+                val steamAppId = cachedGames[deal.id]?.steamAppId ?: continue
                 steamAppIdToDealId[steamAppId] = deal.id
             }
             if (steamAppIdToDealId.isEmpty()) return deals
@@ -1776,9 +1803,7 @@ class GameRepositoryImpl
 
             return deals.map { deal ->
                 if (deal.id in ignoredIds) return@map deal
-                val steamAppId =
-                    runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId
-                        ?: return@map deal
+                val steamAppId = cachedGames[deal.id]?.steamAppId ?: return@map deal
                 // GG.deals pode retornar `currency = "USD"` quando o jogo não tem cobertura no
                 // mercado keyshop BR — mesmo guard usado em getDlcs (linha ~834). Sem isso, um
                 // keyshop em US$ 20 venceria deal Steam BR R$ 50 silenciosamente.
