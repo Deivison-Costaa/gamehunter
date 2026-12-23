@@ -1,6 +1,6 @@
 # Registro de execução — GameHunter (geral)
 
-- **Status:** Em execução contínua (o usuário pediu para concluir todas as ondas antes de testar); Ondas 1 a 4 concluídas
+- **Status:** Em execução contínua (o usuário pediu para concluir todas as ondas antes de testar); Ondas 1 a 5 concluídas (a 5 parcial)
 - **Branch:** `revisao/2026-12-17-geral` (criada a partir de `fix/crashes`)
 - **Commit de base:** `e959680` (só adiciona `docs/revisao/`; o código é idêntico ao de `9b62237`, v1.25.14)
 - **Política combinada:** um commit por passo, Conventional Commits em português, IDs no rodapé (`Refs:`), sem coautoria do Claude; parar ao fim de cada onda; sem push nem merge. Aprovadas as ondas 1 a 3 em 2026-12-23; em seguida o usuário pediu para executar todas as ondas pendentes sem parar entre elas e testar tudo no final (isso vale como liberação das ondas 4 a 8). Um `chore(release)` ao fim de cada onda concluída (D12).
@@ -81,6 +81,12 @@ Comando completo: `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug 
 | 2026-12-23 | 4.8 | PRV-002 | `41b91b6` | Cliente OkHttp da Steam Store, `UserPreferencesDataStore`, Configurações | `SteamAgeGateInterceptor`, `MatureContentPolicy(+Impl)`, módulo, VM/tela, 3 testes | Padrão ligado = comportamento anterior; teste do interceptor com a opção ligada e desligada | Corrigido | Nova preferência `allow_mature_content`, **ligada por padrão** (D11) |
 | 2026-12-23 | 4.9 | DVO-003 | `3140606` | `.github/workflows/ci.yml` | 1 arquivo | YAML válido; só comprova no primeiro push | Corrigido (a validar no push) | Permissões mínimas, SHAs, gitleaks, sem APK debug como artefato |
 | 2026-12-23 | 4.10 | PRV-001 | `a0125e8` | `PRIVACIDADE.md`, `SEGURANCA.md` | 2 arquivos | Revisão por você | Corrigido | Tabelas reescritas a partir do código |
+| 2026-12-23 | 5.1/5.2 | TST-004 (parte 2), QLD-001 (parte 1) | `3ee5e9b` | `BestOffer`/`resolveBestOffer` (core:ui → core:domain; 3 importadores) | movido sem mudar comportamento; `BestOfferResolverTest` (11 casos) | Os 11 casos passaram antes e depois da mudança de módulo | Corrigido | Golden master da melhor oferta (sem desconto, com desconto, mínimo histórico, grátis, keyshop BRL e USD, ignorado) |
+| 2026-12-23 | 5.3 | COR-011 | `d7d7101` | 11 cópias do cálculo de desconto (cards, detalhe, Minha Lista, feeds, alerta, melhor oferta) | `Discount.kt` (novo), `DiscountTest` (4), 9 arquivos | Golden master e feeds passam sem alteração | Corrigido | **Diferença declarada:** 25,00 sobre 49,99 = 49% em todas as telas (antes 49% ou 50%) |
+| 2026-12-23 | 5.4/5.5/5.8 (parcial) | QLD-001, QLD-002, QLD-008 | `a8177ee` | `DealsPagingSource`, `PopularDealsPagingSource`, `GameRepositoryImpl`, `MyListScreen`, `DlcCard` + literais em 8 arquivos | `DealPricing.kt` (novo: `withKeyshopOffer`, `withHistoryLow`, `dealBadges`, `KeyshopStore`, `ItadFlag`), testes | Feeds e golden master passam sem alteração | Corrigido, **com desvio** | Cópias idênticas viraram funções de domínio. **Não feito:** classe `DealEnricher` injetável (a E/S das 3 fontes difere) e campo `source` em `Deal` (mexeria em Room e mapeadores) |
+| 2026-12-23 | 5.6 | QLD-009 | `e9ca9b2` | `getGamePrices`, `getGamePricesBatch`, `ItadMapper` | `ItadMapper.toPrice`, `ItadMapperTest` (3) | Testes do repositório passam | Corrigido | `getGamePrices` agora também carrega a flag H/N e normaliza voucher em branco (diferença declarada) |
+| 2026-12-23 | 5.7 (parcial) | DAD-003 | `67780f6` | `ItadMapper`, `GameRepositoryImpl`, `PopularDealsPagingSource` | `isFreeOffer` + teste | Teste novo | Corrigido, **com desvio** | "Grátis" exige preço 0 **e** corte 100. **Não feito:** DTO com `amount` nulo (alcance grande: ~30 usos) e `PriceFormatter` (mostra "GRÁTIS" para 0,0 sem corte) |
+| 2026-12-23 | 5.9, 5.10, 5.11 | ARQ-002 (2), ARQ-001, ARQ-003, LNG-001 | — | — | — | — | **Não executados nesta rodada** | Refatorações estruturais grandes (runner via repositórios; interfaces de domínio para 12 features; use cases e parser) sem ganho visível para o usuário e com alto risco sem aparelho. Ficam para uma rodada própria; ver ocorrência 14 |
 
 
 ## Verificação ao fim de cada onda
@@ -91,6 +97,7 @@ Comando completo: `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug 
 | 2 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **186 testes, 186 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 falhas novas | Feed de Deals e Em alta, alertas e erros: cobertos por testes com serviços falsos; telas e notificação reais: roteiro manual | O passo 2.9 só se comprova em aparelho Android 8–13 |
 | 3 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **236 testes, 236 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 falhas novas | Verificação de alertas (runner), migração 21→22, listas e poda de cache cobertos por testes na JVM; fluxos com aparelho (notificação real, foreground, boot) estão em `testes-manuais.md` | Banco passou a v22 |
 | 4 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **263 testes, 263 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK; `assembleRelease` também compila | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 falhas novas | Chaves, links, atalhos e notificações dependem de aparelho (roteiro em `testes-manuais.md`) | `applicationId` do debug mudou |
+| 5 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **289 testes, 289 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 falhas novas. Golden master sem diferença além das declaradas (COR-011, QLD-009) | Selos, descontos e melhor oferta iguais nas telas: roteiro em `testes-manuais.md` | Passos 5.9–5.11 não executados |
 
 
 ## Testes existentes alterados
@@ -116,6 +123,7 @@ Comando completo: `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug 
 11. **Passo 4.1, efeito para você:** o app que você usa no dia a dia precisa ser o **release assinado com a sua chave**. O debug agora é outro app (`.debug`), com dados e chaves próprios. Instalar o release por cima de um debug antigo (mesmo package, outra assinatura) exige desinstalar antes.
 12. **Passo 4.2, desvio de escopo explicado:** a validação das 3 credenciais (ITAD, GG.deals, IGDB) foi corrigida, não só a da ITAD, porque as três tinham o mesmo defeito.
 13. **Passo 4.9:** os SHAs das ações foram obtidos pelo `gh api` na data da execução; o Dependabot (passo 8.x) deve mantê-los atualizados. O gitleaks-action pode pedir licença se o repositório for de uma organização.
+14. **Onda 5 incompleta por decisão de risco/benefício:** os passos 5.9 (runner sem DAOs), 5.10 (interfaces de domínio para `UserPreferencesDataStore`, `PriceAlertPreferences` e agendador, nas 12 features) e 5.11 (use cases e `DescriptionParser`) são refatorações estruturais sem efeito visível, que tocam muitos arquivos e só se validam por completo com aparelho. Recomendo uma rodada própria depois que você testar as ondas 1 a 8. Os apontamentos ARQ-001, ARQ-003 e LNG-001 seguem **abertos**; ARQ-002 e QLD-002 ficam **parciais**.
 
 
 ## Encerramento

@@ -13,6 +13,18 @@
 
 ---
 
+## [v1.25.19] — 2026-12-23
+
+Quinta onda da revisão geral (`docs/revisao/2026-12-17-geral`): regras de preço num lugar só. Onda **parcial**: refatorações estruturais (5.9 a 5.11) ficam para uma rodada própria.
+
+### Corrigido
+- **O mesmo preço mostrava descontos diferentes em telas diferentes** (49% num card, 50% no detalhe; o alerta de 50% não disparava): uma só regra, truncada sobre centavos como a ITAD (`COR-011`)
+- **Oferta sem preço informado podia aparecer como "GRÁTIS" e como melhor oferta:** grátis agora exige preço 0 e desconto de 100% (`DAD-003`, parcial)
+- **O detalhe do jogo ignorava a flag de menor preço histórico da ITAD** em `getGamePrices`: agora usa o mesmo mapeador das demais telas (`QLD-009`)
+
+### Alterado
+- Regras de melhor oferta, selos HOT/ATL, keyshop e flags da ITAD movidas para `core:domain/pricing`, com testes; cópias nas telas e nos feeds substituídas (`QLD-001`, `QLD-002`, `QLD-008`, parcial)
+
 ## [v1.25.18] — 2026-12-23
 
 Quarta onda da revisão geral (`docs/revisao/2026-12-17-geral`): chaves de API, segurança e privacidade. **Atenção:** o build debug passa a ser outro app (`com.dealhunter.app.debug`), com dados próprios.

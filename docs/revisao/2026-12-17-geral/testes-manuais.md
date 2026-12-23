@@ -70,3 +70,10 @@ Cada item cita o passo do plano e o apontamento. O que falhar vira ocorrência n
 - [ ] **4.8 `PRV-002` — desligando.** Desligue a opção, limpe o cache (Configurações → Limpar cache) e reabra o mesmo jogo: pode aparecer sem trailers (esperado). Religue e confira que volta a carregar.
 - [ ] **4.9 `DVO-003` — CI (só no primeiro push).** Depois do push, confira no GitHub que os dois jobs ("Build & Unit Tests" e "Secret scan (gitleaks)") passam. Se o gitleaks acusar algo, **não ignore**: pode ser uma chave real no histórico. Se o repositório pertencer a uma organização, o gitleaks-action pode exigir uma licença (`GITLEAKS_LICENSE`); em conta pessoal não exige.
 - [ ] **4.10 `PRV-001` — revisão do texto.** Leia `docs/seguranca/PRIVACIDADE.md` (tabela de integrações e declaração do cookie da Steam) e `docs/seguranca/SEGURANCA.md` e confirme que descrevem o que você quer afirmar sobre o app. Atenção: a nota sobre campos SMTP/e-mail/WhatsApp "existentes no código, mas inativos na interface" deve ser conferida por você.
+
+## Onda 5 — Regras de preço no domínio
+
+- [ ] **5.3 `COR-011` — mesmo desconto em todas as telas.** Procure um jogo com keyshop barato (preço regular quebrado, ex.: R$ 49,99) e compare o percentual no card da Home/Ofertas, no detalhe, na Minha Lista e no texto do compartilhar. Esperado: o mesmo número em todos, sem diferença de 1 ponto entre telas.
+- [ ] **5.4 `QLD-001` — selos iguais em todas as telas.** Para o mesmo jogo, compare os selos HOT/ATL no card da Home/Ofertas, na Minha Lista e no detalhe (inclusive nos DLCs): devem concordar. Em especial: um jogo no menor preço histórico mostra ATL (ciano) em todas; um jogo abaixo do mínimo anterior mostra HOT.
+- [ ] **5.6 `QLD-009` — detalhe com flag da ITAD.** Abra um jogo que esteja no menor preço histórico (selo ATL na lista): o detalhe deve mostrar o mesmo selo/"menor preço histórico" na melhor oferta.
+- [ ] **5.7 `DAD-003` — não mostrar "GRÁTIS" por engano.** Procure jogos sem preço disponível (indisponíveis em lojas BR): não devem aparecer como "GRÁTIS" nem como melhor oferta. Jogos realmente gratuitos (Epic grátis da semana) continuam como GRÁTIS.
