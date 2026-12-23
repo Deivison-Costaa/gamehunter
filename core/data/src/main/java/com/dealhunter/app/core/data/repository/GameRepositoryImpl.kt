@@ -53,6 +53,7 @@ import com.dealhunter.app.core.network.mapper.FreeToGameMapper
 import com.dealhunter.app.core.network.mapper.GamerPowerMapper
 import com.dealhunter.app.core.network.mapper.GgDealsMapper.toKeyshopPrice
 import com.dealhunter.app.core.network.mapper.ItadMapper
+import com.dealhunter.app.core.network.mapper.ItadMapper.toPrice
 import com.dealhunter.app.core.network.mapper.SteamStoreMapper.toDlc
 import com.dealhunter.app.core.network.mapper.SteamStoreMapper.toDlcAppIds
 import com.dealhunter.app.core.network.mapper.SteamStoreMapper.toPackageIds
@@ -377,19 +378,7 @@ class GameRepositoryImpl
                     shopOk && item.price.currency.isExpectedCurrency()
                 }?.map { item ->
                     val (slPrice, slCut) = storeLowMap[item.shop.id] ?: (null to 0)
-                    Price(
-                        current = item.price.amount,
-                        regular = item.regular.amount,
-                        cut = item.cut,
-                        storeName = item.shop.name,
-                        storeId = item.shop.id.toString(),
-                        url = item.url,
-                        drm = item.drm.joinToString(", ") { it.name },
-                        voucher = item.voucher,
-                        storeLow = slPrice,
-                        storeLowCut = slCut,
-                        currency = item.price.currency,
-                    )
+                    item.toPrice(storeLow = slPrice, storeLowCut = slCut)
                 } ?: emptyList()
         }
 
@@ -408,20 +397,7 @@ class GameRepositoryImpl
                                     disabledStores = disabledStores,
                                 )
                                 shopOk && item.price.currency.isExpectedCurrency()
-                            }.map { item ->
-                                Price(
-                                    current = item.price.amount,
-                                    regular = item.regular.amount,
-                                    cut = item.cut,
-                                    storeName = item.shop.name,
-                                    storeId = item.shop.id.toString(),
-                                    url = item.url,
-                                    drm = item.drm.joinToString(", ") { it.name },
-                                    voucher = item.voucher?.takeIf { it.isNotBlank() },
-                                    currency = item.price.currency,
-                                    flag = item.flag,
-                                )
-                            }
+                            }.map { item -> item.toPrice() }
                     priceDto.id to prices
                 }
             } catch (e: Exception) {

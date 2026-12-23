@@ -8,6 +8,7 @@ import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.pricing.ItadFlag
 import com.dealhunter.app.core.domain.pricing.isFreeOffer
 import com.dealhunter.app.core.network.dto.itad.ItadDealDto
+import com.dealhunter.app.core.network.dto.itad.ItadDealItemDto
 import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryEntryDto
@@ -34,20 +35,26 @@ object ItadMapper {
         voucher = deal.voucher?.takeIf { it.isNotBlank() },
     )
 
-    fun ItadPriceDto.toPriceList(): List<Price> = deals.map { item ->
-        Price(
-            current = item.price.amount,
-            regular = item.regular.amount,
-            cut = item.cut,
-            storeName = item.shop.name,
-            storeId = item.shop.id.toString(),
-            url = item.url,
-            drm = item.drm.joinToString(", ") { it.name },
-            voucher = item.voucher?.takeIf { it.isNotBlank() },
-            currency = item.price.currency,
-            flag = item.flag,
-        )
-    }
+    fun ItadPriceDto.toPriceList(): List<Price> = deals.map { it.toPrice() }
+
+    /** Mapeador único de uma oferta da ITAD para [Price] (voucher em branco vira nulo, flag preservada). */
+    fun ItadDealItemDto.toPrice(
+        storeLow: Double? = null,
+        storeLowCut: Int = 0,
+    ): Price = Price(
+        current = price.amount,
+        regular = regular.amount,
+        cut = cut,
+        storeName = shop.name,
+        storeId = shop.id.toString(),
+        url = url,
+        drm = drm.joinToString(", ") { it.name },
+        voucher = voucher?.takeIf { it.isNotBlank() },
+        storeLow = storeLow,
+        storeLowCut = storeLowCut,
+        currency = price.currency,
+        flag = flag,
+    )
 
     fun ItadHistoryLowDto.toAllTimeLow(): AllTimeLow? {
         val low = low ?: return null
