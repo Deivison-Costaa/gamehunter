@@ -1,5 +1,8 @@
 package com.dealhunter.app.core.data.repository
 
+import com.dealhunter.app.core.data.database.dao.AllTimeLowUpdate
+import com.dealhunter.app.core.data.database.dao.KeyshopUpdate
+import com.dealhunter.app.core.data.database.dao.PriceUpdate
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
 import com.dealhunter.app.core.data.database.entity.SavedGameEntity
 import com.dealhunter.app.core.domain.model.AllTimeLow
@@ -68,6 +71,23 @@ class MyListRepositoryImpl
             atl: AllTimeLow?,
         ) {
             savedGameDao.updateAllTimeLow(gameId, serializeAllTimeLow(atl))
+        }
+
+        override suspend fun savePriceSnapshots(snapshots: Map<String, List<Price>>) {
+            if (snapshots.isEmpty()) return
+            val now = clock.millis()
+            savedGameDao.updatePricesBatch(snapshots.map { (id, prices) -> PriceUpdate(id, serializePrices(prices), now) })
+        }
+
+        override suspend fun saveAllTimeLows(lows: Map<String, AllTimeLow?>) {
+            if (lows.isEmpty()) return
+            savedGameDao.updateAllTimeLowBatch(lows.map { (id, atl) -> AllTimeLowUpdate(id, serializeAllTimeLow(atl)) })
+        }
+
+        override suspend fun updateKeyshopPrices(updates: Map<String, Pair<Double, String>?>) {
+            if (updates.isEmpty()) return
+            val now = clock.millis()
+            savedGameDao.updateKeyshopBatch(updates.map { (id, p) -> KeyshopUpdate(id, p?.first, p?.second, now) })
         }
 
         override suspend fun saveCoverPath(

@@ -339,37 +339,24 @@ class MyListViewModel
 
             runCatching {
                 val batchPrices = gameRepository.getGamePricesBatch(idsToRefresh)
-                batchPrices.forEach { (gameId, prices) ->
-                    if (prices.isNotEmpty()) {
-                        myListRepository.savePriceSnapshot(gameId, prices)
-                    }
-                }
-                // Atualizar allTimeLow para jogos refreshed
-                idsToRefresh.forEach { gameId ->
-                    runCatching {
-                        // withWindows=false: o card da MyList não exibe last1YearLow/last3MonthsLow
-                        // e o serializador os descarta — evita N chamadas extras a /games/prices/v3.
-                        val atl = gameRepository.getAllTimeLow(gameId, withWindows = false)
-                        myListRepository.saveAllTimeLow(gameId, atl)
-                    }
-                }
+                myListRepository.savePriceSnapshots(batchPrices.filterValues { it.isNotEmpty() })
+                // Menor preço histórico dos jogos atualizados, em blocos de 50 ids por chamada
+                // (antes: uma chamada por jogo, em fila).
+                myListRepository.saveAllTimeLows(gameRepository.getAllTimeLowBatch(idsToRefresh))
             }.onFailure { Timber.e(it, "Erro ao atualizar preços em batch") }
 
             // Atualizar preços de keyshop (GG.deals) com o mesmo ciclo do ITAD
             if (!_uiState.value.keyshopEnabled) return
             runCatching {
                 val keyshopPrices = gameRepository.getKeyshopPricesBatch(idsToRefresh)
-                keyshopPrices.forEach { (gameId, keyshopPrice) ->
-                    myListRepository.updateKeyshopPrice(gameId, keyshopPrice.currentPrice, keyshopPrice.currency)
-                }
+                val savedById = games.associateBy { it.gameId }
+                val updates = mutableMapOf<String, Pair<Double, String>?>()
+                keyshopPrices.forEach { (gameId, price) -> updates[gameId] = price.currentPrice to price.currency }
                 // Limpar keyshop de jogos que não retornaram preço (jogo saiu de keyshop)
-                val updatedIds = keyshopPrices.keys
-                idsToRefresh.filter { it !in updatedIds }.forEach { gameId ->
-                    val current = runCatching { myListRepository.getSavedGame(gameId) }.getOrNull()
-                    if (current?.keyshopPrice != null) {
-                        myListRepository.updateKeyshopPrice(gameId, null, null)
-                    }
-                }
+                idsToRefresh
+                    .filter { it !in keyshopPrices && savedById[it]?.keyshopPrice != null }
+                    .forEach { updates[it] = null }
+                myListRepository.updateKeyshopPrices(updates)
             }.onFailure { Timber.e(it, "Erro ao atualizar preços de keyshop em batch") }
         }
 

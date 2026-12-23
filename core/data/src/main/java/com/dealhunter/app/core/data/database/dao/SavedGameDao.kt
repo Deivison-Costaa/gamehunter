@@ -15,6 +15,13 @@ data class PriceUpdate(
     val updatedAt: Long,
 )
 
+data class KeyshopUpdate(
+    val gameId: String,
+    val price: Double?,
+    val currency: String?,
+    val updatedAt: Long,
+)
+
 data class AllTimeLowUpdate(
     val gameId: String,
     val atlJson: String?,
@@ -120,6 +127,12 @@ interface SavedGameDao {
         currency: String?,
         updatedAt: Long,
     )
+
+    /** Uma transação para N jogos: a lista da Minha Lista recompõe uma vez só, não N vezes. */
+    @Transaction
+    suspend fun updateKeyshopBatch(updates: List<KeyshopUpdate>) {
+        updates.forEach { updateKeyshopPrice(it.gameId, it.price, it.currency, it.updatedAt) }
+    }
 
     @Query("UPDATE saved_games SET ignoreKeyshopFromBestPrice = :ignore WHERE gameId = :gameId")
     suspend fun updateIgnoreKeyshop(

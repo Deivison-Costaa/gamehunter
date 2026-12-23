@@ -10,6 +10,8 @@ import com.dealhunter.app.core.network.dto.ggdeals.GgDealsPricesDto
 import com.dealhunter.app.core.network.dto.ggdeals.GgDealsResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadAmountDto
 import com.dealhunter.app.core.network.dto.itad.ItadDealItemDto
+import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
+import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowItemDto
 import com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
 import com.dealhunter.app.core.network.dto.itad.ItadShopRefDto
@@ -164,5 +166,46 @@ class GameRepositoryImplTest {
         val r = repo(gg).getKeyshopPricesBatch(listOf("g1", "g2"))
 
         assertEquals(setOf("g1"), r.keys)
+    }
+
+    private fun low(
+        id: String,
+        preco: Double,
+        loja: String = "Steam",
+    ) = ItadHistoryLowDto(
+        id,
+        ItadHistoryLowItemDto(shop = ItadShopRefDto(61, loja), price = ItadAmountDto(amount = preco, currency = "BRL"), cut = 80),
+    )
+
+    @Test
+    fun `menor preco historico em lote usa blocos de 50 ids`() = runTest {
+        val ids = (1..120).map { "g$it" }
+        coEvery { itad.getHistoryLow(any(), any()) } answers { secondArg<List<String>>().map { low(it, 10.0) } }
+
+        val r = repo().getAllTimeLowBatch(ids)
+
+        assertEquals(120, r.size)
+        assertEquals(10.0, r.getValue("g1")!!.price, 0.0)
+        coVerify(exactly = 3) { itad.getHistoryLow(any(), any()) }
+    }
+
+    @Test
+    fun `bloco que falha fica fora do mapa e os demais seguem`() = runTest {
+        val ids = (1..60).map { "g$it" }
+        coEvery { itad.getHistoryLow(any(), match { "g1" in it }) } throws IOException("sem rede")
+        coEvery { itad.getHistoryLow(any(), match { "g51" in it }) } answers { secondArg<List<String>>().map { low(it, 5.0) } }
+
+        val r = repo().getAllTimeLowBatch(ids)
+
+        assertEquals((51..60).map { "g$it" }.toSet(), r.keys)
+    }
+
+    @Test
+    fun `jogo sem menor preco historico entra no mapa como nulo`() = runTest {
+        coEvery { itad.getHistoryLow(any(), any()) } returns listOf(ItadHistoryLowDto("g1", null))
+
+        val r = repo().getAllTimeLowBatch(listOf("g1"))
+
+        assertEquals(mapOf("g1" to null), r)
     }
 }

@@ -163,6 +163,7 @@ class GameRepositoryImpl
 
         private companion object {
             const val ROOM_IN_CHUNK = 500
+            const val HISTORY_LOW_CHUNK = 50
             const val GAME_INFO_PARALLELISM = 4
             const val APP_DETAILS_TTL_MS = 5 * 60 * 1_000L // 5 min
             const val DEALS_TTL_MS = 5 * 60 * 1_000L // 5 min
@@ -440,6 +441,41 @@ class GameRepositoryImpl
             } else {
                 fetchAtlTraditional(gameId)
             }
+        }
+
+        override suspend fun getAllTimeLowBatch(gameIds: List<String>): Map<String, AllTimeLow?> {
+            if (gameIds.isEmpty()) return emptyMap()
+            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+            val result = mutableMapOf<String, AllTimeLow?>()
+            for (chunk in gameIds.distinct().chunked(HISTORY_LOW_CHUNK)) {
+                // Bloco com falha fica de fora do mapa: o chamador mantém o valor que já tinha.
+                val response =
+                    try {
+                        itadApiService.getHistoryLow(ids = chunk)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.e(e, "getAllTimeLowBatch failed for %d ids", chunk.size)
+                        continue
+                    }
+                val byId = response.associateBy { it.id }
+                for (id in chunk) {
+                    result[id] =
+                        byId[id]
+                            ?.low
+                            ?.takeIf { isStoreNameAllowed(it.shop.name, disabledStores) }
+                            ?.takeIf { it.price.currency.isExpectedCurrency() }
+                            ?.let {
+                                AllTimeLow(
+                                    price = it.price.amount,
+                                    date = parseIsoInstantMillis(it.timestamp),
+                                    storeName = it.shop.name,
+                                    cut = it.cut,
+                                )
+                            }
+                }
+            }
+            return result
         }
 
         private suspend fun fetchAtlTraditional(gameId: String): AllTimeLow? = try {

@@ -41,6 +41,9 @@ interface GameRepository {
         steamAppId: Int? = null,
     ): AllTimeLow?
 
+    /** Menor preço histórico de vários jogos, em blocos de 50 ids por chamada (sem janelas de 1 ano/3 meses). */
+    suspend fun getAllTimeLowBatch(gameIds: List<String>): Map<String, AllTimeLow?>
+
     suspend fun getPriceHistory(gameId: String): List<PriceHistory>
 
     suspend fun getGameMedia(
