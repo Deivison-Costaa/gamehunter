@@ -27,6 +27,7 @@ import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
 import com.dealhunter.app.core.network.mapper.ItadMapper.toPriceList
 import com.dealhunter.app.core.network.service.ItadApiService
+import com.dealhunter.app.core.network.util.parseIsoInstantMillis
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
@@ -281,14 +282,7 @@ class PriceAlertWorker
                             val low = hl.low ?: continue
                             if (!low.price.currency.isInCurrency(EXPECTED_CURRENCY)) continue
                             if (!isStoreNameAllowed(low.shop.name, disabledStores)) continue
-                            val dateMs =
-                                try {
-                                    java.time.Instant
-                                        .parse(low.timestamp)
-                                        .toEpochMilli()
-                                } catch (_: Exception) {
-                                    0L
-                                }
+                            val dateMs = parseIsoInstantMillis(low.timestamp)
                             val atlJson =
                                 Json.encodeToString(
                                     mapOf(

@@ -59,6 +59,7 @@ import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.service.RawgApiService
 import com.dealhunter.app.core.network.service.SteamApiService
 import com.dealhunter.app.core.network.service.SteamStoreApiService
+import com.dealhunter.app.core.network.util.parseIsoInstantMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -457,7 +458,7 @@ class GameRepositoryImpl
             low?.let {
                 AllTimeLow(
                     price = it.price.amount,
-                    date = parseTimestamp(it.timestamp),
+                    date = parseIsoInstantMillis(it.timestamp),
                     storeName = it.shop.name,
                     cut = it.cut,
                 )
@@ -543,7 +544,7 @@ class GameRepositoryImpl
                     GameSubscription(
                         id = sub.id,
                         name = sub.name,
-                        leaving = parseTimestamp(sub.leaving).takeIf { it > 0 },
+                        leaving = parseIsoInstantMillis(sub.leaving).takeIf { it > 0 },
                     )
                 } ?: emptyList()
         } catch (e: Exception) {
@@ -554,7 +555,7 @@ class GameRepositoryImpl
         override suspend fun getBundles(gameId: String): List<GameBundle> = try {
             itadApiService
                 .getBundles(id = gameId)
-                .filter { it.expiry == null || parseTimestamp(it.expiry) > System.currentTimeMillis() }
+                .filter { it.expiry == null || parseIsoInstantMillis(it.expiry) > System.currentTimeMillis() }
                 .map { bundle ->
                     val gameCount =
                         bundle.counts?.games
@@ -573,7 +574,7 @@ class GameRepositoryImpl
                         title = bundle.title,
                         storeName = bundle.page.name,
                         url = bundle.url,
-                        expiry = bundle.expiry?.let { parseTimestamp(it).takeIf { t -> t > 0 } },
+                        expiry = bundle.expiry?.let { parseIsoInstantMillis(it).takeIf { t -> t > 0 } },
                         gameCount = gameCount,
                         lowestTierPrice = lowestPrice,
                     )
@@ -1358,7 +1359,7 @@ class GameRepositoryImpl
                             isAllTimeLow = bestDeal.flag == "H",
                             isFree = bestDeal.price.amount == 0.0,
                             isHotDeal = bestDeal.flag == "N",
-                            lastChange = parseTimestamp(bestDeal.timestamp),
+                            lastChange = parseIsoInstantMillis(bestDeal.timestamp),
                             currency = bestDeal.price.currency,
                             rank = rankMap[priceDto.id] ?: Int.MAX_VALUE,
                             voucher = bestDeal.voucher?.takeIf { it.isNotBlank() },
@@ -1814,17 +1815,6 @@ class GameRepositoryImpl
                 } else {
                     deal
                 }
-            }
-        }
-
-        private fun parseTimestamp(timestamp: String?): Long {
-            if (timestamp == null) return 0L
-            return try {
-                java.time.Instant
-                    .parse(timestamp)
-                    .toEpochMilli()
-            } catch (e: Exception) {
-                0L
             }
         }
 

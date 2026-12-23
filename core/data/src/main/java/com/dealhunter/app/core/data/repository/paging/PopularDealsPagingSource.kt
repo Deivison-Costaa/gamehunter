@@ -12,6 +12,7 @@ import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
+import com.dealhunter.app.core.network.util.parseIsoInstantMillis
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -139,7 +140,7 @@ class PopularDealsPagingSource(
                             isAllTimeLow = bestDeal.flag == "H",
                             isFree = bestDeal.price.amount == 0.0,
                             isHotDeal = bestDeal.flag == "N",
-                            lastChange = parseTimestamp(bestDeal.timestamp),
+                            lastChange = parseIsoInstantMillis(bestDeal.timestamp),
                             currency = bestDeal.price.currency,
                             rank = rankMap[priceDto.id] ?: Int.MAX_VALUE,
                             voucher = bestDeal.voucher?.takeIf { it.isNotBlank() },
@@ -342,17 +343,6 @@ class PopularDealsPagingSource(
             } else {
                 deal
             }
-        }
-    }
-
-    private fun parseTimestamp(timestamp: String?): Long {
-        if (timestamp == null) return 0L
-        return try {
-            java.time.Instant
-                .parse(timestamp)
-                .toEpochMilli()
-        } catch (_: Exception) {
-            0L
         }
     }
 }

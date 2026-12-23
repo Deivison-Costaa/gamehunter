@@ -10,6 +10,7 @@ import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryEntryDto
 import com.dealhunter.app.core.network.dto.itad.ItadShopDto
+import com.dealhunter.app.core.network.util.parseIsoInstantMillis
 
 object ItadMapper {
     fun ItadDealDto.toDomain(): Deal = Deal(
@@ -26,7 +27,7 @@ object ItadMapper {
         isAllTimeLow = deal.flag == "H",
         isFree = deal.price.amount == 0.0,
         isHotDeal = deal.flag == "N",
-        lastChange = parseTimestamp(deal.timestamp),
+        lastChange = parseIsoInstantMillis(deal.timestamp),
         currency = deal.price.currency,
         voucher = deal.voucher?.takeIf { it.isNotBlank() },
     )
@@ -50,7 +51,7 @@ object ItadMapper {
         val low = low ?: return null
         return AllTimeLow(
             price = low.price.amount,
-            date = parseTimestamp(low.timestamp),
+            date = parseIsoInstantMillis(low.timestamp),
             storeName = low.shop.name,
             cut = low.cut,
         )
@@ -71,7 +72,7 @@ object ItadMapper {
         if (!currencyMatches) return@mapNotNull null
         PriceHistory(
             price = item.deal.price.amount,
-            date = parseTimestamp(ts),
+            date = parseIsoInstantMillis(ts),
             storeId = item.shop.id.toString(),
             storeName = item.shop.name,
             cut = item.deal.cut,
@@ -85,17 +86,6 @@ object ItadMapper {
         color = parseColor(color),
         dealsCount = deals,
     )
-
-    private fun parseTimestamp(timestamp: String?): Long {
-        if (timestamp == null) return 0L
-        return try {
-            java.time.Instant
-                .parse(timestamp)
-                .toEpochMilli()
-        } catch (e: Exception) {
-            0L
-        }
-    }
 
     private fun parseColor(colorHex: String?): Long {
         if (colorHex == null) return 0xFF00E5C8L
