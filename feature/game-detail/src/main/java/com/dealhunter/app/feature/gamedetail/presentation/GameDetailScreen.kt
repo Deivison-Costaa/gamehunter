@@ -95,6 +95,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.flowWithLifecycle
@@ -1396,6 +1397,8 @@ private fun DescriptionSection(
     val hasMedia = blocks.any { it is DescriptionBlock.Image || it is DescriptionBlock.Video }
     val isExpandable = hasMedia || (firstText?.content?.length ?: 0) > 300
     var expanded by remember { mutableStateOf(false) }
+    // Só um vídeo toca por vez: cada player é um codec de hardware, e a descrição pode ter vários.
+    var activeVideoUrl by remember { mutableStateOf<String?>(null) }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val coroutineScope = rememberCoroutineScope()
 
@@ -1454,6 +1457,8 @@ private fun DescriptionSection(
                             posterUrl = block.posterUrl,
                             widthPx = block.widthPx,
                             heightPx = block.heightPx,
+                            isActive = activeVideoUrl == block.videoUrl,
+                            onPlay = { activeVideoUrl = block.videoUrl },
                         )
                 }
             }
@@ -1557,9 +1562,54 @@ private fun DescriptionVideoPlayer(
     posterUrl: String?,
     widthPx: Int = 0,
     heightPx: Int = 0,
+    isActive: Boolean = false,
+    onPlay: () -> Unit = {},
+) {
+    val aspectRatio = if (widthPx > 0 && heightPx > 0) widthPx.toFloat() / heightPx else 16f / 9f
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(aspectRatio)
+            .clip(RoundedCornerShape(4.dp)),
+    ) {
+        if (isActive) {
+            ActiveDescriptionVideo(videoUrl = videoUrl, posterUrl = posterUrl)
+        } else {
+            // Sem player (e sem codec) até o toque: só o poster com o botão de play.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable(onClickLabel = "Reproduzir vídeo", onClick = onPlay),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (posterUrl != null) {
+                    AsyncImage(
+                        model = posterUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Filled.PlayCircle,
+                    contentDescription = "Reproduzir vídeo",
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.size(56.dp),
+                )
+            }
+        }
+    }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun ActiveDescriptionVideo(
+    videoUrl: String,
+    posterUrl: String?,
 ) {
     val context = LocalContext.current
-    val aspectRatio = if (widthPx > 0 && heightPx > 0) widthPx.toFloat() / heightPx else 16f / 9f
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     // true quando o primeiro frame for renderizado; até lá o poster cobre o SurfaceView preto
     val isVideoReady = remember(videoUrl) { mutableStateOf(false) }
     val exoPlayer = remember(videoUrl) {
@@ -1586,40 +1636,46 @@ private fun DescriptionVideoPlayer(
             play()
         }
     }
-    DisposableEffect(videoUrl) {
-        onDispose { exoPlayer.release() }
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(aspectRatio)
-            .clip(RoundedCornerShape(4.dp)),
-    ) {
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    player = exoPlayer
-                    useController = false
-                    setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                    )
+    // App em segundo plano (ou tela apagada): pausa para parar de gastar bateria e decodificador.
+    DisposableEffect(exoPlayer, lifecycle) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_STOP -> exoPlayer.pause()
+                    Lifecycle.Event.ON_START -> exoPlayer.play()
+                    else -> Unit
                 }
-            },
+            }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            exoPlayer.release()
+        }
+    }
+    AndroidView(
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                player = exoPlayer
+                useController = false
+                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    )
+    // Poster em cima do AndroidView: cobre o SurfaceView preto antes do primeiro frame.
+    // SurfaceView renderiza abaixo da janela, então o poster precisa ficar na frente.
+    // Some quando onRenderedFirstFrame dispara; fica permanente se o vídeo falhar.
+    if (!isVideoReady.value && posterUrl != null) {
+        AsyncImage(
+            model = posterUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        // Poster em cima do AndroidView: cobre o SurfaceView preto antes do primeiro frame.
-        // SurfaceView renderiza abaixo da janela, então o poster precisa ficar na frente.
-        // Some quando onRenderedFirstFrame dispara; fica permanente se o vídeo falhar.
-        if (!isVideoReady.value && posterUrl != null) {
-            AsyncImage(
-                model = posterUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
     }
 }
 

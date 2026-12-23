@@ -50,7 +50,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -297,8 +302,19 @@ private fun TrailerPlayer(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val exoPlayer = remember(mp4Url) {
         ExoPlayer.Builder(context).build().apply {
+            // Foco de áudio (para a música/podcast de fundo ao tocar o trailer) e pausa ao desconectar o fone.
+            setAudioAttributes(
+                AudioAttributes
+                    .Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(),
+                true,
+            )
+            setHandleAudioBecomingNoisy(true)
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     Timber.w(error, "TrailerPlayer falhou: $mp4Url")
@@ -314,8 +330,17 @@ private fun TrailerPlayer(
         if (!isActive) exoPlayer.pause()
     }
 
-    DisposableEffect(mp4Url) {
-        onDispose { exoPlayer.release() }
+    // App em segundo plano: pausa (o trailer não deve continuar tocando com a tela apagada).
+    DisposableEffect(mp4Url, lifecycle) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP) exoPlayer.pause()
+            }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            exoPlayer.release()
+        }
     }
 
     AndroidView(
