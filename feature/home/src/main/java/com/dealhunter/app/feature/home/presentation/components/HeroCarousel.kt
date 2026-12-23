@@ -1,6 +1,8 @@
 package com.dealhunter.app.feature.home.presentation.components
 
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +69,12 @@ fun HeroCarousel(
             pageCount = { virtualPageCount },
         )
 
-    LaunchedEffect(pagerState) {
+    // O avanço automático atrapalha quem usa leitor de tela (a página muda sob o foco) e quem está
+    // arrastando o carrossel: nesses casos fica parado e o usuário navega manualmente.
+    val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
+    val touchExploration = rememberTouchExplorationEnabled()
+    LaunchedEffect(pagerState, isDragged, touchExploration) {
+        if (isDragged || touchExploration) return@LaunchedEffect
         while (true) {
             delay(4_000)
             pagerState.animateScrollToPage((pagerState.currentPage + 1) % virtualPageCount)
@@ -221,4 +229,18 @@ private fun HeroCard(
             }
         }
     }
+}
+
+/** `true` enquanto um leitor de tela com exploração por toque (TalkBack) estiver ativo. */
+@Composable
+private fun rememberTouchExplorationEnabled(): Boolean {
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
+    var enabled by remember(manager) { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled = it }
+        manager?.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return enabled
 }
