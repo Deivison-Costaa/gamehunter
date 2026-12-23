@@ -16,6 +16,7 @@ import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.model.StoreCoupons
+import com.dealhunter.app.core.domain.pricing.ItadFlag
 import kotlinx.coroutines.flow.Flow
 
 interface GameRepository {
@@ -124,7 +125,7 @@ enum class DealFlagFilter(
     val apiFlag: String?,
 ) {
     NONE(null),
-    HISTORICAL_LOW("H"),
-    NEW_HISTORICAL_LOW("N"),
-    LOWEST_STORE_PRICE("S"),
+    HISTORICAL_LOW(ItadFlag.HISTORICAL_LOW),
+    NEW_HISTORICAL_LOW(ItadFlag.NEW_HISTORICAL_LOW),
+    LOWEST_STORE_PRICE(ItadFlag.STORE_LOW),
 }

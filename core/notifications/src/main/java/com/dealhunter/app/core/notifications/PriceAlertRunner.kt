@@ -16,6 +16,7 @@ import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.data.util.isStoreNameAllowed
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
+import com.dealhunter.app.core.domain.pricing.KeyshopStore
 import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
@@ -443,8 +444,8 @@ class PriceAlertRunner
                     current = kp,
                     regular = regular,
                     cut = cut,
-                    storeName = "Keyshop",
-                    storeId = "keyshop",
+                    storeName = KeyshopStore.LABEL,
+                    storeId = KeyshopStore.ID,
                     url = "",
                     currency = keyshopCurrency ?: "BRL",
                 )

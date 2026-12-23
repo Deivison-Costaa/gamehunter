@@ -45,7 +45,7 @@ fun resolveBestOffer(
                 currentPrice = keyshopPrice.currentPrice,
                 regularPrice = regular,
                 currency = keyshopPrice.currency,
-                storeName = "Keyshop",
+                storeName = KeyshopStore.LABEL,
                 url = keyshopPrice.gameUrl,
                 cut = cut,
                 isHistoricalLow = isAtl,
@@ -53,8 +53,8 @@ fun resolveBestOffer(
         }
         cheapest != null -> {
             val isAtl =
-                cheapest.flag == "H" ||
-                    cheapest.flag == "N" ||
+                cheapest.flag == ItadFlag.HISTORICAL_LOW ||
+                    cheapest.flag == ItadFlag.NEW_HISTORICAL_LOW ||
                     (allTimeLow != null && cheapest.current <= allTimeLow.price)
             BestOffer(
                 currentPrice = cheapest.current,

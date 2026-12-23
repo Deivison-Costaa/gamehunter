@@ -8,6 +8,7 @@ import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.util.isStoreNameAllowed
 import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.pricing.KeyshopStore
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.domain.usecase.GetDealsUseCase
@@ -111,9 +112,9 @@ class DealsViewModel
                     .catch { Timber.e(it, "DealsViewModel: erro ao observar keyshop") }
                     .collect { enabled ->
                         _uiState.update { state ->
-                            val newFilters = if (!enabled && "keyshop" in state.activeFilters.storeIds) {
+                            val newFilters = if (!enabled && KeyshopStore.ID in state.activeFilters.storeIds) {
                                 // Remove "keyshop" dos filtros ativos quando desativado em Settings
-                                state.activeFilters.copy(storeIds = state.activeFilters.storeIds - "keyshop")
+                                state.activeFilters.copy(storeIds = state.activeFilters.storeIds - KeyshopStore.ID)
                             } else {
                                 state.activeFilters
                             }

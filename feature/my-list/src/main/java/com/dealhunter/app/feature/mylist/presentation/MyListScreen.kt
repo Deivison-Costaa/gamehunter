@@ -63,6 +63,8 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.dealhunter.app.core.domain.model.SavedGame
+import com.dealhunter.app.core.domain.pricing.KeyshopStore
+import com.dealhunter.app.core.domain.pricing.dealBadges
 import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
@@ -396,7 +398,7 @@ private fun SavedGameCard(
             (cheapest == null || keyshopPrice < cheapest.current)
     val displayPrice = if (useKeyshop) keyshopPrice else cheapest?.current
     val displayCurrency = if (useKeyshop) game.keyshopCurrency ?: "BRL" else cheapest?.currency ?: "BRL"
-    val displayStoreName = if (useKeyshop) "Keyshop" else cheapest?.storeName
+    val displayStoreName = if (useKeyshop) KeyshopStore.LABEL else cheapest?.storeName
     val discount =
         when {
             useKeyshop && keyshopPrice != null && cheapest != null && cheapest.regular > 0 ->
@@ -462,23 +464,12 @@ private fun SavedGameCard(
                     val atlPrice = game.allTimeLow?.price
                     // Quando keyshop é o preço exibido, as flags do ITAD referem-se a lojas
                     // ITAD (não ao keyshop), então usamos apenas a comparação com ATL histórico
-                    val isHot =
-                        if (useKeyshop) {
-                            atlPrice != null && displayPrice < atlPrice
-                        } else {
-                            game.prices.any { it.flag == "N" } ||
-                                (atlPrice != null && displayPrice < atlPrice)
-                        }
-                    val isAtl =
-                        if (useKeyshop) {
-                            !isHot && (atlPrice != null && displayPrice == atlPrice)
-                        } else {
-                            !isHot &&
-                                (
-                                    game.prices.any { it.flag == "H" } ||
-                                        (atlPrice != null && displayPrice == atlPrice)
-                                )
-                        }
+                    val (isHot, isAtl) =
+                        dealBadges(
+                            currentPrice = displayPrice,
+                            historicalLow = atlPrice,
+                            flags = if (useKeyshop) emptyList() else game.prices.map { it.flag },
+                        )
                     // Exige savings=100 para distinguir "jogo gratuito real" de "sem dados de preço"
                     // (price=0.0 pode indicar ausência de oferta, não jogo grátis).
                     val isFree = displayPrice == 0.0 && (cheapest?.cut == 100 || (useKeyshop && keyshopPrice == 0.0))

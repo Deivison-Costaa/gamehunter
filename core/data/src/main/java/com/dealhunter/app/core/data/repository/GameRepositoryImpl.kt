@@ -37,7 +37,10 @@ import com.dealhunter.app.core.domain.model.SteamPackage
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.Store
 import com.dealhunter.app.core.domain.model.StoreCoupons
+import com.dealhunter.app.core.domain.pricing.ItadFlag
 import com.dealhunter.app.core.domain.pricing.discountPercent
+import com.dealhunter.app.core.domain.pricing.withHistoryLow
+import com.dealhunter.app.core.domain.pricing.withKeyshopOffer
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.domain.repository.GameMedia
 import com.dealhunter.app.core.domain.repository.GameRepository
@@ -1359,9 +1362,9 @@ class GameRepositoryImpl
                             storeName = bestDeal.shop.name,
                             storeId = bestDeal.shop.id.toString(),
                             dealUrl = bestDeal.url,
-                            isAllTimeLow = bestDeal.flag == "H",
+                            isAllTimeLow = bestDeal.flag == ItadFlag.HISTORICAL_LOW,
                             isFree = bestDeal.price.amount == 0.0,
-                            isHotDeal = bestDeal.flag == "N",
+                            isHotDeal = bestDeal.flag == ItadFlag.NEW_HISTORICAL_LOW,
                             lastChange = parseIsoInstantMillis(bestDeal.timestamp),
                             currency = bestDeal.price.currency,
                             rank = rankMap[priceDto.id] ?: Int.MAX_VALUE,
@@ -1746,16 +1749,7 @@ class GameRepositoryImpl
                 if (!low.price.currency.isExpectedCurrency() || !deal.currency.isExpectedCurrency()) {
                     return@map deal
                 }
-                val lowPrice = low.price.amount
-                if (deal.salePrice <= lowPrice && !deal.isAllTimeLow && !deal.isHotDeal) {
-                    if (deal.salePrice < lowPrice) {
-                        deal.copy(isHotDeal = true)
-                    } else {
-                        deal.copy(isAllTimeLow = true)
-                    }
-                } else {
-                    deal
-                }
+                deal.withHistoryLow(low.price.amount)
             }
         }
 
@@ -1801,23 +1795,7 @@ class GameRepositoryImpl
                 if (!ggPrices.currency.isInCurrency("BRL")) return@map deal
                 val keyshopPrice =
                     ggPrices.currentKeyshops?.toDoubleOrNull() ?: return@map deal
-                if (keyshopPrice < deal.salePrice) {
-                    val newSavings =
-                        if (deal.normalPrice > 0) {
-                            discountPercent(keyshopPrice, deal.normalPrice)
-                        } else {
-                            deal.savings
-                        }
-                    deal.copy(
-                        salePrice = keyshopPrice,
-                        storeName = "Keyshop",
-                        savings = newSavings,
-                        isAllTimeLow = false,
-                        isHotDeal = false,
-                    )
-                } else {
-                    deal
-                }
+                deal.withKeyshopOffer(keyshopPrice)
             }
         }
 

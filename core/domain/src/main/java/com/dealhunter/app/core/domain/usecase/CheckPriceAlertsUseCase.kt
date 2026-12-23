@@ -4,6 +4,7 @@ import com.dealhunter.app.core.domain.model.AlertType
 import com.dealhunter.app.core.domain.model.KEYSHOP_STORE_ID
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
+import com.dealhunter.app.core.domain.pricing.KeyshopStore
 import javax.inject.Inject
 
 class CheckPriceAlertsUseCase
@@ -26,7 +27,7 @@ class CheckPriceAlertsUseCase
                     val includeKeyshop = KEYSHOP_STORE_ID in alert.storeIds
                     val regularIds = alert.storeIds.filter { it != KEYSHOP_STORE_ID }
                     prices.filter { price ->
-                        if (price.storeId == "keyshop") {
+                        if (price.storeId == KeyshopStore.ID) {
                             includeKeyshop
                         } else {
                             price.storeId.toIntOrNull() in regularIds

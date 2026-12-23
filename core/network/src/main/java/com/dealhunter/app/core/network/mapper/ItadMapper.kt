@@ -5,6 +5,7 @@ import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceHistory
 import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.pricing.ItadFlag
 import com.dealhunter.app.core.network.dto.itad.ItadDealDto
 import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
@@ -24,9 +25,9 @@ object ItadMapper {
         storeName = deal.shop.name,
         storeId = deal.shop.id.toString(),
         dealUrl = deal.url,
-        isAllTimeLow = deal.flag == "H",
+        isAllTimeLow = deal.flag == ItadFlag.HISTORICAL_LOW,
         isFree = deal.price.amount == 0.0,
-        isHotDeal = deal.flag == "N",
+        isHotDeal = deal.flag == ItadFlag.NEW_HISTORICAL_LOW,
         lastChange = parseIsoInstantMillis(deal.timestamp),
         currency = deal.price.currency,
         voucher = deal.voucher?.takeIf { it.isNotBlank() },

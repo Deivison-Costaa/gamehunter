@@ -9,7 +9,10 @@ import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.util.isInCurrency
 import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.Deal
-import com.dealhunter.app.core.domain.pricing.discountPercent
+import com.dealhunter.app.core.domain.pricing.ItadFlag
+import com.dealhunter.app.core.domain.pricing.KeyshopStore
+import com.dealhunter.app.core.domain.pricing.withHistoryLow
+import com.dealhunter.app.core.domain.pricing.withKeyshopOffer
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
@@ -114,10 +117,10 @@ class PopularDealsPagingSource(
 
             val maxPrice = filter.maxPrice
             val minPrice = filter.minPrice
-            val keyshopOnly = filter.storeIds.singleOrNull() == "keyshop"
-            val nonKeyshopStoreIds = filter.storeIds.filter { it != "keyshop" }
+            val keyshopOnly = filter.storeIds.singleOrNull() == KeyshopStore.ID
+            val nonKeyshopStoreIds = filter.storeIds.filter { it != KeyshopStore.ID }
 
-            val keyshopAllowedByFilter = filter.storeIds.isEmpty() || "keyshop" in filter.storeIds
+            val keyshopAllowedByFilter = filter.storeIds.isEmpty() || KeyshopStore.ID in filter.storeIds
 
             val deals =
                 pricesWithDeals
@@ -144,9 +147,9 @@ class PopularDealsPagingSource(
                             storeName = bestDeal.shop.name,
                             storeId = bestDeal.shop.id.toString(),
                             dealUrl = bestDeal.url,
-                            isAllTimeLow = bestDeal.flag == "H",
+                            isAllTimeLow = bestDeal.flag == ItadFlag.HISTORICAL_LOW,
                             isFree = bestDeal.price.amount == 0.0,
-                            isHotDeal = bestDeal.flag == "N",
+                            isHotDeal = bestDeal.flag == ItadFlag.NEW_HISTORICAL_LOW,
                             lastChange = parseIsoInstantMillis(bestDeal.timestamp),
                             currency = bestDeal.price.currency,
                             rank = rankMap[priceDto.id] ?: Int.MAX_VALUE,
@@ -156,7 +159,7 @@ class PopularDealsPagingSource(
                         val meetsDiscount = deal.savings >= filter.minDiscount
                         val meetsMaxPrice = maxPrice == null || deal.salePrice <= maxPrice
                         val meetsMinPrice = minPrice == null || deal.salePrice >= minPrice
-                        // "keyshop" não é um storeId do ITAD — quando for o único filtro, deixa tudo passar
+                        // KeyshopStore.ID não é um storeId do ITAD — quando for o único filtro, deixa tudo passar
                         // para depois filtrar pelos deals que tiverem preço keyshop
                         val meetsStore =
                             filter.storeIds.isEmpty() ||
@@ -215,7 +218,7 @@ class PopularDealsPagingSource(
                     if (cover != null) deal.copy(coverUrl = cover) else deal
                 }
             var enriched = enrichWithVoucherAtl(enrichWithKeyshop(withCovers, substituteStore = keyshopAllowedByFilter))
-            if (keyshopOnly) enriched = enriched.filter { it.storeName == "Keyshop" }
+            if (keyshopOnly) enriched = enriched.filter { it.storeName == KeyshopStore.LABEL }
 
             val novos = enriched.filter { seenIds.add(it.id) }
             val newEmptyCount = if (novos.isEmpty()) emptyCount + 1 else 0
@@ -308,17 +311,7 @@ class PopularDealsPagingSource(
                     ?.currentKeyshops
                     ?.toDoubleOrNull()
                     ?: return@map deal
-            if (keyshopPrice < deal.salePrice && substituteStore) {
-                val newSavings =
-                    if (deal.normalPrice > 0) {
-                        discountPercent(keyshopPrice, deal.normalPrice)
-                    } else {
-                        deal.savings
-                    }
-                deal.copy(salePrice = keyshopPrice, storeName = "Keyshop", savings = newSavings, isAllTimeLow = false, isHotDeal = false)
-            } else {
-                deal
-            }
+            if (substituteStore) deal.withKeyshopOffer(keyshopPrice) else deal
         }
     }
 
@@ -341,16 +334,7 @@ class PopularDealsPagingSource(
             // tags HOT/ATL falsas quando a ITAD retorna deal em USD/EUR (ex: Humble sem
             // cobertura BRL para alguns jogos) sendo comparado com historylow em BRL.
             if (!low.price.currency.isInCurrency(deal.currency)) return@map deal
-            val lowPrice = low.price.amount
-            if (deal.salePrice <= lowPrice && !deal.isAllTimeLow && !deal.isHotDeal) {
-                if (deal.salePrice < lowPrice) {
-                    deal.copy(isHotDeal = true)
-                } else {
-                    deal.copy(isAllTimeLow = true)
-                }
-            } else {
-                deal
-            }
+            deal.withHistoryLow(low.price.amount)
         }
     }
 }

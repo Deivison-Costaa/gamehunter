@@ -123,6 +123,7 @@ import com.dealhunter.app.core.domain.model.SteamPlayerStats
 import com.dealhunter.app.core.domain.model.SteamUserReviews
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.domain.pricing.BestOffer
+import com.dealhunter.app.core.domain.pricing.dealBadges
 import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.domain.pricing.resolveBestOffer
 import com.dealhunter.app.core.ui.components.BadgeType
@@ -2346,8 +2347,9 @@ private fun DlcCard(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    val isHot = !isFree && (flag == "N" || (currentPrice != null && lowestPrice != null && currentPrice < lowestPrice))
-    val isAtl = !isFree && !isHot && (flag == "H" || (currentPrice != null && lowestPrice != null && currentPrice == lowestPrice))
+    val badges = dealBadges(currentPrice, lowestPrice, listOf(flag))
+    val isHot = !isFree && badges.isHot
+    val isAtl = !isFree && !badges.isHot && badges.isAtl
     Box(
         modifier =
             Modifier

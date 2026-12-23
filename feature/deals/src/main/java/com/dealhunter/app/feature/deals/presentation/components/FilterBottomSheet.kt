@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.pricing.KeyshopStore
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.ui.util.PriceFormatter
 
@@ -146,12 +147,12 @@ fun FilterBottomSheet(
                     // Chip de Keyshop — só aparece quando GG.deals está habilitado em Settings
                     if (keyshopEnabled) {
                         FilterChip(
-                            selected = "keyshop" in selectedStores,
+                            selected = KeyshopStore.ID in selectedStores,
                             onClick = {
-                                if ("keyshop" in selectedStores) {
-                                    selectedStores.remove("keyshop")
+                                if (KeyshopStore.ID in selectedStores) {
+                                    selectedStores.remove(KeyshopStore.ID)
                                 } else {
-                                    selectedStores.add("keyshop")
+                                    selectedStores.add(KeyshopStore.ID)
                                 }
                             },
                             label = { Text("Keyshop", style = MaterialTheme.typography.labelSmall) },

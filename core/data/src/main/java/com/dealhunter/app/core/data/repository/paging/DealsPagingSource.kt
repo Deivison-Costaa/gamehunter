@@ -8,7 +8,10 @@ import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.util.isInCurrency
 import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.Deal
-import com.dealhunter.app.core.domain.pricing.discountPercent
+import com.dealhunter.app.core.domain.pricing.ItadFlag
+import com.dealhunter.app.core.domain.pricing.KeyshopStore
+import com.dealhunter.app.core.domain.pricing.withHistoryLow
+import com.dealhunter.app.core.domain.pricing.withKeyshopOffer
 import com.dealhunter.app.core.domain.repository.DealFlagFilter
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowItemDto
@@ -90,7 +93,7 @@ class DealsPagingSource(
         return deals.filter { deal ->
             // Se enrichWithKeyshop já substituiu por "Keyshop", o keyshop ganhou a loja selecionada
             // → excluir. Não precisamos de comparação extra de preço.
-            if (deal.storeName == "Keyshop") return@filter false
+            if (deal.storeName == KeyshopStore.LABEL) return@filter false
 
             // Só compara preços na mesma moeda da oferta: um valor em USD (loja sem cobertura BRL)
             // parece "mais barato" que o equivalente em reais e excluiria jogos indevidamente.
@@ -201,18 +204,7 @@ class DealsPagingSource(
                     ?.currentKeyshops
                     ?.toDoubleOrNull()
                     ?: return@map deal
-            if (keyshopPrice < deal.salePrice && substituteStore) {
-                val newSavings =
-                    if (deal.normalPrice > 0) {
-                        discountPercent(keyshopPrice, deal.normalPrice)
-                    } else {
-                        deal.savings
-                    }
-                // Reset ATL/HOT flags — applyAtl re-avaliará com o preço keyshop
-                deal.copy(salePrice = keyshopPrice, storeName = "Keyshop", savings = newSavings, isAllTimeLow = false, isHotDeal = false)
-            } else {
-                deal
-            }
+            if (substituteStore) deal.withKeyshopOffer(keyshopPrice) else deal
         }
     }
 
@@ -235,16 +227,7 @@ class DealsPagingSource(
             // tags HOT/ATL falsas quando a ITAD retorna deal em USD/EUR (ex: Humble sem
             // cobertura BRL para alguns jogos) sendo comparado com historylow em BRL.
             if (!low.price.currency.isInCurrency(deal.currency)) return@map deal
-            val lowPrice = low.price.amount
-            if (deal.salePrice <= lowPrice && !deal.isAllTimeLow && !deal.isHotDeal) {
-                if (deal.salePrice < lowPrice) {
-                    deal.copy(isHotDeal = true)
-                } else {
-                    deal.copy(isAllTimeLow = true)
-                }
-            } else {
-                deal
-            }
+            deal.withHistoryLow(low.price.amount)
         }
     }
 
@@ -261,8 +244,8 @@ class DealsPagingSource(
                     else -> filter.sortBy
                 }
 
-            val keyshopOnly = filter.storeIds.singleOrNull() == "keyshop"
-            val nonKeyshopStoreIds = filter.storeIds.filter { it != "keyshop" }.toSet()
+            val keyshopOnly = filter.storeIds.singleOrNull() == KeyshopStore.ID
+            val nonKeyshopStoreIds = filter.storeIds.filter { it != KeyshopStore.ID }.toSet()
             val itadShops = nonKeyshopStoreIds
                 .joinToString(",")
                 .takeIf { it.isNotBlank() }
@@ -289,11 +272,11 @@ class DealsPagingSource(
                                 when (filter.flagFilter) {
                                     DealFlagFilter.NONE -> true
                                     // H = Historical low (menor preço histórico)
-                                    DealFlagFilter.HISTORICAL_LOW -> deal.deal.flag == "H"
+                                    DealFlagFilter.HISTORICAL_LOW -> deal.deal.flag == ItadFlag.HISTORICAL_LOW
                                     // N = New historical low (novo menor preço histórico)
-                                    DealFlagFilter.NEW_HISTORICAL_LOW -> deal.deal.flag == "N"
+                                    DealFlagFilter.NEW_HISTORICAL_LOW -> deal.deal.flag == ItadFlag.NEW_HISTORICAL_LOW
                                     // S = Lowest store price
-                                    DealFlagFilter.LOWEST_STORE_PRICE -> deal.deal.flag == "S"
+                                    DealFlagFilter.LOWEST_STORE_PRICE -> deal.deal.flag == ItadFlag.STORE_LOW
                                 }
                             val shopAllowed = isShopAllowed(
                                 shopName = deal.deal.shop.name,
@@ -315,7 +298,7 @@ class DealsPagingSource(
                 // deal.storeName = "Keyshop". filterToStoreLeader usa isso para saber se o keyshop
                 // bateu a loja selecionada, excluindo corretamente o deal do resultado.
                 deals = enrichWithKeyshop(deals, substituteStore = true)
-                if (keyshopOnly) deals = deals.filter { it.storeName == "Keyshop" }
+                if (keyshopOnly) deals = deals.filter { it.storeName == KeyshopStore.LABEL }
 
                 // Opção 1: quando há filtro de loja específica, mantém apenas jogos onde
                 // a loja selecionada tem o menor preço (incluindo comparação com keyshop).

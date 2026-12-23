@@ -9,6 +9,7 @@ import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.pricing.KeyshopStore
 import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
@@ -298,8 +299,8 @@ class MyListViewModel
                     current = kp,
                     regular = regular,
                     cut = cut,
-                    storeName = "Keyshop",
-                    storeId = "keyshop",
+                    storeName = KeyshopStore.LABEL,
+                    storeId = KeyshopStore.ID,
                     url = "",
                     currency = keyshopCurrency ?: "BRL",
                 )
