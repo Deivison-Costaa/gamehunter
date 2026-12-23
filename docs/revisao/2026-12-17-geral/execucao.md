@@ -142,6 +142,7 @@ Comando completo: `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug 
 | `PriceAlertRunnerTest` (passo 3.8), jogo sem alerta | Passou de `coVerify { itad.getPrices(deals = true, ...) }` para `coVerify(exactly = 0)` da consulta com `deals = true`, porque a fase 2 deixou de usar `deals=true` | Dentro da aprovação do plano (COR-004) |
 | `ApiKeyRepositoryImplTest` (passo 4.2), validação de credencial IGDB inválida | `assertFalse(validateIgdbCredentials(...))` virou `assertEquals(KeyCheck.INVALID, ...)`, porque a função passou a devolver `KeyCheck` em vez de `Boolean` (plano: distinguir 401/403 de falha de rede). Mesma regra de negócio | Dentro da aprovação do plano (SEG-003) |
 | `ApiKeyRepositoryImplTest` (passo 6.10), construtor | `ApiKeyRepositoryImpl` ganhou o parâmetro `TwitchOAuthApiService` (geração do token IGDB). Só a montagem do objeto mudou; nenhuma asserção foi alterada | Dentro da aprovação do plano (D6 = A) |
+| `GameRepositoryImplTest` (passo 8.1, domínio), construtor | `GameRepositoryImpl` perdeu o parâmetro `dealDao` (DAO removido por QLD-005). Só a montagem do objeto mudou; nenhuma asserção foi alterada | Dentro da aprovação do plano (QLD-005) |
 
 
 ## Ocorrências durante a execução
@@ -175,4 +176,4 @@ Comando completo: `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug 
 
 ## Encerramento
 
-Pendente.
+Ondas 1 a 8 executadas em 2026-12-23 (a 5 parcial; passos 1.3 e 8.9 manuais; 3.12 aguarda decisão). Relatório final em `relatorio-mudancas.md`; roteiro de testes em `testes-manuais.md`.
