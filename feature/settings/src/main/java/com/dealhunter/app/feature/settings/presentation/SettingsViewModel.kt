@@ -336,7 +336,6 @@ class SettingsViewModel
         ) {
             viewModelScope.launch {
                 notificationConfigDataStore.setSchedule(hour, minute, mode, weekday)
-                priceAlertRepository.clearAlertLog()
                 priceAlertScheduler.reschedule()
             }
         }

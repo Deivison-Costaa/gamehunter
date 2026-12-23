@@ -25,7 +25,7 @@ interface GameDao {
     @Query("SELECT * FROM games ORDER BY cachedAt DESC")
     suspend fun getAll(): List<GameEntity>
 
-    @Query("DELETE FROM games WHERE cachedAt < :beforeMillis")
+    @Query(DELETE_CACHED_BEFORE_SQL)
     suspend fun deleteCachedBefore(beforeMillis: Long)
 
     @Query("DELETE FROM games")
@@ -39,4 +39,10 @@ interface GameDao {
         gameId: String,
         steamAppId: Int,
     )
+
+    companion object {
+        // Jogos da Minha Lista nunca são podados: o cache deles alimenta o detalhe offline.
+        const val DELETE_CACHED_BEFORE_SQL =
+            "DELETE FROM games WHERE cachedAt < :beforeMillis AND id NOT IN (SELECT gameId FROM saved_games)"
+    }
 }

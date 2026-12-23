@@ -31,6 +31,25 @@ interface SavedGameDao {
     @Query("DELETE FROM saved_games WHERE gameId = :gameId")
     suspend fun deleteByGameId(gameId: String)
 
+    @Query(DELETE_ALERT_BY_GAME_ID_SQL)
+    suspend fun deleteAlertByGameId(gameId: String)
+
+    @Query("DELETE FROM price_alerts")
+    suspend fun deleteAllAlerts()
+
+    /** Remove o jogo e o alerta dele juntos, para não sobrar alerta de um jogo que saiu da lista. */
+    @Transaction
+    suspend fun deleteGameAndAlert(gameId: String) {
+        deleteByGameId(gameId)
+        deleteAlertByGameId(gameId)
+    }
+
+    @Transaction
+    suspend fun deleteAllGamesAndAlerts() {
+        deleteAll()
+        deleteAllAlerts()
+    }
+
     @Query("DELETE FROM saved_games")
     suspend fun deleteAll()
 
@@ -107,4 +126,8 @@ interface SavedGameDao {
         gameId: String,
         ignore: Boolean,
     )
+
+    companion object {
+        const val DELETE_ALERT_BY_GAME_ID_SQL = "DELETE FROM price_alerts WHERE gameId = :gameId"
+    }
 }

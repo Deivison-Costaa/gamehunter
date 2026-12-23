@@ -108,11 +108,11 @@ class MyListRepositoryImpl
         }
 
         override suspend fun deleteGame(gameId: String) {
-            savedGameDao.deleteByGameId(gameId)
+            savedGameDao.deleteGameAndAlert(gameId)
         }
 
         override suspend fun clearAll() {
-            savedGameDao.deleteAll()
+            savedGameDao.deleteAllGamesAndAlerts()
         }
 
         private fun SavedGameEntity.toDomain(): SavedGame = SavedGame(

@@ -43,8 +43,8 @@ class DatabaseCleanup
 
         /**
          * Clears all caches without touching user data (saved games, price alerts, wishlist,
-         * price history). Removes cached game/deal metadata, search history, alert logs and
-         * the Coil image cache (memory + disk).
+         * price history). Removes cached game/deal metadata, search history and the Coil image
+         * cache (memory + disk). O `alert_log` fica: ele evita repetir avisos já enviados no ciclo.
          */
         @OptIn(ExperimentalCoilApi::class)
         suspend fun clearCache() = withContext(Dispatchers.IO) {
@@ -52,7 +52,6 @@ class DatabaseCleanup
                 gameDao.deleteAll()
                 dealDao.deleteAll()
                 searchHistoryDao.clear()
-                alertLogDao.deleteAll()
 
                 val loader = SingletonImageLoader.get(context)
                 loader.memoryCache?.clear()
