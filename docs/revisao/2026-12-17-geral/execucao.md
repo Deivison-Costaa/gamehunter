@@ -1,6 +1,6 @@
 # Registro de execução — GameHunter (geral)
 
-- **Status:** Em execução contínua (o usuário pediu para concluir todas as ondas antes de testar); Ondas 1 a 6 concluídas (a 5 parcial)
+- **Status:** Em execução contínua (o usuário pediu para concluir todas as ondas antes de testar); Ondas 1 a 7 concluídas (a 5 parcial)
 - **Branch:** `revisao/2026-12-17-geral` (criada a partir de `fix/crashes`)
 - **Commit de base:** `e959680` (só adiciona `docs/revisao/`; o código é idêntico ao de `9b62237`, v1.25.14)
 - **Política combinada:** um commit por passo, Conventional Commits em português, IDs no rodapé (`Refs:`), sem coautoria do Claude; parar ao fim de cada onda; sem push nem merge. Aprovadas as ondas 1 a 3 em 2026-12-23; em seguida o usuário pediu para executar todas as ondas pendentes sem parar entre elas e testar tudo no final (isso vale como liberação das ondas 4 a 8). Um `chore(release)` ao fim de cada onda concluída (D12).
@@ -97,6 +97,14 @@ Comando completo: `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug 
 | 2026-12-23 | 6.1 | PRF-001, FRT-003 (D3) | `04b2fb1` | `GameDetailScreen` (vídeos da descrição), `MediaViewerScreen` | — | Compilação e suíte; **só o roteiro manual valida** | Corrigido | Poster com play, 1 vídeo por vez, pausa em `ON_STOP`; trailer com foco de áudio |
 | 2026-12-23 | 6.5 | PRF-005 | `78e7f7f` | `GameCard`, `HeroCarousel`, `AchievementsBottomSheet` | — | Suíte; roteiro manual | Corrigido | Perde o shimmer das conquistas (vira cinza) |
 | 2026-12-23 | 6.8 | RED-002 | `6a26ef2` | `NetworkModule`, `DealHunterApp`, `app/build.gradle.kts` | — | Grafo do Hilt compila (`assembleDebug`); roteiro manual | Corrigido | Cliente base `@Named("base")`; 10 clientes derivam dele; o Coil usa o mesmo |
+| 2026-12-23 | 7.6 | QLD-006 | `2634812` | `SettingsScreen` | — | Compilação e suíte | Corrigido | A versão exibida vem do `PackageManager`; o bump só mexe em `app/build.gradle.kts` |
+| 2026-12-23 | 7.7 | FRT-009 | `f92c636` | `AndroidManifest.xml`, `NavGraph` | — | Compilação; roteiro manual (adb) | Corrigido | Deep links aceitam `dealHunter://` e `dealhunter://`; `home` e `events` ganham intent-filter |
+| 2026-12-23 | 7.8 | OPS-001 (parte 1) | `c70c3d6` | `data_extraction_rules.xml` | — | Roteiro manual | Corrigido | O banco entra na transferência entre aparelhos; backup em nuvem inalterado; chaves e datastore seguem excluídos |
+| 2026-12-23 | 7.4 | FRT-007 | `1d19781` | `GameDetailScreen`, `CouponsSection`, `MediaViewerScreen`, `MyListScreen` | — | Compilação e suíte; roteiro manual | Corrigido | `IconButton` com 48 dp de toque; só o ícone fica menor |
+| 2026-12-23 | 7.3 | FRT-006 | `83d4ba7` | `HeroCarousel` | — | Roteiro manual (TalkBack) | Corrigido | Sem avanço automático com leitor de tela nem durante o arraste |
+| 2026-12-23 | 7.2 | FRT-005 (D9) | `bfe28b6` | 8 telas com `copy(alpha)` em texto; `Theme.kt`, `MainActivity` | `ContrastTest` (cálculo WCAG dos tokens) | Suíte (326) | Corrigido, **com desvio** | Alphas de texto sobem para o mínimo AA; `LightColorScheme` removido; cores dinâmicas agora só trocam o destaque. Desvio: não toquei `Color.kt` (os tokens já passavam), corrigi os usos |
+| 2026-12-23 | 7.1, 7.5 | FRT-002, FRT-008 | `d3df400` | `GameDetailScreen` (7 clickables, `SectionTitle`), `MyListScreen` | — | Compilação e suíte; roteiro manual (TalkBack) | Corrigido | `onClickLabel`/`role`, `heading()`, botão visível de alerta no card; strings novas em `strings.xml` de 2 módulos |
+| 2026-12-23 | 7.9 | OPS-001 (parte 2, D1) | `60d9167`, `e934259` | `core/domain`, `core/data` (backup), `feature/settings` | `UserDataBackupCodecTest` (7), `UserDataBackupRepositoryImplTest` (4) | Suíte (337) | Corrigido | Exportar/importar JSON versionado pelo seletor de arquivos; importação valida tudo antes de gravar e só adiciona |
 
 
 ## Verificação ao fim de cada onda
@@ -109,6 +117,7 @@ Comando completo: `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug 
 | 4 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **263 testes, 263 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK; `assembleRelease` também compila | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 falhas novas | Chaves, links, atalhos e notificações dependem de aparelho (roteiro em `testes-manuais.md`) | `applicationId` do debug mudou |
 | 5 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **289 testes, 289 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 falhas novas. Golden master sem diferença além das declaradas (COR-011, QLD-009) | Selos, descontos e melhor oferta iguais nas telas: roteiro em `testes-manuais.md` | Passos 5.9–5.11 não executados |
 | 6 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **323 testes, 323 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 falhas novas | Roteiro de vídeo, refresh da Minha Lista com 50 jogos, Ofertas e Detalhe: `testes-manuais.md` (medições de desempenho e `dumpsys media.codec` ficam para o aparelho) | — |
+| 7 | `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug --continue`: **337 testes, 337 passam, 0 falham, 0 ignorados**; build, detekt e ktlint OK | Linha de base: 101 testes, 22 falhas. Agora: 0 falhas, 0 ignorados; 14 testes novos nesta onda (contraste e backup) | Só o roteiro manual cobre TalkBack, contraste visual, alvos de toque, deep link e exportar/importar | Sem aparelho: nada de tela foi verificado visualmente |
 
 
 ## Testes existentes alterados
@@ -137,6 +146,9 @@ Comando completo: `./gradlew testDebugUnitTest detekt ktlintCheck assembleDebug 
 12. **Passo 4.2, desvio de escopo explicado:** a validação das 3 credenciais (ITAD, GG.deals, IGDB) foi corrigida, não só a da ITAD, porque as três tinham o mesmo defeito.
 13. **Passo 4.9:** os SHAs das ações foram obtidos pelo `gh api` na data da execução; o Dependabot (passo 8.x) deve mantê-los atualizados. O gitleaks-action pode pedir licença se o repositório for de uma organização.
 14. **Onda 5 incompleta por decisão de risco/benefício:** os passos 5.9 (runner sem DAOs), 5.10 (interfaces de domínio para `UserPreferencesDataStore`, `PriceAlertPreferences` e agendador, nas 12 features) e 5.11 (use cases e `DescriptionParser`) são refatorações estruturais sem efeito visível, que tocam muitos arquivos e só se validam por completo com aparelho. Recomendo uma rodada própria depois que você testar as ondas 1 a 8. Os apontamentos ARQ-001, ARQ-003 e LNG-001 seguem **abertos**; ARQ-002 e QLD-002 ficam **parciais**.
+15. **Passo 7.2 (D9):** a preferência `dark_theme` do `UserPreferencesDataStore` continua gravada, mas sem leitor (o app é só escuro); sai na Onda 8 (QLD-005). Ao mudar o comportamento das cores dinâmicas (só destaque), o fundo e os textos deixam de variar com o papel de parede — decisão minha para manter o contraste verificado; reverta em `Theme.kt` se preferir o esquema dinâmico inteiro.
+16. **Passo 7.1/7.5:** só os textos novos foram para `strings.xml`; as 153 strings existentes ficam como estão (conforme o plano).
+17. **Passo 7.9:** o arquivo de backup **não leva preços** (o app os busca ao abrir a Minha Lista) nem chaves de API. Importar nunca apaga nem sobrescreve; alerta só entra se o jogo estiver na lista. Limite: 5.000 itens e 5 MB.
 
 
 ## Encerramento

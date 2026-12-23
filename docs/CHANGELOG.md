@@ -13,6 +13,23 @@
 
 ---
 
+## [v1.25.21] — 2026-12-23
+
+Sétima onda da revisão geral (`docs/revisao/2026-12-17-geral`): acessibilidade, UX e dados do usuário.
+
+### Adicionado
+- **Backup dos dados:** Configurações → "Backup dos seus dados" exporta e importa Minha Lista, notas, tags e alertas de preço num arquivo JSON versionado, pelo seletor de arquivos do sistema (`OPS-001`). Importar só adiciona; arquivo inválido não altera nada. Chaves de API e preços não entram no arquivo.
+- **Minha Lista:** botão de alerta de preço visível em cada card (antes só havia o toque longo) (`FRT-002`).
+
+### Alterado
+- **Acessibilidade (TalkBack):** rótulos de ação e papéis nos elementos clicáveis do detalhe e do card da Minha Lista; títulos de seção viram cabeçalhos navegáveis (`FRT-002`). O carrossel da Home não avança sozinho com leitor de tela nem durante o arraste (`FRT-006`). Botões de ícone com 48 dp de área de toque (`FRT-007`).
+- **Contraste:** textos secundários passam a cumprir WCAG AA (`FRT-005`); novo `ContrastTest` valida os tokens. O app é só escuro: o tema claro foi removido e as cores dinâmicas trocam apenas o destaque.
+- **Deep links:** `dealhunter://` em minúsculas também funciona (além de `dealHunter://`); `home` e `events` ganham intent-filter (`FRT-009`).
+- **Troca de aparelho:** o banco (Minha Lista, alertas) agora é incluído na transferência direta entre aparelhos (`OPS-001`).
+- A versão exibida em Configurações é lida do APK em runtime (`QLD-006`).
+
+---
+
 ## [v1.25.20] — 2026-12-23
 
 Sexta onda da revisão geral (`docs/revisao/2026-12-17-geral`): desempenho, mídia e rede.
