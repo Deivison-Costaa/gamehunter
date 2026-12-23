@@ -5,6 +5,8 @@ import android.os.PowerManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.data.database.DatabaseCleanup
+import com.dealhunter.app.core.data.datastore.AlertRunStatus
+import com.dealhunter.app.core.data.datastore.AlertRunStatusStore
 import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
 import com.dealhunter.app.core.data.datastore.NotificationMode
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
@@ -14,6 +16,7 @@ import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckApiKeyUseCase
 import com.dealhunter.app.core.domain.usecase.SaveApiKeyUseCase
+import com.dealhunter.app.core.notifications.AlertRunHealth
 import com.dealhunter.app.core.notifications.PriceAlertNotifier
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyStatus
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.time.Clock
 import java.time.DayOfWeek
 import javax.inject.Inject
 
@@ -51,6 +55,8 @@ data class SettingsUiState(
     val notifMinute: Int = 0,
     val notifMode: NotificationMode = NotificationMode.DAILY,
     val notifWeekday: DayOfWeek = DayOfWeek.MONDAY,
+    val alertRunStatus: AlertRunStatus = AlertRunStatus(),
+    val alertRunStale: Boolean = false,
     val isBatteryOptimizationDisabled: Boolean = false,
     val keyshopEnabled: Boolean = true,
     val hltbEnabled: Boolean = false,
@@ -77,6 +83,8 @@ class SettingsViewModel
         private val myListRepository: MyListRepository,
         private val databaseCleanup: DatabaseCleanup,
         private val userPreferences: UserPreferencesDataStore,
+        private val alertRunStatusStore: AlertRunStatusStore,
+        private val clock: Clock,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(SettingsUiState())
         val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
@@ -137,6 +145,11 @@ class SettingsViewModel
                         notifWeekday = schedule.weekday,
                     )
                 }
+            }
+            combine(alertRunStatusStore.getStatus(), notificationConfigDataStore.getSchedule()) { status, schedule ->
+                status to AlertRunHealth.isStale(clock.millis(), schedule, status.lastSuccessfulRunAt)
+            }.launchAndCollect { (status, stale) ->
+                _uiState.update { it.copy(alertRunStatus = status, alertRunStale = stale) }
             }
             userPreferences.getKeyshopEnabled().launchAndCollect { enabled ->
                 _uiState.update { it.copy(keyshopEnabled = enabled) }

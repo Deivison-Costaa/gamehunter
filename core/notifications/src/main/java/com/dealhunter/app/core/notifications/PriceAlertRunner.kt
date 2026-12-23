@@ -73,6 +73,8 @@ enum class RunDecision { SUCCESS, RETRY, FAILURE }
 data class RunReport(
     val batchesTotal: Int,
     val batchesFailed: Int,
+    val gamesChecked: Int = 0,
+    val alertsFound: Int = 0,
 ) {
     val hasFailures: Boolean get() = batchesFailed > 0
 
@@ -144,7 +146,7 @@ class PriceAlertRunner
             refreshAllTimeLows(context)
             // 4) Enviar notificações dos matches encontrados
             notifyMatches(check.matches, bypassDedup)
-            return RunReport(check.batchesTotal, check.batchesFailed)
+            return RunReport(check.batchesTotal, check.batchesFailed, context.allGames.size, check.matches.size)
         }
 
         private class AlertCheck(

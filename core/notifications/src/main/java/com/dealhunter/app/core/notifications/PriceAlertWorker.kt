@@ -10,6 +10,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
@@ -22,6 +23,7 @@ class PriceAlertWorker
         @Assisted context: Context,
         @Assisted params: WorkerParameters,
         private val runner: PriceAlertRunner,
+        private val recorder: AlertRunRecorder,
     ) : CoroutineWorker(context, params) {
         companion object {
             const val KEY_BYPASS_DEDUP = "bypass_dedup"
@@ -55,6 +57,7 @@ class PriceAlertWorker
             // Cap de tentativas: evita retry infinito em outage prolongado da API.
             if (runAttemptCount >= MAX_ATTEMPTS) {
                 Timber.w("PriceAlertWorker: máximo de tentativas atingido, desistindo")
+                recorder.recordFailure("máximo de tentativas atingido")
                 return Result.failure(workDataOf(KEY_FAILURE_REASON to "máximo de tentativas atingido"))
             }
             // Promove a foreground para não ser encerrado em execuções longas (Android 14+), mas é
@@ -68,7 +71,10 @@ class PriceAlertWorker
                 Timber.w(e, "PriceAlertWorker: setForeground recusado, seguindo sem foreground")
             }
             val report = runner.run(bypassDedup = inputData.getBoolean(KEY_BYPASS_DEDUP, false))
-            when (report.decide(attempt = runAttemptCount)) {
+            val decision = report.decide(attempt = runAttemptCount)
+            suspendRunCatching { recorder.record(report, decision) }
+                .onFailure { Timber.w(it, "PriceAlertWorker: não foi possível gravar o status da execução") }
+            when (decision) {
                 RunDecision.SUCCESS -> {
                     Timber.d("PriceAlertWorker: concluído com sucesso")
                     Result.success()
@@ -84,6 +90,7 @@ class PriceAlertWorker
             }
         }.getOrElse { e ->
             Timber.e(e, "PriceAlertWorker falhou")
+            suspendRunCatching { recorder.recordFailure("erro inesperado: ${e.javaClass.simpleName}") }
             Result.retry()
         }
     }

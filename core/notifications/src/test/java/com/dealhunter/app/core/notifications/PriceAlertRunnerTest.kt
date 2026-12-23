@@ -531,4 +531,16 @@ class PriceAlertRunnerTest {
 
         assertTrue(enviadas.isEmpty())
     }
+
+    @Test
+    fun `relatorio informa jogos verificados e alertas encontrados`() = runTest {
+        preparar(listOf(jogo("a"), jogo("b")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns
+            listOf(precos("a", oferta(40.0)), precos("b", oferta(90.0)))
+
+        val relatorio = runner().run(bypassDedup = false)
+
+        assertEquals(2, relatorio.gamesChecked)
+        assertEquals(1, relatorio.alertsFound)
+    }
 }

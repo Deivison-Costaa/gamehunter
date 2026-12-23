@@ -61,6 +61,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.core.data.util.ExcludedStoreKeys
+import com.dealhunter.app.feature.settings.presentation.components.AlertRunStatusCard
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyCard
 import com.dealhunter.app.feature.settings.presentation.components.DiagnosticsCard
 import com.dealhunter.app.feature.settings.presentation.components.IgdbCredentialsCard
@@ -597,6 +598,11 @@ fun SettingsScreen(
                 mode = uiState.notifMode,
                 weekday = uiState.notifWeekday,
                 onScheduleChanged = viewModel::onScheduleChanged,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            AlertRunStatusCard(
+                status = uiState.alertRunStatus,
+                stale = uiState.alertRunStale,
                 modifier = Modifier.fillMaxWidth(),
             )
             // Card de otimização de bateria
