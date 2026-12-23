@@ -42,6 +42,7 @@ import com.dealhunter.app.core.domain.pricing.withKeyshopOffer
 import com.dealhunter.app.core.domain.repository.DealsFilter
 import com.dealhunter.app.core.domain.repository.GameMedia
 import com.dealhunter.app.core.domain.repository.GameRepository
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.network.dto.itad.ItadDealDto
 import com.dealhunter.app.core.network.dto.steam.SteamAppDetailsDataDto
 import com.dealhunter.app.core.network.dto.steam.SteamAppDetailsEntryDto
@@ -196,7 +197,7 @@ class GameRepositoryImpl
                     // para keyshop/reviews/ProtonDB voltarem sem esperar o TTL expirar.
                     if (entity.steamAppId == null) {
                         DelistedSteamAppIds.lookup(entity.title)?.let { appId ->
-                            runCatching { gameDao.updateSteamAppIdIfMissing(gameId, appId) }
+                            suspendRunCatching { gameDao.updateSteamAppIdIfMissing(gameId, appId) }
                             entity.copy(steamAppId = appId)
                         } ?: entity
                     } else {
@@ -216,7 +217,7 @@ class GameRepositoryImpl
                     ) &&
                     cached.steamAppId != null
                 ) {
-                    return runCatching {
+                    return suspendRunCatching {
                         val data = appDetails(cached.steamAppId.toString(), "brazilian")
                             .get(cached.steamAppId.toString())
                             ?.takeIf { it.success }
@@ -313,7 +314,7 @@ class GameRepositoryImpl
                             entity.steamCategories == "[]"
                     )
                 ) {
-                    runCatching {
+                    suspendRunCatching {
                         val data = appDetails(info.appid.toString(), "brazilian")
                             .get(info.appid.toString())
                             ?.takeIf { it.success }
@@ -369,7 +370,7 @@ class GameRepositoryImpl
         override suspend fun getGamePrices(gameId: String): List<Price> {
             val pricesResponse = itadApiService.getPrices(ids = listOf(gameId), vouchers = true)
             val storeLowMap =
-                runCatching {
+                suspendRunCatching {
                     itadApiService
                         .getStoreLow(ids = listOf(gameId))
                         .firstOrNull { it.id == gameId }
@@ -378,7 +379,7 @@ class GameRepositoryImpl
                         ?: emptyMap()
                 }.getOrDefault(emptyMap())
 
-            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+            val disabledStores = suspendRunCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             return pricesResponse
                 .firstOrNull { it.id == gameId }
                 ?.deals
@@ -399,7 +400,7 @@ class GameRepositoryImpl
             if (gameIds.isEmpty()) return emptyMap()
             return try {
                 val pricesResponse = itadApiService.getPrices(ids = gameIds, vouchers = true)
-                val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+                val disabledStores = suspendRunCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
                 pricesResponse.associate { priceDto ->
                     val prices =
                         priceDto.deals
@@ -413,6 +414,8 @@ class GameRepositoryImpl
                             }.map { item -> item.toPrice() }
                     priceDto.id to prices
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "getGamePricesBatch failed")
                 emptyMap()
@@ -440,7 +443,7 @@ class GameRepositoryImpl
 
         override suspend fun getAllTimeLowBatch(gameIds: List<String>): Map<String, AllTimeLow?> {
             if (gameIds.isEmpty()) return emptyMap()
-            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+            val disabledStores = suspendRunCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             val result = mutableMapOf<String, AllTimeLow?>()
             for (chunk in gameIds.distinct().chunked(HISTORY_LOW_CHUNK)) {
                 // Bloco com falha fica de fora do mapa: o chamador mantém o valor que já tinha.
@@ -475,7 +478,7 @@ class GameRepositoryImpl
 
         private suspend fun fetchAtlTraditional(gameId: String): AllTimeLow? = try {
             val response = itadApiService.getHistoryLow(ids = listOf(gameId))
-            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }
+            val disabledStores = suspendRunCatching { userPreferences.getDisabledStores().first() }
                 .getOrDefault(emptySet())
             // Filtro de loja desativada preserva o comportamento original do getAllTimeLow:
             // se o ATL all-time é de uma loja que o usuário desabilitou, retorna null para
@@ -494,6 +497,8 @@ class GameRepositoryImpl
                     cut = it.cut,
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "fetchAtlTraditional failed for id=$gameId")
             null
@@ -505,11 +510,11 @@ class GameRepositoryImpl
         ): AllTimeLow? = try {
             coroutineScope {
                 val pricesDeferred = async {
-                    runCatching { itadApiService.getPrices(ids = listOf(gameId)) }.getOrNull()
+                    suspendRunCatching { itadApiService.getPrices(ids = listOf(gameId)) }.getOrNull()
                 }
                 val steamDetailsDeferred = if (steamAppId != null) {
                     async {
-                        runCatching {
+                        suspendRunCatching {
                             appDetails(steamAppId.toString())
                         }.getOrNull()
                     }
@@ -539,6 +544,8 @@ class GameRepositoryImpl
 
                 AllTimeLow(price = 0.0, date = 0L, storeName = "", cut = 0, regularPrice = regularPrice)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "fetchAtlPlaceholderWithRegular failed for id=$gameId")
             null
@@ -553,7 +560,7 @@ class GameRepositoryImpl
             // necessário. Formato: ISO-8601 sem fracionários (API rejeita microsegundos).
             val since = "2010-01-01T00:00:00Z"
             val response = itadApiService.getPriceHistory(id = gameId, since = since)
-            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+            val disabledStores = suspendRunCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             // País BR → esperamos preços em BRL. Entradas em outras moedas (USD, EUR) são
             // ignoradas para evitar comparação aritmética entre moedas diferentes.
             with(ItadMapper) {
@@ -561,6 +568,8 @@ class GameRepositoryImpl
                     .toPriceHistoryList(expectedCurrency = "BRL")
                     .filter { isStoreNameAllowed(it.storeName, disabledStores) }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "getPriceHistory failed for id=$gameId")
             emptyList()
@@ -578,6 +587,8 @@ class GameRepositoryImpl
                         leaving = parseIsoInstantMillis(sub.leaving).takeIf { it > 0 },
                     )
                 } ?: emptyList()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "getSubscriptions failed for id=$gameId")
             emptyList()
@@ -610,6 +621,8 @@ class GameRepositoryImpl
                         lowestTierPrice = lowestPrice,
                     )
                 }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "getBundles failed for id=$gameId")
             emptyList()
@@ -618,7 +631,7 @@ class GameRepositoryImpl
         override suspend fun getSteamUserReviews(steamAppId: Int): SteamUserReviews? = supervisorScope {
             // supervisorScope isola as duas chamadas: falha de uma não cancela a outra.
             val globalDeferred = async {
-                runCatching {
+                suspendRunCatching {
                     steamStoreApiService
                         .getAppReviews(appId = steamAppId, language = "all")
                         .takeIf { it.success == 1 }
@@ -626,7 +639,7 @@ class GameRepositoryImpl
                 }.getOrNull()
             }
             val ptBrDeferred = async {
-                runCatching {
+                suspendRunCatching {
                     steamStoreApiService
                         .getAppReviews(appId = steamAppId, language = "brazilian")
                         .takeIf { it.success == 1 }
@@ -655,7 +668,7 @@ class GameRepositoryImpl
         override suspend fun getSteamAchievements(steamAppId: Int): SteamAchievements? {
             // Primário: IPlayerService/GetGameAchievements/v1/ — sem API key, inclui
             // descrições de conquistas ocultas, nomes localizados, ícones e percentagem.
-            val primary = runCatching {
+            val primary = suspendRunCatching {
                 steamApiService.getGameAchievements(appId = steamAppId)
             }.getOrNull()
 
@@ -691,7 +704,7 @@ class GameRepositoryImpl
             shopIdsWithTitle: List<Pair<String, String>>,
         ): Map<String, String> = coroutineScope {
             val batch =
-                runCatching {
+                suspendRunCatching {
                     itadApiService.lookupGameIdsByShopIds(STEAM_SHOP_ID, shopIdsWithTitle.map { it.first })
                 }.getOrDefault(emptyMap())
 
@@ -714,7 +727,7 @@ class GameRepositoryImpl
                             semaphore.withPermit {
                                 delay(100)
                                 val uuid =
-                                    runCatching { itadApiService.lookupGameByTitle(title = title) }
+                                    suspendRunCatching { itadApiService.lookupGameByTitle(title = title) }
                                         .getOrNull()
                                         ?.takeIf { it.found }
                                         ?.game
@@ -757,11 +770,11 @@ class GameRepositoryImpl
                                 async {
                                     pkgSemaphore.withPermit {
                                         delay(100)
-                                        runCatching {
+                                        suspendRunCatching {
                                             val detResponse = steamStoreApiService.getPackageDetails(pkgId.toString())
                                             val det =
                                                 detResponse[pkgId.toString()]?.takeIf { it.success }?.data
-                                                    ?: return@runCatching null
+                                                    ?: return@suspendRunCatching null
                                             PkgRaw(
                                                 packageId = pkgId,
                                                 primaryAppId = det.apps.firstOrNull()?.id,
@@ -791,7 +804,7 @@ class GameRepositoryImpl
                 )
                 val itadPriceMap: Map<String, PkgItadPrice> =
                     if (resolvedIds.isNotEmpty()) {
-                        runCatching {
+                        suspendRunCatching {
                             itadApiService
                                 .getPrices(country = "BR", vouchers = true, ids = resolvedIds)
                                 .mapNotNull { priceDto ->
@@ -833,6 +846,8 @@ class GameRepositoryImpl
                         isFree = false,
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "getSteamPackages failed for id=$gameId")
                 emptyList()
@@ -862,7 +877,7 @@ class GameRepositoryImpl
                                 async {
                                     dlcSemaphore.withPermit {
                                         delay(100)
-                                        runCatching {
+                                        suspendRunCatching {
                                             val dlcResponse = appDetails(dlcId.toString())
                                             dlcResponse[dlcId.toString()]?.takeIf { it.success }?.data?.toDlc()
                                         }.getOrNull()
@@ -889,7 +904,7 @@ class GameRepositoryImpl
                 )
                 val itadPriceMap: Map<String, DlcItadPrice> =
                     if (resolvedIds.isNotEmpty()) {
-                        runCatching {
+                        suspendRunCatching {
                             itadApiService
                                 .getPrices(country = "BR", vouchers = true, ids = resolvedIds)
                                 .mapNotNull { priceDto ->
@@ -912,15 +927,15 @@ class GameRepositoryImpl
                     }
 
                 // 5. Buscar preços keyshop para DLCs (GG.deals), se a chave estiver configurada
-                val ignoredKeyshopIds = runCatching { userPreferences.getIgnoredKeyshopGameIds().first() }.getOrDefault(emptySet())
-                val ggKey = runCatching { apiKeyDataStore.getGgDealsKey().first() }.getOrNull()
+                val ignoredKeyshopIds = suspendRunCatching { userPreferences.getIgnoredKeyshopGameIds().first() }.getOrDefault(emptySet())
+                val ggKey = suspendRunCatching { apiKeyDataStore.getGgDealsKey().first() }.getOrNull()
                 // dlcKeyshopMap: appId → Pair(keyshopPrice, retailPrice) — apenas entradas com currency=BRL
                 // GG.deals pode retornar currency=USD para DLCs não listadas no mercado keyshop BR;
                 // ignorar esses casos para não exibir preço USD como se fosse BRL.
                 val dlcKeyshopMap: Map<Int, Pair<Double, Double?>> =
                     if (!ggKey.isNullOrBlank()) {
                         val appIds = rawDlcs.map { it.appId }.joinToString(",")
-                        runCatching {
+                        suspendRunCatching {
                             ggDealsApiService
                                 .getPricesBySteamAppId(ids = appIds, region = "br")
                                 .data
@@ -976,6 +991,8 @@ class GameRepositoryImpl
                         flag = effectiveFlag,
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "getDlcs failed for id=$gameId")
                 emptyList()
@@ -989,7 +1006,7 @@ class GameRepositoryImpl
         ): GameMedia {
             // Tentativa 1: Steam (gratuita, sem key, alta resolução)
             if (steamAppId != null) {
-                val steamMedia = runCatching { fetchSteamMedia(gameId, steamAppId) }.getOrNull()
+                val steamMedia = suspendRunCatching { fetchSteamMedia(gameId, steamAppId) }.getOrNull()
                 if (steamMedia != null && (steamMedia.screenshots.isNotEmpty() || steamMedia.trailers.isNotEmpty())) {
                     Timber.d("getGameMedia id=%s via Steam appid=%d", gameId, steamAppId)
                     return steamMedia
@@ -1006,7 +1023,7 @@ class GameRepositoryImpl
             steamAppId: Int,
         ): GameMedia? {
             // Busca appdetails uma vez: shortDescription (sempre) + screenshots (fallback).
-            val appDetailsData: SteamAppDetailsDataDto? = runCatching {
+            val appDetailsData: SteamAppDetailsDataDto? = suspendRunCatching {
                 appDetails(steamAppId.toString(), "brazilian")
                     .get(steamAppId.toString())
                     ?.takeIf { it.success }
@@ -1054,7 +1071,7 @@ class GameRepositoryImpl
 
             // Estratégia: busca a página da loja primeiro — ela contém trailers DASH/HLS
             // (a API appdetails parou de retornar URLs de vídeo para jogos mais novos)
-            val storeMedia = runCatching { fetchSteamStorePage(gameId, steamAppId) }.getOrNull()
+            val storeMedia = suspendRunCatching { fetchSteamStorePage(gameId, steamAppId) }.getOrNull()
             if (storeMedia != null && (storeMedia.screenshots.isNotEmpty() || storeMedia.trailers.isNotEmpty())) {
                 Timber.d(
                     "fetchSteamMedia appId=%d via StorePage screenshots=%d trailers=%d",
@@ -1066,9 +1083,9 @@ class GameRepositoryImpl
             }
             // Fallback: screenshots do appdetails já buscado acima (sem nova requisição)
             if (appDetailsData != null) {
-                return runCatching { fetchSteamAppDetailsScreenshotsFromData(gameId, steamAppId, appDetailsData) }.getOrNull()
+                return suspendRunCatching { fetchSteamAppDetailsScreenshotsFromData(gameId, steamAppId, appDetailsData) }.getOrNull()
             }
-            return runCatching { fetchSteamAppDetailsScreenshots(gameId, steamAppId) }.getOrNull()
+            return suspendRunCatching { fetchSteamAppDetailsScreenshots(gameId, steamAppId) }.getOrNull()
         }
 
         private suspend fun fetchSteamStorePage(
@@ -1097,7 +1114,7 @@ class GameRepositoryImpl
                 .replace("&gt;", ">")
                 .replace("\\/", "/")
 
-            val props = runCatching {
+            val props = suspendRunCatching {
                 json.parseToJsonElement(jsonStr).jsonObject
             }.getOrNull() ?: return null
 
@@ -1201,6 +1218,8 @@ class GameRepositoryImpl
                     gameDao.upsert(entity2.copy(screenshotUrls = json.encodeToString(screenshots)))
                 }
                 screenshots
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "fetchRawgScreenshots failed for id=$gameId")
                 emptyList()
@@ -1236,7 +1255,7 @@ class GameRepositoryImpl
             limit: Int,
             offset: Int,
         ): List<Deal> {
-            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+            val disabledStores = suspendRunCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             // API has no time-based sort, fetch extra deals and sort by timestamp client-side
             val response = itadApiService.getDeals(offset = offset, limit = limit * 3)
             val deals =
@@ -1268,7 +1287,7 @@ class GameRepositoryImpl
             // 2. Fetch prices with deals=true and vouchers=true
             val pricesWithDeals = itadApiService.getPrices(deals = true, vouchers = true, ids = ids)
 
-            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+            val disabledStores = suspendRunCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
 
             // 3. Convert to Deal domain objects, sorted by rank
             val deals =
@@ -1326,7 +1345,7 @@ class GameRepositoryImpl
                 }
 
             val gamerPower =
-                runCatching {
+                suspendRunCatching {
                     with(GamerPowerMapper) {
                         gamerPowerService
                             .getGiveaways(type = "game")
@@ -1347,7 +1366,7 @@ class GameRepositoryImpl
         }
 
         override suspend fun getStores(): List<Store> {
-            val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+            val disabledStores = suspendRunCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
             val rawStores = getRawStoresCached()
             return rawStores.filter { isStoreNameAllowed(it.name, disabledStores) }
         }
@@ -1371,6 +1390,8 @@ class GameRepositoryImpl
                         }
                     cachedStoresRaw = stores to now
                     stores
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.e(e, "getStores failed")
                     cachedStoresRaw?.first ?: emptyList()
@@ -1378,9 +1399,9 @@ class GameRepositoryImpl
             }
         }
 
-        override suspend fun getKeyshopPrice(steamAppId: Int): KeyshopPrice? = runCatching {
+        override suspend fun getKeyshopPrice(steamAppId: Int): KeyshopPrice? = suspendRunCatching {
             val response = ggDealsApiService.getPricesBySteamAppId(ids = steamAppId.toString(), region = "br")
-            val dto = response.data[steamAppId.toString()] ?: return@runCatching null
+            val dto = response.data[steamAppId.toString()] ?: return@suspendRunCatching null
             dto.toKeyshopPrice()
         }.getOrElse { e ->
             Timber.w(e, "getKeyshopPrice failed for steamAppId=$steamAppId")
@@ -1412,7 +1433,7 @@ class GameRepositoryImpl
                         .map { gameId ->
                             async {
                                 infoLimit.withPermit {
-                                    val info = runCatching { itadApiService.getGameInfo(gameId) }.getOrNull()
+                                    val info = suspendRunCatching { itadApiService.getGameInfo(gameId) }.getOrNull()
                                     val appId = info?.let { it.appid ?: DelistedSteamAppIds.lookup(it.title) }
                                     appId?.let { gameId to it }
                                 }
@@ -1422,13 +1443,13 @@ class GameRepositoryImpl
                 }
             for ((gameId, appId) in resolved) {
                 steamAppIdToGameId[appId] = gameId
-                runCatching { gameDao.updateSteamAppIdIfMissing(gameId, appId) }
+                suspendRunCatching { gameDao.updateSteamAppIdIfMissing(gameId, appId) }
             }
 
             if (steamAppIdToGameId.isEmpty()) return emptyMap()
 
             val keyshopData =
-                runCatching {
+                suspendRunCatching {
                     ggDealsApiService
                         .getPricesBySteamAppId(
                             ids = steamAppIdToGameId.keys.joinToString(","),
@@ -1447,7 +1468,7 @@ class GameRepositoryImpl
             return result
         }
 
-        override suspend fun getSteamSaleBannerUrls(): List<String> = runCatching {
+        override suspend fun getSteamSaleBannerUrls(): List<String> = suspendRunCatching {
             fetchFrontpageBanners()
         }.getOrElse { e ->
             Timber.w(e, "getSteamSaleBannerUrls failed")
@@ -1459,7 +1480,7 @@ class GameRepositoryImpl
         // Limitamos a leitura a FRONTPAGE_HTML_MAX_BYTES porque a página pode chegar a
         // 1-2 MB e materializar tudo em memória estressa o heap em devices low-end. O
         // banner alvo aparece sempre no topo do HTML, dentro dos primeiros ~512 KB.
-        private suspend fun fetchFrontpageBanners(): List<String> = runCatching {
+        private suspend fun fetchFrontpageBanners(): List<String> = suspendRunCatching {
             val responseBody = steamStoreApiService.getStoreFrontpage()
             val html =
                 responseBody.use { body ->
@@ -1537,6 +1558,8 @@ class GameRepositoryImpl
                                             )
                                         }
                                         deal.id to coverUrl
+                                    } catch (e: CancellationException) {
+                                        throw e
                                     } catch (e: Exception) {
                                         Timber.d(e, "Could not enrich cover for deal=${deal.id}")
                                         deal.id to null
@@ -1583,6 +1606,8 @@ class GameRepositoryImpl
                         .flatMap { chunk ->
                             itadApiService.getHistoryLow(ids = chunk)
                         }.associate { it.id to it.low }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "enrichDealsWithVoucherAtl: falha ao buscar historyLow")
                     return deals
@@ -1598,7 +1623,7 @@ class GameRepositoryImpl
         }
 
         /** Jogos do Room por id, numa só consulta (em blocos, por causa do limite de variáveis do SQLite). */
-        private suspend fun cachedGamesById(ids: Collection<String>): Map<String, GameEntity> = runCatching {
+        private suspend fun cachedGamesById(ids: Collection<String>): Map<String, GameEntity> = suspendRunCatching {
             ids
                 .distinct()
                 .chunked(ROOM_IN_CHUNK)
@@ -1607,13 +1632,13 @@ class GameRepositoryImpl
         }.getOrDefault(emptyMap())
 
         private suspend fun enrichDealsWithKeyshopPrice(deals: List<Deal>): List<Deal> {
-            val keyshopEnabled = runCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
+            val keyshopEnabled = suspendRunCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
             if (!keyshopEnabled) return deals
 
             val ggDealsKey = apiKeyDataStore.getGgDealsKey().first()
             if (ggDealsKey.isNullOrBlank()) return deals
 
-            val ignoredIds = runCatching { userPreferences.getIgnoredKeyshopGameIds().first() }.getOrDefault(emptySet())
+            val ignoredIds = suspendRunCatching { userPreferences.getIgnoredKeyshopGameIds().first() }.getOrDefault(emptySet())
 
             // Resolve steamAppId for each deal via Room cache
             val steamAppIdToDealId = mutableMapOf<Int, String>()
@@ -1626,7 +1651,7 @@ class GameRepositoryImpl
             if (steamAppIdToDealId.isEmpty()) return deals
 
             val keyshopData =
-                runCatching {
+                suspendRunCatching {
                     ggDealsApiService
                         .getPricesBySteamAppId(
                             ids = steamAppIdToDealId.keys.joinToString(","),

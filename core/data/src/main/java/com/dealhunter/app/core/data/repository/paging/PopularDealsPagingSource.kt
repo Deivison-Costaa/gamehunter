@@ -15,6 +15,7 @@ import com.dealhunter.app.core.domain.pricing.isFreeOffer
 import com.dealhunter.app.core.domain.pricing.withHistoryLow
 import com.dealhunter.app.core.domain.pricing.withKeyshopOffer
 import com.dealhunter.app.core.domain.repository.DealsFilter
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
 import com.dealhunter.app.core.network.util.parseIsoInstantMillis
@@ -24,6 +25,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * PagingSource that uses ITAD's most-popular endpoint cross-referenced
@@ -70,9 +72,9 @@ class PopularDealsPagingSource(
 
     private suspend fun ensurePrefsLoaded() {
         if (prefsLoaded) return
-        cachedKeyshopEnabled = runCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
-        cachedIgnoredIds = runCatching { userPreferencesDataStore?.getIgnoredKeyshopGameIds()?.first() }.getOrNull() ?: emptySet()
-        cachedGgDealsKey = runCatching { apiKeyDataStore?.getGgDealsKey()?.first() }.getOrNull()
+        cachedKeyshopEnabled = suspendRunCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
+        cachedIgnoredIds = suspendRunCatching { userPreferencesDataStore?.getIgnoredKeyshopGameIds()?.first() }.getOrNull() ?: emptySet()
+        cachedGgDealsKey = suspendRunCatching { apiKeyDataStore?.getGgDealsKey()?.first() }.getOrNull()
         prefsLoaded = true
     }
 
@@ -171,7 +173,7 @@ class PopularDealsPagingSource(
 
             // Enrich with covers: batch DB query first, then limited API calls
             val cachedCovers = mutableMapOf<String, String>()
-            runCatching { gameDao.getByIds(deals.map { it.id }) }
+            suspendRunCatching { gameDao.getByIds(deals.map { it.id }) }
                 .getOrElse { emptyList() }
                 .forEach { entity -> entity.coverUrl?.takeIf { it.isNotBlank() }?.let { cachedCovers[entity.id] = it } }
             val toFetch = deals.filter { it.id !in cachedCovers }.take(MAX_COVER_ENRICHMENTS)
@@ -204,7 +206,7 @@ class PopularDealsPagingSource(
                                         )
                                     } else {
                                         val appId = info.appid
-                                        if (appId != null) runCatching { gameDao.updateSteamAppIdIfMissing(deal.id, appId) }
+                                        if (appId != null) suspendRunCatching { gameDao.updateSteamAppIdIfMissing(deal.id, appId) }
                                     }
                                 } catch (_: Exception) {
                                     // skip
@@ -231,6 +233,8 @@ class PopularDealsPagingSource(
                 prevKey = if (page == 0) null else encodeKey(page - 1, 0),
                 nextKey = if (acabou) null else encodeKey(page + 1, newEmptyCount),
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "PopularDealsPagingSource error at page=$page")
             LoadResult.Error(e)
@@ -254,7 +258,7 @@ class PopularDealsPagingSource(
         val cachedGames = if (nonIgnoredDealIds.isEmpty()) {
             emptyMap()
         } else {
-            runCatching { gameDao.getByIds(nonIgnoredDealIds).associateBy { it.id } }.getOrElse { emptyMap() }
+            suspendRunCatching { gameDao.getByIds(nonIgnoredDealIds).associateBy { it.id } }.getOrElse { emptyMap() }
         }
 
         val steamAppIdToDealId = mutableMapOf<Int, String>()
@@ -276,9 +280,9 @@ class PopularDealsPagingSource(
                     .take(10)
                     .map { dealId ->
                         async {
-                            val appId = runCatching { itadApiService.getGameInfo(dealId).appid }.getOrNull()
+                            val appId = suspendRunCatching { itadApiService.getGameInfo(dealId).appid }.getOrNull()
                             if (appId != null) {
-                                runCatching { gameDao.updateSteamAppIdIfMissing(dealId, appId) }
+                                suspendRunCatching { gameDao.updateSteamAppIdIfMissing(dealId, appId) }
                                 appId to dealId
                             } else {
                                 null
@@ -293,7 +297,7 @@ class PopularDealsPagingSource(
         if (steamAppIdToDealId.isEmpty()) return deals
 
         val keyshopData =
-            runCatching {
+            suspendRunCatching {
                 ggService.getPricesBySteamAppId(ids = steamAppIdToDealId.keys.joinToString(","), region = "br").data
             }.getOrElse { return deals }
 

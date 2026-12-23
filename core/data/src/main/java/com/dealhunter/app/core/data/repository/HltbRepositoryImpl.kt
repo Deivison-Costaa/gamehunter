@@ -18,6 +18,7 @@ import retrofit2.HttpException
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 
 @Singleton
@@ -61,6 +62,8 @@ class HltbRepositoryImpl
                     ?: return HltbLookupResult.NoMatch
                 dao.upsert(match.toCacheEntity(normalized))
                 HltbLookupResult.Found(match)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.w(e, "HLTB lookup failed for query=%s", query)
                 // Cache expirado ainda é melhor que nada

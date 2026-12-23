@@ -1,5 +1,6 @@
 package com.dealhunter.app.core.network.service
 
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -9,6 +10,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
 
 /**
@@ -99,6 +101,8 @@ class HltbEndpointResolver internal constructor(
                     return@withContext path
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.w(e, "HLTB: falha na descoberta do endpoint, usando fallback")
         }
@@ -116,7 +120,7 @@ class HltbEndpointResolver internal constructor(
         )
         cont.invokeOnCancellation { call.cancel() }
         val text =
-            runCatching {
+            suspendRunCatching {
                 call.execute().use { resp ->
                     if (!resp.isSuccessful) return@use null
                     val source = resp.body?.source() ?: return@use null

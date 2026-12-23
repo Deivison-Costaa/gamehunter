@@ -14,6 +14,7 @@ import retrofit2.HttpException
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 
 @Singleton
 class SteamPlayersRepositoryImpl
@@ -80,6 +81,8 @@ class SteamPlayersRepositoryImpl
                 } catch (e: HttpException) {
                     Timber.w(e, "Steam current players failed for appId=%d (HTTP)", steamAppId)
                     null
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "Steam current players failed for appId=%d", steamAppId)
                     null
@@ -113,6 +116,8 @@ class SteamPlayersRepositoryImpl
                 } catch (e: HttpException) {
                     Timber.w(e, "Steam charts peaks failed for appId=%d (HTTP)", steamAppId)
                     null
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "Steam charts peaks failed for appId=%d", steamAppId)
                     null

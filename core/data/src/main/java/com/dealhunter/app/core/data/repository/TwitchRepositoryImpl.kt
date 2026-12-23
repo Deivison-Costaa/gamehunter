@@ -12,6 +12,7 @@ import retrofit2.HttpException
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Resolve streams Twitch ao vivo em duas etapas: título do jogo → Twitch
@@ -92,6 +93,8 @@ class TwitchRepositoryImpl
                         Timber.w(e, "Twitch /games lookup failed for title=%s (HTTP)", title)
                     }
                     gameIdCache.get(key)?.ref
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "Twitch /games lookup failed for title=%s", title)
                     gameIdCache.get(key)?.ref
@@ -126,6 +129,8 @@ class TwitchRepositoryImpl
                         Timber.w(e, "Twitch /streams lookup failed for gameId=%s (HTTP)", key)
                         streamsCache.get(key)?.summary
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "Twitch /streams lookup failed for gameId=%s", key)
                     streamsCache.get(key)?.summary

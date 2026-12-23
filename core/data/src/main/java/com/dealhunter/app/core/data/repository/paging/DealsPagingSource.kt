@@ -14,6 +14,7 @@ import com.dealhunter.app.core.domain.pricing.withHistoryLow
 import com.dealhunter.app.core.domain.pricing.withKeyshopOffer
 import com.dealhunter.app.core.domain.repository.DealFlagFilter
 import com.dealhunter.app.core.domain.repository.DealsFilter
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowItemDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
 import com.dealhunter.app.core.network.mapper.ItadMapper
@@ -25,6 +26,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 
 class DealsPagingSource(
     private val itadApiService: ItadApiService,
@@ -65,9 +67,9 @@ class DealsPagingSource(
 
     private suspend fun ensurePrefsLoaded() {
         if (prefsLoaded) return
-        cachedKeyshopEnabled = runCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
-        cachedIgnoredIds = runCatching { userPreferencesDataStore?.getIgnoredKeyshopGameIds()?.first() }.getOrNull() ?: emptySet()
-        cachedGgDealsKey = runCatching { apiKeyDataStore?.getGgDealsKey()?.first() }.getOrNull()
+        cachedKeyshopEnabled = suspendRunCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
+        cachedIgnoredIds = suspendRunCatching { userPreferencesDataStore?.getIgnoredKeyshopGameIds()?.first() }.getOrNull() ?: emptySet()
+        cachedGgDealsKey = suspendRunCatching { apiKeyDataStore?.getGgDealsKey()?.first() }.getOrNull()
         prefsLoaded = true
     }
 
@@ -146,7 +148,7 @@ class DealsPagingSource(
         val cachedGames = if (nonIgnoredDealIds.isEmpty()) {
             emptyMap()
         } else {
-            runCatching { dao.getByIds(nonIgnoredDealIds).associateBy { it.id } }.getOrElse { emptyMap() }
+            suspendRunCatching { dao.getByIds(nonIgnoredDealIds).associateBy { it.id } }.getOrElse { emptyMap() }
         }
 
         val steamAppIdToDealId = mutableMapOf<Int, String>()
@@ -168,9 +170,9 @@ class DealsPagingSource(
                     .take(10)
                     .map { dealId ->
                         async {
-                            val appId = runCatching { itadApiService.getGameInfo(dealId).appid }.getOrNull()
+                            val appId = suspendRunCatching { itadApiService.getGameInfo(dealId).appid }.getOrNull()
                             if (appId != null) {
-                                runCatching { dao.updateSteamAppIdIfMissing(dealId, appId) }
+                                suspendRunCatching { dao.updateSteamAppIdIfMissing(dealId, appId) }
                                 appId to dealId
                             } else {
                                 null
@@ -185,7 +187,7 @@ class DealsPagingSource(
         if (steamAppIdToDealId.isEmpty()) return deals
 
         val keyshopData =
-            runCatching {
+            suspendRunCatching {
                 ggService.getPricesBySteamAppId(ids = steamAppIdToDealId.keys.joinToString(","), region = "br").data
             }.getOrElse { return deals }
 
@@ -208,7 +210,7 @@ class DealsPagingSource(
         }
     }
 
-    private suspend fun fetchAtlData(gameIds: List<String>): Map<String, ItadHistoryLowItemDto?> = runCatching {
+    private suspend fun fetchAtlData(gameIds: List<String>): Map<String, ItadHistoryLowItemDto?> = suspendRunCatching {
         gameIds
             .distinct()
             .chunked(50)
@@ -249,7 +251,7 @@ class DealsPagingSource(
         val pricesDeferred =
             if (nonKeyshopStoreIds.isNotEmpty() && deals.isNotEmpty()) {
                 async {
-                    runCatching {
+                    suspendRunCatching {
                         itadApiService.getPrices(ids = gameIds, country = filter.country, vouchers = true)
                     }.getOrNull()
                 }
@@ -341,6 +343,8 @@ class DealsPagingSource(
                 prevKey = if (offset == 0) null else encodeKey(maxOf(0, offset - params.loadSize), 0),
                 nextKey = if (hasNextPage) encodeKey(nextOffset, newEmptyCount) else null,
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "DealsPagingSource error at offset=$offset")
             LoadResult.Error(e)

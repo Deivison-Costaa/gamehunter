@@ -3,6 +3,7 @@ package com.dealhunter.app.core.data.repository.paging
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.dealhunter.app.core.domain.model.Game
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.network.dto.itad.ItadGameDto
 import com.dealhunter.app.core.network.service.ItadApiService
 import kotlinx.coroutines.async
@@ -30,7 +31,7 @@ class GameSearchPagingSource(
                 }
             val exactDeferred =
                 async {
-                    runCatching { itadApiService.lookupGameByTitle(title = query) }
+                    suspendRunCatching { itadApiService.lookupGameByTitle(title = query) }
                         .getOrNull()
                         ?.takeIf { it.found }
                         ?.game

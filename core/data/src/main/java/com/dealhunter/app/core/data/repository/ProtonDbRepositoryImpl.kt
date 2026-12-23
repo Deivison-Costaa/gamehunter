@@ -11,6 +11,7 @@ import retrofit2.HttpException
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 
 @Singleton
 class ProtonDbRepositoryImpl
@@ -58,6 +59,8 @@ class ProtonDbRepositoryImpl
                         Timber.w(e, "ProtonDB lookup failed for appId=%d (HTTP)", steamAppId)
                         cache.get(steamAppId)?.report
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "ProtonDB lookup failed for appId=%d", steamAppId)
                     cache.get(steamAppId)?.report

@@ -5,6 +5,7 @@ import coil3.SingletonImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import com.dealhunter.app.core.data.database.dao.AlertLogDao
 import com.dealhunter.app.core.data.database.dao.GameDao
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,7 +23,7 @@ class DatabaseCleanup
         private val alertLogDao: AlertLogDao,
     ) {
         suspend fun pruneOldData() = withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 val sevenDaysAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
                 val thirtyDaysAgo = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
 
@@ -39,7 +40,7 @@ class DatabaseCleanup
          */
         @OptIn(ExperimentalCoilApi::class)
         suspend fun clearCache() = withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 gameDao.deleteAll()
 
                 val loader = SingletonImageLoader.get(context)

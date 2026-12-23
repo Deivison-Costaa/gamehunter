@@ -5,6 +5,7 @@ import com.dealhunter.app.core.data.database.dao.EventCalendarCacheDao
 import com.dealhunter.app.core.data.database.entity.EventCalendarCacheEntity
 import com.dealhunter.app.core.domain.model.SaleEvent
 import com.dealhunter.app.core.domain.repository.EventCalendarRepository
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.network.dto.salecalendar.SaleCalendarDto
 import com.dealhunter.app.core.network.mapper.toDomainEvents
 import com.dealhunter.app.core.network.service.SaleCalendarApiService
@@ -47,7 +48,7 @@ class EventCalendarRepositoryImpl
             // getOrNull() retorna emptyList() (não null) quando o fetch foi bem-sucedido
             // mas não produziu eventos (ex.: todos no passado). Nesse caso ainda é necessário
             // cair no fallback para cached/embedded — tratamos null e emptyList igualmente.
-            val fetched = runCatching { fetchAndCache(now) }
+            val fetched = suspendRunCatching { fetchAndCache(now) }
                 .onFailure { Timber.w(it, "Sale calendar fetch failed, falling back") }
                 .getOrNull()
 
@@ -79,7 +80,7 @@ class EventCalendarRepositoryImpl
             .getOrNull()
 
         private suspend fun loadEmbedded(): List<SaleEvent> = withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 val raw =
                     context.assets
                         .open(EMBEDDED_ASSET)

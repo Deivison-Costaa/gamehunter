@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -47,7 +48,7 @@ class ApiKeyDataStore
          */
         suspend fun warmup() = withContext(Dispatchers.IO) {
             if (warmedUp) return@withContext
-            runCatching {
+            suspendRunCatching {
                 _itadKey.value = prefs.getString(KEY_ITAD, null)
                 _rawgKey.value = prefs.getString(KEY_RAWG, null)
                 _igdbClientId.value = prefs.getString(KEY_IGDB_CLIENT_ID, null)
