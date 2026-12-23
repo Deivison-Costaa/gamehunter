@@ -3,6 +3,6 @@
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
     <ID>ComplexCondition:BootReceiver.kt$BootReceiver$action != Intent.ACTION_BOOT_COMPLETED &amp;&amp; action != Intent.ACTION_TIMEZONE_CHANGED &amp;&amp; action != Intent.ACTION_TIME_CHANGED &amp;&amp; action != Intent.ACTION_MY_PACKAGE_REPLACED</ID>
-    <ID>LongParameterList:PriceAlertRunner.kt$PriceAlertRunner$( private val savedGameDao: SavedGameDao, private val gameDao: GameDao, private val priceAlertRepository: PriceAlertRepository, private val itadApiService: ItadApiService, private val alertLogDao: AlertLogDao, private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase, private val notifier: AlertNotifier, private val userPreferences: UserPreferencesDataStore, private val gameRepository: GameRepository, private val clock: Clock, )</ID>
+    <ID>LongParameterList:PriceAlertRunner.kt$PriceAlertRunner$( private val savedGameDao: SavedGameDao, private val gameDao: GameDao, private val priceAlertRepository: PriceAlertRepository, private val itadApiService: ItadApiService, private val alertLogDao: AlertLogDao, private val checkPriceAlertsUseCase: CheckPriceAlertsUseCase, private val notifier: AlertNotifier, private val userPreferences: UserPreferencesDataStore, private val gameRepository: GameRepository, private val notificationConfig: NotificationConfigDataStore, private val clock: Clock, )</ID>
   </CurrentIssues>
 </SmellBaseline>

@@ -7,6 +7,8 @@ import com.dealhunter.app.core.data.database.dao.PriceUpdate
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
 import com.dealhunter.app.core.data.database.entity.AlertLogEntity
 import com.dealhunter.app.core.data.database.entity.SavedGameEntity
+import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
+import com.dealhunter.app.core.data.datastore.NotificationSchedule
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.domain.model.AlertType
 import com.dealhunter.app.core.domain.model.KeyshopPrice
@@ -46,6 +48,7 @@ class PriceAlertRunnerTest {
     private val alertLogDao = mockk<AlertLogDao>(relaxed = true)
     private val prefs = mockk<UserPreferencesDataStore>()
     private val gameRepository = mockk<GameRepository>()
+    private val notificationConfig = mockk<NotificationConfigDataStore>()
     private val enviadas = mutableListOf<List<MatchingDeal>>()
     private val eventos = mutableListOf<String>()
     private var notificacoesAtivas = true
@@ -72,6 +75,7 @@ class PriceAlertRunnerTest {
         notifier = notifier,
         userPreferences = prefs,
         gameRepository = gameRepository,
+        notificationConfig = notificationConfig,
         clock = clock,
     )
 
@@ -89,6 +93,14 @@ class PriceAlertRunnerTest {
         keyshopCurrency = "BRL",
         keyshopUpdatedAt = keyshopHa?.let { clock.millis() - it } ?: 0L,
     )
+
+    private val hoje09h = Instant.parse("2026-05-01T09:05:00Z").toEpochMilli()
+
+    private fun registro(
+        gameId: String,
+        preco: Double,
+        sentAt: Long,
+    ) = AlertLogEntity(gameId = gameId, gameName = "Jogo $gameId", currentPrice = preco, sentAt = sentAt)
 
     private fun oferta(
         preco: Double,
@@ -126,6 +138,7 @@ class PriceAlertRunnerTest {
         every { prefs.getKeyshopEnabled() } returns flowOf(keyshopLigado)
         coEvery { itad.getHistoryLow(any(), any()) } returns emptyList()
         coEvery { gameRepository.getKeyshopPricesBatch(any()) } returns emptyMap()
+        every { notificationConfig.getSchedule() } returns flowOf(NotificationSchedule(hour = 9, minute = 0))
         coEvery { alertLogDao.insertAll(any()) } coAnswers {
             eventos += "gravar"
             firstArg<List<AlertLogEntity>>().indices.map { it + 1L }
@@ -185,7 +198,7 @@ class PriceAlertRunnerTest {
 
     @Test
     fun `jogo notificado nas ultimas 22h nao notifica de novo`() = runTest {
-        val recente = AlertLogEntity(gameId = "a", gameName = "Jogo a", currentPrice = 40.0)
+        val recente = registro("a", 40.0, hoje09h)
         preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0), recentes = listOf(recente))
         coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
 
@@ -197,7 +210,7 @@ class PriceAlertRunnerTest {
 
     @Test
     fun `bypassDedup notifica mesmo com envio recente e nao grava o log`() = runTest {
-        val recente = AlertLogEntity(gameId = "a", gameName = "Jogo a", currentPrice = 40.0)
+        val recente = registro("a", 40.0, hoje09h)
         preparar(listOf(jogo("a")), alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0), recentes = listOf(recente))
         coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
 
@@ -458,6 +471,64 @@ class PriceAlertRunnerTest {
         runner().run(bypassDedup = false)
 
         coVerify(exactly = 0) { gameRepository.getKeyshopPricesBatch(any()) }
+        assertTrue(enviadas.isEmpty())
+    }
+
+    @Test
+    fun `envio atrasado de ontem nao suprime o ciclo de hoje`() = runTest {
+        // Ontem a execução saiu 3h atrasada (12:30). Hoje o ciclo começa às 09:00: faz 21h30, menos que 22h.
+        val ontemAtrasado = Instant.parse("2026-04-30T12:30:00Z").toEpochMilli()
+        preparar(
+            listOf(jogo("a")),
+            alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0),
+            recentes = listOf(registro("a", 40.0, ontemAtrasado)),
+        )
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertEquals(1, enviadas.size)
+    }
+
+    @Test
+    fun `mesmo preco no mesmo ciclo nao repete a notificacao`() = runTest {
+        preparar(
+            listOf(jogo("a")),
+            alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0),
+            recentes = listOf(registro("a", 40.0, hoje09h)),
+        )
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertTrue(enviadas.isEmpty())
+    }
+
+    @Test
+    fun `queda de preco no mesmo ciclo notifica de novo`() = runTest {
+        preparar(
+            listOf(jogo("a")),
+            alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0),
+            recentes = listOf(registro("a", 40.0, hoje09h)),
+        )
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(30.0)))
+
+        runner().run(bypassDedup = false)
+
+        assertEquals(30.0, enviadas.single().single().price, 0.001)
+    }
+
+    @Test
+    fun `aumento de preco no mesmo ciclo nao notifica`() = runTest {
+        preparar(
+            listOf(jogo("a")),
+            alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0),
+            recentes = listOf(registro("a", 30.0, hoje09h)),
+        )
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns listOf(precos("a", oferta(40.0)))
+
+        runner().run(bypassDedup = false)
+
         assertTrue(enviadas.isEmpty())
     }
 }

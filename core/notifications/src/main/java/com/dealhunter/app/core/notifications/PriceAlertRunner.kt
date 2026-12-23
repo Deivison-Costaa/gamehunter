@@ -7,6 +7,8 @@ import com.dealhunter.app.core.data.database.dao.PriceUpdate
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
 import com.dealhunter.app.core.data.database.entity.AlertLogEntity
 import com.dealhunter.app.core.data.database.entity.SavedGameEntity
+import com.dealhunter.app.core.data.datastore.NotificationConfigDataStore
+import com.dealhunter.app.core.data.datastore.NotificationSchedule
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
 import com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices
 import com.dealhunter.app.core.data.util.isInCurrency
@@ -27,10 +29,10 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.time.Clock
+import java.time.ZonedDateTime
 import javax.inject.Inject
 
 private const val BATCH_SIZE = 200
-private const val DEDUP_WINDOW_MS = 22 * 60 * 60 * 1000L
 
 /** Idade máxima do preço keyshop gravado para ele entrar na comparação do alerta. */
 private const val KEYSHOP_MAX_AGE_MS = 24 * 60 * 60 * 1000L
@@ -109,6 +111,7 @@ class PriceAlertRunner
         private val notifier: AlertNotifier,
         private val userPreferences: UserPreferencesDataStore,
         private val gameRepository: GameRepository,
+        private val notificationConfig: NotificationConfigDataStore,
         private val clock: Clock,
     ) {
         /** Último preço keyshop conhecido de um jogo e quando foi consultado. */
@@ -125,7 +128,8 @@ class PriceAlertRunner
             val keyshopEnabled: Boolean,
             val publisherByGameId: Map<String, String>,
             val effectiveAlerts: Map<String, PriceAlert>,
-            val recentlyNotified: Set<String>,
+            /** Menor preço já notificado neste ciclo, por jogo. Vazio com `bypassDedup`. */
+            val notifiedThisCycle: Map<String, Double>,
             val keyshop: MutableMap<String, KeyshopSnapshot>,
         )
 
@@ -177,19 +181,28 @@ class PriceAlertRunner
                         game.gameId to alert
                     }.toMap()
 
-            val recentlyNotified =
-                if (bypassDedup) {
-                    emptySet()
-                } else {
-                    alertLogDao.getRecent(clock.millis() - DEDUP_WINDOW_MS).map { it.gameId }.toSet()
-                }
+            val notifiedThisCycle = if (bypassDedup) emptyMap() else loadNotifiedThisCycle()
             val keyshop =
                 allGames
                     .mapNotNull { game ->
                         game.keyshopPrice?.let { game.gameId to KeyshopSnapshot(it, game.keyshopCurrency, game.keyshopUpdatedAt) }
                     }.toMap()
                     .toMutableMap()
-            return RunContext(allGames, disabledStores, keyshopEnabled, publisherByGameId, effectiveAlerts, recentlyNotified, keyshop)
+            return RunContext(allGames, disabledStores, keyshopEnabled, publisherByGameId, effectiveAlerts, notifiedThisCycle, keyshop)
+        }
+
+        /**
+         * Deduplica por ciclo agendado, não por janela de horas: uma execução atrasada ontem não
+         * pode suprimir a de hoje. Vale o menor preço já notificado desde o início do ciclo atual.
+         */
+        private suspend fun loadNotifiedThisCycle(): Map<String, Double> {
+            val schedule = suspendRunCatching { notificationConfig.getSchedule().first() }.getOrNull() ?: NotificationSchedule()
+            val cycleStart = NextRunCalculator.currentCycleStartMillis(ZonedDateTime.now(clock), schedule)
+            return alertLogDao
+                .getRecent(cycleStart - 1)
+                .filter { it.sentAt >= cycleStart }
+                .groupBy { it.gameId }
+                .mapValues { (_, logs) -> logs.minOf { it.currentPrice } }
         }
 
         private suspend fun checkAlertedGames(context: RunContext): AlertCheck {
@@ -281,7 +294,6 @@ class PriceAlertRunner
             freshPrices: List<Price>,
             context: RunContext,
         ): MatchingDeal? {
-            if (gameId in context.recentlyNotified) return null
             val game = context.allGames.find { it.gameId == gameId } ?: return null
             val pricesForAlert =
                 if (context.keyshopEnabled && !game.ignoreKeyshopFromBestPrice) {
@@ -292,6 +304,9 @@ class PriceAlertRunner
                     freshPrices
                 }
             val bestDeal = checkPriceAlertsUseCase(pricesForAlert, alert).minByOrNull { it.current } ?: return null
+            // Já notificado neste ciclo: só avisa de novo se o preço caiu abaixo do último aviso.
+            val lastNotifiedPrice = context.notifiedThisCycle[gameId]
+            if (lastNotifiedPrice != null && bestDeal.current >= lastNotifiedPrice) return null
             return MatchingDeal(
                 gameId = gameId,
                 gameTitle = game.title,
