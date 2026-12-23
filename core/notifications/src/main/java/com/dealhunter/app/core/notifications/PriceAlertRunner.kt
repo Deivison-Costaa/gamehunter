@@ -12,7 +12,6 @@ import com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices
 import com.dealhunter.app.core.data.util.isInCurrency
 import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.data.util.isStoreNameAllowed
-import com.dealhunter.app.core.domain.model.KEYSHOP_STORE_ID
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
@@ -179,40 +178,35 @@ class PriceAlertRunner
             val allMatches = mutableListOf<MatchingDeal>()
             var batchesTotal = 0
             var batchesFailed = 0
-            val byStoreFilter = effectiveAlerts.entries.groupBy { (_, alert) -> alert.storeIds.sorted() }
 
-            for ((storeIds, entries) in byStoreFilter) {
-                // KEYSHOP_STORE_ID (-1) é um sentinela interno — não é um ID de loja do ITAD
-                val itadStoreIds = storeIds.filter { it != KEYSHOP_STORE_ID }
-                val shopsParam = itadStoreIds.takeIf { it.isNotEmpty() }?.joinToString(",")
-
-                entries.map { (gameId, _) -> gameId }.chunked(BATCH_SIZE).forEach { batch ->
-                    batchesTotal++
-                    suspendRunCatching {
-                        val prices =
-                            itadApiService.getPrices(
-                                country = "BR",
-                                vouchers = true,
-                                shops = shopsParam,
-                                ids = batch,
-                            )
-                        val priceUpdates = mutableListOf<PriceUpdate>()
-                        val now = clock.millis()
-                        for (priceDto in prices) {
-                            val alert = effectiveAlerts[priceDto.id] ?: continue
-                            val freshPrices = freshPricesFor(priceDto, context)
-                            if (freshPrices.isNotEmpty()) {
-                                priceUpdates += PriceUpdate(priceDto.id, serializePrices(freshPrices), now)
-                            }
-                            findMatch(priceDto.id, alert, freshPrices, context)?.let { allMatches += it }
+            // Sempre consulta todas as lojas, sem `shops` e sem `deals`: o mesmo retorno alimenta o
+            // snapshot da Minha Lista (todas as lojas) e a avaliação do alerta. O filtro de lojas do
+            // alerta é aplicado pelo CheckPriceAlertsUseCase, só para decidir o disparo.
+            effectiveAlerts.keys.toList().chunked(BATCH_SIZE).forEach { batch ->
+                batchesTotal++
+                suspendRunCatching {
+                    val prices =
+                        itadApiService.getPrices(
+                            country = "BR",
+                            vouchers = true,
+                            ids = batch,
+                        )
+                    val priceUpdates = mutableListOf<PriceUpdate>()
+                    val now = clock.millis()
+                    for (priceDto in prices) {
+                        val alert = effectiveAlerts[priceDto.id] ?: continue
+                        val freshPrices = freshPricesFor(priceDto, context)
+                        if (freshPrices.isNotEmpty()) {
+                            priceUpdates += PriceUpdate(priceDto.id, serializePrices(freshPrices), now)
                         }
-                        if (priceUpdates.isNotEmpty()) {
-                            savedGameDao.updatePricesBatch(priceUpdates)
-                        }
-                    }.onFailure {
-                        batchesFailed++
-                        Timber.e(it, "Erro ao verificar preços para batch $batch")
+                        findMatch(priceDto.id, alert, freshPrices, context)?.let { allMatches += it }
                     }
+                    if (priceUpdates.isNotEmpty()) {
+                        savedGameDao.updatePricesBatch(priceUpdates)
+                    }
+                }.onFailure {
+                    batchesFailed++
+                    Timber.e(it, "Erro ao verificar preços para batch $batch")
                 }
             }
             return AlertCheck(allMatches, batchesTotal, batchesFailed)
@@ -269,7 +263,6 @@ class PriceAlertRunner
                     val batchPrices =
                         itadApiService.getPrices(
                             country = "BR",
-                            deals = true,
                             vouchers = true,
                             ids = batch,
                         )

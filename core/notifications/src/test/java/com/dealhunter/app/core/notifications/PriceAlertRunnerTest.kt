@@ -219,7 +219,7 @@ class PriceAlertRunnerTest {
         runner().run(bypassDedup = false)
 
         assertTrue(enviadas.isEmpty())
-        coVerify { itad.getPrices(any(), deals = true, any(), any(), any()) }
+        coVerify(exactly = 0) { itad.getPrices(any(), deals = true, any(), any(), any()) }
         coVerify { savedGameDao.updatePricesBatch(any()) }
     }
 
@@ -335,26 +335,53 @@ class PriceAlertRunnerTest {
         coVerify { alertLogDao.deleteByIds(listOf(1L)) }
     }
 
-    private fun alertaDoJogo(
-        id: String,
-        loja: Int,
-    ) = PriceAlert(id, AlertType.MAX_PRICE, 50.0, listOf(loja), true, Instant.EPOCH)
-
     @Test
     fun `lote que falhou entra no relatorio e os outros seguem`() = runTest {
-        preparar(
-            listOf(jogo("a"), jogo("b"), jogo("c")),
-            alertasPorJogo = listOf(alertaDoJogo("a", 61), alertaDoJogo("b", 35), alertaDoJogo("c", 16)),
-        )
-        coEvery { itad.getPrices(any(), any(), "61", any(), any()) } returns listOf(precos("a", oferta(40.0)))
-        coEvery { itad.getPrices(any(), any(), "35", any(), any()) } throws IOException("sem rede")
-        coEvery { itad.getPrices(any(), any(), "16", any(), any()) } returns listOf(precos("c", oferta(30.0, "Epic Games Store", 16)))
+        val jogos = (0..400).map { jogo("g$it") }
+        preparar(jogos, alertaGlobal = alerta(AlertType.MAX_PRICE, 50.0))
+        // 401 jogos = lotes de 200, 200 e 1; o segundo (g200..g399) falha.
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } coAnswers {
+            val ids = arg<List<String>>(4)
+            if ("g200" in ids) throw IOException("sem rede")
+            ids.filter { it == "g0" || it == "g400" }.map { precos(it, oferta(40.0)) }
+        }
 
         val relatorio = runner().run(bypassDedup = false)
 
         assertEquals(3, relatorio.batchesTotal)
         assertEquals(1, relatorio.batchesFailed)
-        assertEquals(listOf("a", "c"), enviadas.single().map { it.gameId })
+        assertEquals(listOf("g0", "g400"), enviadas.single().map { it.gameId })
+    }
+
+    @Test
+    fun `snapshot guarda todas as lojas mesmo com alerta restrito a uma loja`() = runTest {
+        val soSteam = PriceAlert("a", AlertType.MAX_PRICE, 40.0, listOf(61), true, Instant.EPOCH)
+        preparar(listOf(jogo("a")), alertasPorJogo = listOf(soSteam))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns
+            listOf(precos("a", oferta(50.0), oferta(30.0, "GOG", 35)))
+
+        runner().run(bypassDedup = false)
+
+        val updates = slot<List<PriceUpdate>>()
+        coVerify { savedGameDao.updatePricesBatch(capture(updates)) }
+        val json = updates.captured.single().pricesJson
+        assertTrue("o cache deve ter a Steam e a GOG", json.contains("Steam") && json.contains("GOG"))
+        assertTrue("o alerta só olha a Steam (R$ 50 > R$ 40): não dispara", enviadas.isEmpty())
+        coVerify(exactly = 0) { itad.getPrices(any(), any(), shops = "61", any(), any()) }
+    }
+
+    @Test
+    fun `alerta restrito a uma loja dispara pelo preco dessa loja e nao pela mais barata`() = runTest {
+        val soSteam = PriceAlert("a", AlertType.MAX_PRICE, 55.0, listOf(61), true, Instant.EPOCH)
+        preparar(listOf(jogo("a")), alertasPorJogo = listOf(soSteam))
+        coEvery { itad.getPrices(any(), any(), any(), any(), any()) } returns
+            listOf(precos("a", oferta(50.0), oferta(30.0, "GOG", 35)))
+
+        runner().run(bypassDedup = false)
+
+        val envio = enviadas.single().single()
+        assertEquals("Steam", envio.storeName)
+        assertEquals(50.0, envio.price, 0.001)
     }
 
     @Test
