@@ -13,6 +13,26 @@
 
 ---
 
+## [v1.25.18] — 2026-12-23
+
+Quarta onda da revisão geral (`docs/revisao/2026-12-17-geral`): chaves de API, segurança e privacidade. **Atenção:** o build debug passa a ser outro app (`com.dealhunter.app.debug`), com dados próprios.
+
+### Corrigido
+- **Testar uma chave de API podia apagá-la:** o teste não grava mais nada, e distingue "chave inválida" de "sem conexão" (`SEG-003`)
+- **Qualquer falha ao abrir o armazenamento seguro apagava todas as chaves e as guardava em texto puro:** só corrupção real apaga; sem texto puro; aviso na tela; chaves antigas em texto puro são migradas (`SEG-004`)
+- **Links vindos das APIs abriam qualquer esquema:** só `http` e `https` (`SEG-005`)
+- **Notificações e atalhos aceitavam outro app como destino:** restritos ao próprio pacote (`SEG-006`)
+- **O compartilhamento de arquivos expunha toda a pasta interna do app, e o limite do log de falhas cortava o crash mais recente:** só `files/diagnostics/`, gravação atômica, e o mais recente sempre sobrevive (`SEG-007`, `CNF-005`)
+- **Build debug assinado com a chave de release:** agora usa a chave debug e o sufixo `.debug` (`SEG-001`)
+
+### Adicionado
+- **Configurações → "Permitir conteúdo adulto"** (ligado por padrão): controla o cookie de maioridade enviado à Steam (`PRV-002`)
+
+### Alterado
+- Campos de chave sem sugestões do teclado e tela de Configurações protegida contra captura de tela (`SEG-008`)
+- CI com permissões mínimas, ações fixadas por SHA e varredura de segredos (`DVO-003`)
+- `PRIVACIDADE.md` e `SEGURANCA.md` reescritos a partir do código (`PRV-001`)
+
 ## [v1.25.17] — 2026-12-23
 
 Terceira onda da revisão geral (`docs/revisao/2026-12-17-geral`): alertas de preço e notificações. **O banco passa para a versão 22** (nova coluna em `saved_games`; os dados são preservados).
