@@ -16,6 +16,7 @@ import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.core.data.diagnostics.ExitReasonRecorder
 import com.dealhunter.app.core.data.diagnostics.LogBuffer
 import com.dealhunter.app.core.domain.repository.MyListRepository
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.notifications.PriceAlertNotificationChannel
 import com.dealhunter.app.core.notifications.PriceAlertScheduler
 import com.dealhunter.app.shortcuts.RecentGameShortcutUpdater
@@ -103,7 +104,7 @@ class DealHunterApp :
             apiKeyDataStore.warmup()
             // Alarme agendado após warmup para que getSchedule() já tenha credenciais
             // disponíveis caso precise delas; encapsula IOException de DataStore.
-            runCatching { priceAlertScheduler.schedule() }
+            suspendRunCatching { priceAlertScheduler.schedule() }
                 .onFailure { Timber.e(it, "DealHunterApp: falha ao agendar alarme") }
         }
         appScope.launch { databaseCleanup.pruneOldData() }

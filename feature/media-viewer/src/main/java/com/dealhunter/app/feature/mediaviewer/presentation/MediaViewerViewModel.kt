@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.domain.model.GameTrailer
 import com.dealhunter.app.core.domain.repository.GameRepository
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,7 +53,7 @@ class MediaViewerViewModel
                 return
             }
             viewModelScope.launch {
-                val game = runCatching { gameRepository.getGameCachedOnly(gameId) }.getOrNull()
+                val game = suspendRunCatching { gameRepository.getGameCachedOnly(gameId) }.getOrNull()
                 val trailers = game?.trailers ?: emptyList()
                 val screenshots = game?.screenshotUrls ?: emptyList()
 
@@ -62,7 +63,7 @@ class MediaViewerViewModel
                             screenshots.map { MediaViewerItem.Image(it) }
                     } else {
                         // Fallback: tenta buscar da API (game pode estar com cache parcial)
-                        runCatching {
+                        suspendRunCatching {
                             val title = game?.title ?: ""
                             val steamAppId = game?.steamAppId
                             gameRepository.getGameMedia(gameId, title, steamAppId)

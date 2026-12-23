@@ -15,6 +15,7 @@ import timber.log.Timber
 import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 private val RECENT_WINDOW: Duration = Duration.ofDays(30)
 
@@ -44,6 +45,8 @@ class EventsViewModel
                             recent = events.filterRecent(now),
                         )
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.e(e, "EventsViewModel: falha ao carregar eventos")
                     _uiState.update { it.copy(isLoading = false) }

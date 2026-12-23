@@ -30,6 +30,7 @@ import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.ProtonDbRepository
 import com.dealhunter.app.core.domain.repository.SteamPlayersRepository
 import com.dealhunter.app.core.domain.repository.TwitchRepository
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.network.error.toUserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -153,24 +154,24 @@ class GameDetailViewModel
 
         private fun reloadPriceData() {
             viewModelScope.launch {
-                val pricesResult = runCatching { gameRepository.getGamePrices(gameId) }
+                val pricesResult = suspendRunCatching { gameRepository.getGamePrices(gameId) }
                 // Se reloadPriceData dispara durante a primeira carga (toggle de loja em Settings
                 // antes de loadGameData popular `game`), `_uiState.value.game` ainda é null —
                 // cair no Room garante que o Steam appdetails (regular canônico) e o publisher
                 // (usado na inferência de DRM por publisher) estejam disponíveis mesmo nessa janela.
                 val cachedGame = _uiState.value.game
-                    ?: runCatching { gameRepository.getGameCachedOnly(gameId) }.getOrNull()
+                    ?: suspendRunCatching { gameRepository.getGameCachedOnly(gameId) }.getOrNull()
                 val steamAppId = cachedGame?.steamAppId
                 val atlDeferred = async {
-                    runCatching { gameRepository.getAllTimeLow(gameId, steamAppId = steamAppId) }.getOrNull()
+                    suspendRunCatching { gameRepository.getAllTimeLow(gameId, steamAppId = steamAppId) }.getOrNull()
                 }
                 val historyDeferred = async {
-                    runCatching { gameRepository.getPriceHistory(gameId) }.getOrDefault(emptyList())
+                    suspendRunCatching { gameRepository.getPriceHistory(gameId) }.getOrDefault(emptyList())
                 }
 
                 val rawPrices = pricesResult.getOrDefault(emptyList())
                 val publisher = cachedGame?.publisher ?: ""
-                val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+                val disabledStores = suspendRunCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
                 val filtered = com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices(
                     prices = rawPrices,
                     publisher = publisher,
@@ -224,7 +225,7 @@ class GameDetailViewModel
             // direta do usuário nesta tela (toggleIgnoreKeyshop), não por outras telas.
             viewModelScope.launch {
                 val ignore =
-                    runCatching {
+                    suspendRunCatching {
                         userPreferences.getIgnoredKeyshopGameIds().first().contains(gameId)
                     }.getOrDefault(false)
                 _uiState.update { it.copy(ignoreKeyshopFromBestPrice = ignore) }
@@ -245,10 +246,10 @@ class GameDetailViewModel
             val newValue = !_uiState.value.ignoreKeyshopFromBestPrice
             _uiState.update { it.copy(ignoreKeyshopFromBestPrice = newValue) }
             viewModelScope.launch {
-                runCatching { userPreferences.setIgnoredKeyshopGameId(gameId, newValue) }
+                suspendRunCatching { userPreferences.setIgnoredKeyshopGameId(gameId, newValue) }
                 // Mantém SavedGameEntity em sincronia para o card da Lista
                 if (_uiState.value.isSaved) {
-                    runCatching { myListRepository.updateIgnoreKeyshop(gameId, newValue) }
+                    suspendRunCatching { myListRepository.updateIgnoreKeyshop(gameId, newValue) }
                 }
             }
         }
@@ -291,6 +292,8 @@ class GameDetailViewModel
                         myListRepository.markAsSaved(gameId, Instant.now())
                         _uiState.update { it.copy(isSaving = false) }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.e(e, "toggleSave failed")
                     _uiState.update { it.copy(isSaving = false) }
@@ -320,17 +323,17 @@ class GameDetailViewModel
                     // getAllTimeLow já chame Steam appdetails em paralelo desde a primeira carga
                     // (sem esperar gameDeferred completar). Para jogos sem cache, fica null e o
                     // fallback de regular (ITAD prices/v3 → historylow) cobre.
-                    val cachedSteamAppId = runCatching { gameRepository.getGameCachedOnly(gameId)?.steamAppId }.getOrNull()
+                    val cachedSteamAppId = suspendRunCatching { gameRepository.getGameCachedOnly(gameId)?.steamAppId }.getOrNull()
                     // runCatching no async: uma exceção de getGame não pode cancelar o launch pai (o try/catch
                     // abaixo nunca a veria e o app cairia). getOrThrow() devolve a exceção ao catch.
-                    val gameDeferred = async { runCatching { gameRepository.getGame(gameId) } }
-                    val pricesDeferred = async { runCatching { gameRepository.getGamePrices(gameId) } }
+                    val gameDeferred = async { suspendRunCatching { gameRepository.getGame(gameId) } }
+                    val pricesDeferred = async { suspendRunCatching { gameRepository.getGamePrices(gameId) } }
                     val atlDeferred = async {
-                        runCatching { gameRepository.getAllTimeLow(gameId, steamAppId = cachedSteamAppId) }.getOrNull()
+                        suspendRunCatching { gameRepository.getAllTimeLow(gameId, steamAppId = cachedSteamAppId) }.getOrNull()
                     }
-                    val historyDeferred = async { runCatching { gameRepository.getPriceHistory(gameId) }.getOrDefault(emptyList()) }
-                    val subsDeferred = async { runCatching { gameRepository.getSubscriptions(gameId) }.getOrDefault(emptyList()) }
-                    val bundlesDeferred = async { runCatching { gameRepository.getBundles(gameId) }.getOrDefault(emptyList()) }
+                    val historyDeferred = async { suspendRunCatching { gameRepository.getPriceHistory(gameId) }.getOrDefault(emptyList()) }
+                    val subsDeferred = async { suspendRunCatching { gameRepository.getSubscriptions(gameId) }.getOrDefault(emptyList()) }
+                    val bundlesDeferred = async { suspendRunCatching { gameRepository.getBundles(gameId) }.getOrDefault(emptyList()) }
 
                     val game = gameDeferred.await().getOrThrow()
                     val pricesResult = pricesDeferred.await()
@@ -340,7 +343,7 @@ class GameDetailViewModel
                     val bundles = bundlesDeferred.await()
 
                     val rawPrices = pricesResult.getOrDefault(emptyList())
-                    val disabledStores = runCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
+                    val disabledStores = suspendRunCatching { userPreferences.getDisabledStores().first() }.getOrDefault(emptySet())
                     val publisher = game?.publisher ?: ""
                     val filteredPrices = com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices(
                         prices = rawPrices,
@@ -391,10 +394,10 @@ class GameDetailViewModel
 
         private fun loadHltbTimes(game: Game) {
             viewModelScope.launch {
-                val enabled = runCatching { userPreferences.getHltbEnabled().first() }.getOrDefault(false)
+                val enabled = suspendRunCatching { userPreferences.getHltbEnabled().first() }.getOrDefault(false)
                 if (!enabled || game.title.isBlank()) return@launch
                 _uiState.update { it.copy(hltbLoading = true, hltbError = false) }
-                val result = runCatching { hltbRepository.getTimesResult(game.title) }
+                val result = suspendRunCatching { hltbRepository.getTimesResult(game.title) }
                     .getOrElse { HltbLookupResult.Error }
                 _uiState.update {
                     when (result) {
@@ -412,9 +415,9 @@ class GameDetailViewModel
         private fun loadProtonDbReport(game: Game) {
             viewModelScope.launch {
                 val appId = game.steamAppId ?: return@launch
-                val enabled = runCatching { userPreferences.getProtonDbEnabled().first() }.getOrDefault(true)
+                val enabled = suspendRunCatching { userPreferences.getProtonDbEnabled().first() }.getOrDefault(true)
                 if (!enabled) return@launch
-                val report = runCatching { protonDbRepository.getReport(appId) }.getOrNull()
+                val report = suspendRunCatching { protonDbRepository.getReport(appId) }.getOrNull()
                 if (report != null) {
                     _uiState.update { it.copy(protonDbReport = report) }
                 }
@@ -424,9 +427,9 @@ class GameDetailViewModel
         private fun loadSteamPlayerStats(game: Game) {
             viewModelScope.launch {
                 val appId = game.steamAppId ?: return@launch
-                val enabled = runCatching { userPreferences.getSteamPlayersEnabled().first() }.getOrDefault(true)
+                val enabled = suspendRunCatching { userPreferences.getSteamPlayersEnabled().first() }.getOrDefault(true)
                 if (!enabled) return@launch
-                val stats = runCatching { steamPlayersRepository.getStats(appId) }.getOrNull()
+                val stats = suspendRunCatching { steamPlayersRepository.getStats(appId) }.getOrNull()
                 if (stats != null) {
                     _uiState.update { it.copy(steamPlayerStats = stats) }
                 }
@@ -435,7 +438,7 @@ class GameDetailViewModel
 
         private fun loadSteamUserReviews(steamAppId: Int) {
             viewModelScope.launch {
-                val reviews = runCatching { gameRepository.getSteamUserReviews(steamAppId) }.getOrNull()
+                val reviews = suspendRunCatching { gameRepository.getSteamUserReviews(steamAppId) }.getOrNull()
                 if (reviews != null) {
                     _uiState.update { it.copy(steamUserReviews = reviews) }
                 }
@@ -447,7 +450,7 @@ class GameDetailViewModel
             if (_uiState.value.steamAchievements != null || _uiState.value.isLoadingAchievements) return
             viewModelScope.launch {
                 _uiState.update { it.copy(isLoadingAchievements = true) }
-                val achievements = runCatching { gameRepository.getSteamAchievements(steamAppId) }.getOrNull()
+                val achievements = suspendRunCatching { gameRepository.getSteamAchievements(steamAppId) }.getOrNull()
                 _uiState.update { it.copy(steamAchievements = achievements, isLoadingAchievements = false) }
             }
         }
@@ -455,9 +458,9 @@ class GameDetailViewModel
         private fun loadTwitchStreams(game: Game) {
             viewModelScope.launch {
                 if (game.title.isBlank()) return@launch
-                val enabled = runCatching { userPreferences.getTwitchStreamsEnabled().first() }.getOrDefault(true)
+                val enabled = suspendRunCatching { userPreferences.getTwitchStreamsEnabled().first() }.getOrDefault(true)
                 if (!enabled) return@launch
-                val summary = runCatching { twitchRepository.getStreamsSummary(game.title) }.getOrNull()
+                val summary = suspendRunCatching { twitchRepository.getStreamsSummary(game.title) }.getOrNull()
                 if (summary != null) {
                     _uiState.update { it.copy(twitchStreams = summary) }
                 }
@@ -476,7 +479,7 @@ class GameDetailViewModel
                     _uiState.update { it.copy(screenshots = game.screenshotUrls, trailers = game.trailers) }
                     return@launch
                 }
-                val media = runCatching {
+                val media = suspendRunCatching {
                     gameRepository.getGameMedia(gameId, game.title, game.steamAppId)
                 }.getOrNull()
                 if (media != null) {
@@ -492,7 +495,7 @@ class GameDetailViewModel
                         ?.description
                         .isNullOrEmpty()
                 if (needsEnrichment) {
-                    val enriched = runCatching { gameRepository.getGameCachedOnly(gameId) }.getOrNull()
+                    val enriched = suspendRunCatching { gameRepository.getGameCachedOnly(gameId) }.getOrNull()
                     if (enriched != null) {
                         _uiState.update { state ->
                             state.copy(
@@ -511,7 +514,7 @@ class GameDetailViewModel
         private fun loadPackages() {
             viewModelScope.launch {
                 _uiState.update { it.copy(isPackagesLoading = true) }
-                val packages = runCatching { gameRepository.getSteamPackages(gameId) }.getOrDefault(emptyList())
+                val packages = suspendRunCatching { gameRepository.getSteamPackages(gameId) }.getOrDefault(emptyList())
                 _uiState.update { it.copy(steamPackages = packages, isPackagesLoading = false) }
             }
         }
@@ -519,7 +522,7 @@ class GameDetailViewModel
         private fun loadDlcs() {
             viewModelScope.launch {
                 _uiState.update { it.copy(isDlcsLoading = true) }
-                val dlcs = runCatching { gameRepository.getDlcs(gameId) }.getOrDefault(emptyList())
+                val dlcs = suspendRunCatching { gameRepository.getDlcs(gameId) }.getOrDefault(emptyList())
                 _uiState.update { it.copy(dlcs = dlcs, isDlcsLoading = false) }
             }
         }
@@ -596,17 +599,17 @@ class GameDetailViewModel
 
         private fun loadKeyshopPrice(steamAppId: Int) {
             viewModelScope.launch {
-                val keyshopEnabled = runCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
+                val keyshopEnabled = suspendRunCatching { userPreferences.getKeyshopEnabled().first() }.getOrDefault(true)
                 if (!keyshopEnabled) {
                     _uiState.update { it.copy(isKeyshopLoading = false) }
                     return@launch
                 }
                 _uiState.update { it.copy(isKeyshopLoading = true) }
-                val price = runCatching { gameRepository.getKeyshopPrice(steamAppId) }.getOrNull()
+                val price = suspendRunCatching { gameRepository.getKeyshopPrice(steamAppId) }.getOrNull()
                 _uiState.update { it.copy(keyshopPrice = price, isKeyshopLoading = false) }
                 // Se o jogo estiver salvo, atualiza o preço de keyshop armazenado para o card na lista
                 if (_uiState.value.isSaved) {
-                    runCatching {
+                    suspendRunCatching {
                         myListRepository.updateKeyshopPrice(gameId, price?.currentPrice, price?.currency)
                     }
                 }

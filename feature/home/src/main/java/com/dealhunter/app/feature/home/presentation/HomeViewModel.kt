@@ -7,6 +7,7 @@ import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.UiState
 import com.dealhunter.app.core.domain.repository.ApiKeyRepository
 import com.dealhunter.app.core.domain.repository.GameRepository
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.network.error.toUserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -97,7 +98,8 @@ class HomeViewModel
                     try {
                         val popularDeferred = async { loadDeals { gameRepository.getPopularDeals(PAGE_SIZE) } }
                         val newestDeferred = async { loadDeals { gameRepository.getNewestDeals(PAGE_SIZE) } }
-                        val bannersDeferred = async { runCatching { gameRepository.getSteamSaleBannerUrls() }.getOrDefault(emptyList()) }
+                        val bannersDeferred =
+                            async { suspendRunCatching { gameRepository.getSteamSaleBannerUrls() }.getOrDefault(emptyList()) }
 
                         _uiState.update { state ->
                             state.copy(
@@ -162,6 +164,8 @@ class HomeViewModel
                             incrementPage()
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.e(e, "Failed to load more deals")
                 }

@@ -6,6 +6,7 @@ import com.dealhunter.app.core.domain.model.Deal
 import com.dealhunter.app.core.domain.model.Game
 import com.dealhunter.app.core.domain.model.UiState
 import com.dealhunter.app.core.domain.repository.GameRepository
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.network.error.toUserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
@@ -48,11 +49,11 @@ class FreeGamesViewModel
 
                 val allFreeDeferred =
                     async {
-                        runCatching { gameRepository.getFreeGames() }
+                        suspendRunCatching { gameRepository.getFreeGames() }
                     }
                 val f2pDeferred =
                     async {
-                        runCatching { gameRepository.getF2PGames() }
+                        suspendRunCatching { gameRepository.getF2PGames() }
                     }
 
                 val allFreeResult = allFreeDeferred.await()

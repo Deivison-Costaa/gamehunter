@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -92,6 +93,8 @@ class DealsViewModel
                     allStores = getStoresUseCase()
                     // Filtra imediatamente pelas configurações de plataforma atuais
                     _uiState.update { it.copy(availableStores = filterStores(allStores, it.disabledStores)) }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.e(e, "Failed to load stores")
                 }

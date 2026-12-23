@@ -64,6 +64,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dealhunter.app.core.data.diagnostics.CrashReporter
 import com.dealhunter.app.core.data.util.ExcludedStoreKeys
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.feature.settings.presentation.components.AlertRunStatusCard
 import com.dealhunter.app.feature.settings.presentation.components.ApiKeyCard
 import com.dealhunter.app.feature.settings.presentation.components.BackupCard
@@ -734,7 +735,7 @@ fun SettingsScreen(
                 if (!uiState.isBatteryOptimizationDisabled) {
                     Button(
                         onClick = {
-                            runCatching {
+                            suspendRunCatching {
                                 val intent =
                                     Intent(
                                         android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,

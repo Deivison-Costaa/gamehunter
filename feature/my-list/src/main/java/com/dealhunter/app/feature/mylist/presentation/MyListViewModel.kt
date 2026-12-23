@@ -16,6 +16,7 @@ import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
 import com.dealhunter.app.core.domain.usecase.GetStoresUseCase
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.network.error.toUserMessage
 import com.dealhunter.app.core.ui.components.ViewMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -131,7 +132,7 @@ class MyListViewModel
                 games
                     .map { game ->
                         async {
-                            val publisher = runCatching {
+                            val publisher = suspendRunCatching {
                                 gameRepository.getGameCachedOnly(game.gameId)?.publisher ?: ""
                             }.getOrDefault("")
                             val filtered = game.prices.filter {
@@ -154,7 +155,7 @@ class MyListViewModel
                     .getMyListViewMode()
                     .catch { Timber.e(it, "MyListViewModel: erro ao observar viewMode") }
                     .collect { mode ->
-                        val viewMode = runCatching { ViewMode.valueOf(mode) }.getOrDefault(ViewMode.GRID)
+                        val viewMode = suspendRunCatching { ViewMode.valueOf(mode) }.getOrDefault(ViewMode.GRID)
                         _uiState.update { it.copy(viewMode = viewMode) }
                     }
             }
@@ -182,7 +183,7 @@ class MyListViewModel
                     .getMyListSortField()
                     .catch { Timber.e(it, "MyListViewModel: erro ao observar sortField") }
                     .collect { field ->
-                        val sortField = runCatching { SortField.valueOf(field) }.getOrDefault(SortField.DISCOUNT)
+                        val sortField = suspendRunCatching { SortField.valueOf(field) }.getOrDefault(SortField.DISCOUNT)
                         _uiState.update { state ->
                             state.copy(
                                 sortField = sortField,
@@ -196,7 +197,7 @@ class MyListViewModel
                     .getMyListSortDirection()
                     .catch { Timber.e(it, "MyListViewModel: erro ao observar sortDirection") }
                     .collect { direction ->
-                        val sortDirection = runCatching { SortDirection.valueOf(direction) }.getOrDefault(SortDirection.DESCENDING)
+                        val sortDirection = suspendRunCatching { SortDirection.valueOf(direction) }.getOrDefault(SortDirection.DESCENDING)
                         _uiState.update { state ->
                             state.copy(
                                 sortDirection = sortDirection,
@@ -320,7 +321,7 @@ class MyListViewModel
 
         private suspend fun refreshStalePricesInternal(forceAll: Boolean) {
             val games =
-                runCatching { myListRepository.getSavedGames().first() }.getOrNull()
+                suspendRunCatching { myListRepository.getSavedGames().first() }.getOrNull()
                     ?: return
 
             val now = clock.millis()
@@ -337,7 +338,7 @@ class MyListViewModel
 
             if (idsToRefresh.isEmpty()) return
 
-            runCatching {
+            suspendRunCatching {
                 val batchPrices = gameRepository.getGamePricesBatch(idsToRefresh)
                 myListRepository.savePriceSnapshots(batchPrices.filterValues { it.isNotEmpty() })
                 // Menor preço histórico dos jogos atualizados, em blocos de 50 ids por chamada
@@ -347,7 +348,7 @@ class MyListViewModel
 
             // Atualizar preços de keyshop (GG.deals) com o mesmo ciclo do ITAD
             if (!_uiState.value.keyshopEnabled) return
-            runCatching {
+            suspendRunCatching {
                 val keyshopPrices = gameRepository.getKeyshopPricesBatch(idsToRefresh)
                 val savedById = games.associateBy { it.gameId }
                 val updates = mutableMapOf<String, Pair<Double, String>?>()
@@ -362,7 +363,7 @@ class MyListViewModel
 
         private fun loadStores() {
             viewModelScope.launch {
-                runCatching { getStoresUseCase() }
+                suspendRunCatching { getStoresUseCase() }
                     .onSuccess { stores -> _uiState.update { it.copy(stores = stores) } }
                     .onFailure { Timber.e(it, "Erro ao carregar lojas") }
             }
@@ -447,7 +448,7 @@ class MyListViewModel
 
         fun deleteGame(gameId: String) {
             viewModelScope.launch {
-                runCatching { myListRepository.deleteGame(gameId) }
+                suspendRunCatching { myListRepository.deleteGame(gameId) }
                     .onFailure { Timber.e(it, "delete failed for $gameId") }
             }
         }
@@ -487,7 +488,7 @@ class MyListViewModel
 
         fun saveAlert(alert: PriceAlert) {
             viewModelScope.launch {
-                runCatching {
+                suspendRunCatching {
                     if (alert.gameId.isEmpty()) {
                         priceAlertRepository.saveGlobalAlert(alert)
                     } else {
@@ -500,7 +501,7 @@ class MyListViewModel
 
         fun deleteAlert(gameId: String?) {
             viewModelScope.launch {
-                runCatching {
+                suspendRunCatching {
                     if (gameId == null || gameId.isEmpty()) {
                         priceAlertRepository.clearGlobalAlert()
                     } else {

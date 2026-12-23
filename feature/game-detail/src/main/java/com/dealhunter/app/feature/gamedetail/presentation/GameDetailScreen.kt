@@ -131,6 +131,7 @@ import com.dealhunter.app.core.domain.pricing.BestOffer
 import com.dealhunter.app.core.domain.pricing.dealBadges
 import com.dealhunter.app.core.domain.pricing.discountPercent
 import com.dealhunter.app.core.domain.pricing.resolveBestOffer
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.PriceTag
@@ -185,7 +186,7 @@ fun GameDetailScreen(
             .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
             .catch { Timber.e(it, "dlcNavEvent flow falhou") }
             .collect { event ->
-                runCatching {
+                suspendRunCatching {
                     when (event) {
                         is DlcNavEvent.InApp -> onGameClick(event.gameId)
                         is DlcNavEvent.External -> uriHandler.openWebUri(event.url)
