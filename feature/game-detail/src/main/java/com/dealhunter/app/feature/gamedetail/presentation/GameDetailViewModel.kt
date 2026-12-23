@@ -30,6 +30,7 @@ import com.dealhunter.app.core.domain.repository.ProtonDbRepository
 import com.dealhunter.app.core.domain.repository.SteamPlayersRepository
 import com.dealhunter.app.core.domain.repository.TwitchRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -318,7 +319,9 @@ class GameDetailViewModel
                     // (sem esperar gameDeferred completar). Para jogos sem cache, fica null e o
                     // fallback de regular (ITAD prices/v3 → historylow) cobre.
                     val cachedSteamAppId = runCatching { gameRepository.getGameCachedOnly(gameId)?.steamAppId }.getOrNull()
-                    val gameDeferred = async { gameRepository.getGame(gameId) }
+                    // runCatching no async: uma exceção de getGame não pode cancelar o launch pai (o try/catch
+                    // abaixo nunca a veria e o app cairia). getOrThrow() devolve a exceção ao catch.
+                    val gameDeferred = async { runCatching { gameRepository.getGame(gameId) } }
                     val pricesDeferred = async { runCatching { gameRepository.getGamePrices(gameId) } }
                     val atlDeferred = async {
                         runCatching { gameRepository.getAllTimeLow(gameId, steamAppId = cachedSteamAppId) }.getOrNull()
@@ -327,7 +330,7 @@ class GameDetailViewModel
                     val subsDeferred = async { runCatching { gameRepository.getSubscriptions(gameId) }.getOrDefault(emptyList()) }
                     val bundlesDeferred = async { runCatching { gameRepository.getBundles(gameId) }.getOrDefault(emptyList()) }
 
-                    val game = gameDeferred.await()
+                    val game = gameDeferred.await().getOrThrow()
                     val pricesResult = pricesDeferred.await()
                     val atl = atlDeferred.await()
                     val history = historyDeferred.await()
@@ -375,6 +378,8 @@ class GameDetailViewModel
                             loadSteamUserReviews(it)
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.e(e, "GameDetail load failed for id=$gameId")
                     _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar") }
