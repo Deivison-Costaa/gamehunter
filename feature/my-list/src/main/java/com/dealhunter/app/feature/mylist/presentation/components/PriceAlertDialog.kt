@@ -40,7 +40,9 @@ import com.dealhunter.app.core.domain.model.AlertType
 import com.dealhunter.app.core.domain.model.KEYSHOP_STORE_ID
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.util.parseBrlAmount
 import java.time.Instant
+import java.util.Locale
 
 private val CyanAccent = Color(0xFF00E5C8)
 
@@ -76,7 +78,7 @@ fun PriceAlertDialog(
             currentAlert
                 ?.threshold
                 ?.takeIf { currentAlert.alertType == AlertType.MAX_PRICE }
-                ?.let { if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString() }
+                ?.let { if (it == it.toLong().toDouble()) it.toLong().toString() else "%.2f".format(Locale.US, it).replace('.', ',') }
                 ?: "",
         )
     }
@@ -175,8 +177,14 @@ fun PriceAlertDialog(
                 } else {
                     OutlinedTextField(
                         value = priceText,
-                        onValueChange = { priceText = it.filter { c -> c.isDigit() || c == '.' } },
+                        onValueChange = { priceText = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
                         label = { Text("Preço máximo (R$)") },
+                        isError = priceText.isNotBlank() && parseBrlAmount(priceText) == null,
+                        supportingText = {
+                            if (priceText.isNotBlank() && parseBrlAmount(priceText) == null) {
+                                Text("Informe um valor maior que zero, por exemplo 49,90")
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -254,7 +262,7 @@ fun PriceAlertDialog(
                         if (alertTypeEnum == AlertType.PERCENTAGE) {
                             discountSlider.toDouble()
                         } else {
-                            priceText.toDoubleOrNull() ?: return@TextButton
+                            parseBrlAmount(priceText) ?: return@TextButton
                         }
                     val effectiveGameId = gameId ?: ""
                     onSave(
