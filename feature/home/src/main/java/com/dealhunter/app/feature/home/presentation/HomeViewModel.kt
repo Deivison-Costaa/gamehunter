@@ -103,8 +103,8 @@ class HomeViewModel
 
                         _uiState.update { state ->
                             state.copy(
-                                popularDeals = popularDeferred.await(),
-                                newestDeals = newestDeferred.await(),
+                                popularDeals = keepLocked(state, state.popularDeals, popularDeferred.await()),
+                                newestDeals = keepLocked(state, state.newestDeals, newestDeferred.await()),
                                 steamSaleBanners = bannersDeferred.await(),
                                 isRefreshing = false,
                             )
@@ -172,6 +172,14 @@ class HomeViewModel
                 _uiState.update { setLoading(it, false) }
             }
         }
+
+        // Sem chave da ITAD a seção fica "bloqueada" (convite para configurar); um erro 401 da carga não pode
+        // sobrescrever esse estado.
+        private fun keepLocked(
+            state: HomeUiState,
+            current: UiState<List<Deal>>,
+            loaded: UiState<List<Deal>>,
+        ): UiState<List<Deal>> = if (!state.isItadConfigured && current is UiState.Locked) current else loaded
 
         private suspend fun loadDeals(fetch: suspend () -> List<Deal>): UiState<List<Deal>> = try {
             UiState.Success(fetch())
