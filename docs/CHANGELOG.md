@@ -13,6 +13,27 @@
 
 ---
 
+## [v1.25.17] — 2026-12-23
+
+Terceira onda da revisão geral (`docs/revisao/2026-12-17-geral`): alertas de preço e notificações. **O banco passa para a versão 22** (nova coluna em `saved_games`; os dados são preservados).
+
+### Corrigido
+- **Alerta com tempo de espera longo ou preço keyshop antigo podia notificar um preço que não existe mais:** o keyshop é consultado de novo antes de comparar e só vale com até 24h (`COR-005`)
+- **A verificação ignorava lotes de preços que falhavam e dava o ciclo por concluído:** agora refaz (até 5 tentativas) e termina como falha com motivo (`ASY-002`)
+- **O aviso podia ser perdido ou duplicado:** o registro de envio é gravado antes de notificar e desfeito se a notificação falhar; com notificações bloqueadas nada é registrado (`ASY-003`)
+- **Um atraso de horas na execução suprimia a notificação do dia seguinte (janela fixa de 22h):** o controle agora é por ciclo agendado, e uma queda de preço depois do aviso notifica de novo (`COR-007`)
+- **Snapshot da Minha Lista guardava só as lojas do filtro:** passa a guardar o preço de todas as lojas (`COR-004`)
+- **"Limpar cache" e a troca de horário apagavam o registro de avisos enviados** e remover um jogo deixava o alerta dele para trás (`DAD-005`)
+- **A poda de 7 dias do cache apagava os dados de jogos da Minha Lista**, que alimentam o detalhe offline (`DAD-004`)
+- **Cancelamento de corrotinas era engolido pela verificação** (`CNF-003`)
+
+### Adicionado
+- **Status da última verificação** em Configurações → Notificações (hora, resultado, jogos verificados, alertas encontrados, aviso se estiver atrasada) e **recuperação de ciclo perdido** na abertura, no boot e na atualização (`OBS-002`, `ASY-004`)
+
+### Alterado
+- **Removido o serviço "Manter app ativo em background"** (e o botão em Configurações): o Android 12+ o bloqueava em segundo plano; a verificação continua pelo alarme + WorkManager, com foreground opcional (`ASY-001`, `SOP-001`)
+- Lógica da verificação extraída para `PriceAlertRunner`, testável na JVM (`ARQ-002`, `TST-002`); relógio injetável (`TST-006`)
+
 ## [v1.25.16] — 2026-12-23
 
 Segunda onda da revisão geral (`docs/revisao/2026-12-17-geral`): ofertas, filtros e alertas de preço.

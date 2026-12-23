@@ -214,6 +214,7 @@ erDiagram
 | `tags` | `TEXT` | Sim | JSON de lista de tags do usuário |
 | `keyshopPrice` | `REAL` | Sim | Preço keyshop (GG.deals) no momento do salvamento |
 | `keyshopCurrency` | `TEXT` | Sim | Código da moeda do preço keyshop (ex: `"BRL"`) |
+| `keyshopUpdatedAt` | `INTEGER` | Não | Epoch millis da última consulta do preço keyshop (0 = nunca); o alerta só usa keyshop com até 24h |
 | `ignoreKeyshopFromBestPrice` | `INTEGER` | Não | `1` se o usuário optou por não usar preço keyshop como destaque nos cards |
 
 ---
@@ -355,6 +356,7 @@ Room cria índices automaticamente para PKs. Índices adicionais relevantes:
 |---|---|---|
 | v1-v3 → qualquer | — | Wipe destrutivo (instalações muito antigas sem migrations rastreáveis) |
 | v4 → v5 | 2026-04-18 | `saved_games`: adição das colunas `keyshopPrice REAL` e `keyshopCurrency TEXT` (preços de keyshops GG.deals) |
+| v21 → v22 | 2026-12-23 | `saved_games`: adição de `keyshopUpdatedAt INTEGER NOT NULL DEFAULT 0` |
 | v5 → v6 | 2026-04-18 | `saved_games`: adição da coluna `ignoreKeyshopFromBestPrice INTEGER NOT NULL DEFAULT 0` (opt-out de keyshop por jogo) |
 | v6 → v7 | 2026-04-27 | `hltb_cache`: criação da tabela (cache de tempos do HowLongToBeat). PK = `queryNorm`. Tabelas existentes intactas |
 | v7 → v8 | 2026-04-28 | `event_calendar_cache`: criação da tabela (cache do JSON do calendário de promoções). PK = `cacheKey`. TTL 24h. Tabelas existentes intactas |
@@ -435,7 +437,7 @@ suspend fun countByGame(gameId: String, since: Long): Int
 
 ```kotlin
 // SavedGameDao
-@Query("UPDATE saved_games SET keyshopPrice = :price, keyshopCurrency = :currency WHERE gameId = :gameId")
+@Query("UPDATE saved_games SET keyshopPrice = :price, keyshopCurrency = :currency, keyshopUpdatedAt = :updatedAt WHERE gameId = :gameId")
 suspend fun updateKeyshopPrice(gameId: String, price: Double?, currency: String?)
 ```
 

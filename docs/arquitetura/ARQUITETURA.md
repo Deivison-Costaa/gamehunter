@@ -153,8 +153,9 @@ Subcomponentes:
 Componentes:
 - `PriceAlertScheduler` — agenda alarmes exatos (`setExactAndAllowWhileIdle`)
 - `PriceAlertAlarmReceiver` — `BroadcastReceiver` que dispara o Worker
-- `PriceAlertWorker` — `@HiltWorker CoroutineWorker` que verifica preços em batch (200 jogos)
-- `PriceMonitorService` — serviço foreground `START_STICKY` para keepalive
+- `PriceAlertWorker` — `@HiltWorker CoroutineWorker`: só o ciclo de vida do WorkManager (foreground opcional, retry até 5 tentativas)
+- `PriceAlertRunner` — a verificação em si (lotes de 200 jogos), sem dependência de Android
+- `AlertRunRecorder`, `AlertRunStatusStore`, `AlertRunHealth` — status da última verificação e recuperação de ciclo perdido
 - `BootReceiver` — reagenda alarmes após reinicialização do dispositivo
 - `NextRunCalculator` — calcula delay para próxima execução (diária/semanal com horário configurado)
 

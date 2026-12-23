@@ -155,7 +155,6 @@ Adicionar `res/xml/network_security_config.xml`:
 | `MainActivity` | `true` | Launcher + deep links |
 | `BootReceiver` | `false` | Apenas system broadcast `BOOT_COMPLETED` |
 | `PriceAlertAlarmReceiver` | `false` | Apenas AlarmManager interno |
-| `PriceMonitorService` | `false` | Apenas próprio app |
 
 ### Permissões mínimas
 
