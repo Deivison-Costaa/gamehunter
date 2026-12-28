@@ -1409,8 +1409,6 @@ private fun DescriptionSection(
     val hasMedia = blocks.any { it is DescriptionBlock.Image || it is DescriptionBlock.Video }
     val isExpandable = hasMedia || (firstText?.content?.length ?: 0) > 300
     var expanded by remember { mutableStateOf(false) }
-    // Só um vídeo toca por vez: cada player é um codec de hardware, e a descrição pode ter vários.
-    var activeVideoUrl by remember { mutableStateOf<String?>(null) }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val coroutineScope = rememberCoroutineScope()
 
@@ -1469,8 +1467,6 @@ private fun DescriptionSection(
                             posterUrl = block.posterUrl,
                             widthPx = block.widthPx,
                             heightPx = block.heightPx,
-                            isActive = activeVideoUrl == block.videoUrl,
-                            onPlay = { activeVideoUrl = block.videoUrl },
                         )
                 }
             }
@@ -1577,8 +1573,6 @@ private fun DescriptionVideoPlayer(
     posterUrl: String?,
     widthPx: Int = 0,
     heightPx: Int = 0,
-    isActive: Boolean = false,
-    onPlay: () -> Unit = {},
 ) {
     val aspectRatio = if (widthPx > 0 && heightPx > 0) widthPx.toFloat() / heightPx else 16f / 9f
     Box(
@@ -1587,33 +1581,8 @@ private fun DescriptionVideoPlayer(
             .aspectRatio(aspectRatio)
             .clip(RoundedCornerShape(4.dp)),
     ) {
-        if (isActive) {
-            ActiveDescriptionVideo(videoUrl = videoUrl, posterUrl = posterUrl)
-        } else {
-            // Sem player (e sem codec) até o toque: só o poster com o botão de play.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .clickable(onClickLabel = "Reproduzir vídeo", onClick = onPlay),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (posterUrl != null) {
-                    AsyncImage(
-                        model = posterUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Filled.PlayCircle,
-                    contentDescription = "Reproduzir vídeo",
-                    tint = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.size(56.dp),
-                )
-            }
-        }
+        // Toca direto (mudo e em loop); pausa só quando o app vai para segundo plano.
+        ActiveDescriptionVideo(videoUrl = videoUrl, posterUrl = posterUrl)
     }
 }
 
