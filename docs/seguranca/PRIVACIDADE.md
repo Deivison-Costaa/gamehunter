@@ -4,7 +4,7 @@
 
 **Versão coberta:** `v1.25.17`
 **Última atualização:** 23/12/2026 (revisão geral `docs/revisao/2026-12-17-geral`, apontamento `PRV-001`)
-**Responsável:** Deivison Costa
+**Responsáveis:** Giancarlo Cavalcante e Deivison Costa
 
 ---
 

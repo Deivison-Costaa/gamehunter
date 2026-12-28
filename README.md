@@ -158,4 +158,4 @@ A pasta [`docs/`](./docs/README.md) reúne toda a documentação técnica e de p
 
 ## Licença
 
-MIT © Deivison Costa
+MIT © Giancarlo Cavalcante e Deivison Costa
