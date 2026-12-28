@@ -1,5 +1,6 @@
 package com.dealhunter.app.core.data.repository
 
+import com.dealhunter.app.core.data.util.LruCache
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
 import com.dealhunter.app.core.domain.repository.TwitchRepository
 import com.dealhunter.app.core.network.mapper.TwitchHelixMapper.firstGame
@@ -9,9 +10,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
 import timber.log.Timber
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Resolve streams Twitch ao vivo em duas etapas: título do jogo → Twitch
@@ -34,6 +35,7 @@ class TwitchRepositoryImpl
             const val STREAMS_TTL_MS = 10L * 60 * 1_000
             const val UNAUTHORIZED = 401
             const val NOT_FOUND = 404
+            const val CACHE_MAX_SIZE = 100
         }
 
         private data class CachedGameId(
@@ -51,8 +53,8 @@ class TwitchRepositoryImpl
             val twitchGameName: String,
         )
 
-        private val gameIdCache = ConcurrentHashMap<String, CachedGameId>()
-        private val streamsCache = ConcurrentHashMap<String, CachedSummary>()
+        private val gameIdCache = LruCache<String, CachedGameId>(CACHE_MAX_SIZE)
+        private val streamsCache = LruCache<String, CachedSummary>(CACHE_MAX_SIZE)
         private val gameIdMutex = Mutex()
         private val streamsMutex = Mutex()
 
@@ -66,14 +68,14 @@ class TwitchRepositoryImpl
 
         private suspend fun resolveGameId(title: String): GameRef? {
             val key = title.lowercase()
-            gameIdCache[key]?.let { cached ->
+            gameIdCache.get(key)?.let { cached ->
                 if (System.currentTimeMillis() - cached.fetchedAt < GAME_ID_TTL_MS) {
                     return cached.ref
                 }
             }
 
             return gameIdMutex.withLock {
-                gameIdCache[key]?.let { cached ->
+                gameIdCache.get(key)?.let { cached ->
                     if (System.currentTimeMillis() - cached.fetchedAt < GAME_ID_TTL_MS) {
                         return@withLock cached.ref
                     }
@@ -82,7 +84,7 @@ class TwitchRepositoryImpl
                 try {
                     val first = service.getGames(title).firstGame()
                     val ref = first?.let { GameRef(it.id, it.name) }
-                    gameIdCache[key] = CachedGameId(ref, System.currentTimeMillis())
+                    gameIdCache.put(key, CachedGameId(ref, System.currentTimeMillis()))
                     ref
                 } catch (e: HttpException) {
                     if (e.code() == UNAUTHORIZED) {
@@ -90,24 +92,26 @@ class TwitchRepositoryImpl
                     } else {
                         Timber.w(e, "Twitch /games lookup failed for title=%s (HTTP)", title)
                     }
-                    gameIdCache[key]?.ref
+                    gameIdCache.get(key)?.ref
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "Twitch /games lookup failed for title=%s", title)
-                    gameIdCache[key]?.ref
+                    gameIdCache.get(key)?.ref
                 }
             }
         }
 
         private suspend fun resolveStreams(gameRef: GameRef): TwitchStreamsSummary? {
             val key = gameRef.twitchGameId
-            streamsCache[key]?.let { cached ->
+            streamsCache.get(key)?.let { cached ->
                 if (System.currentTimeMillis() - cached.fetchedAt < STREAMS_TTL_MS) {
                     return cached.summary
                 }
             }
 
             return streamsMutex.withLock {
-                streamsCache[key]?.let { cached ->
+                streamsCache.get(key)?.let { cached ->
                     if (System.currentTimeMillis() - cached.fetchedAt < STREAMS_TTL_MS) {
                         return@withLock cached.summary
                     }
@@ -115,7 +119,7 @@ class TwitchRepositoryImpl
 
                 try {
                     val summary = service.getStreams(key).toSummary(gameRef.twitchGameName)
-                    streamsCache[key] = CachedSummary(summary, System.currentTimeMillis())
+                    streamsCache.put(key, CachedSummary(summary, System.currentTimeMillis()))
                     summary
                 } catch (e: HttpException) {
                     if (e.code() == NOT_FOUND) {
@@ -123,11 +127,13 @@ class TwitchRepositoryImpl
                         null
                     } else {
                         Timber.w(e, "Twitch /streams lookup failed for gameId=%s (HTTP)", key)
-                        streamsCache[key]?.summary
+                        streamsCache.get(key)?.summary
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "Twitch /streams lookup failed for gameId=%s", key)
-                    streamsCache[key]?.summary
+                    streamsCache.get(key)?.summary
                 }
             }
         }

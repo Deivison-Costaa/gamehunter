@@ -2,9 +2,9 @@
 
 > Política de privacidade técnica e base para o formulário **Data Safety** da Google Play Console. Em uma frase: **o app não coleta nem envia nenhum dado pessoal a servidores próprios — tudo fica no dispositivo do usuário.**
 
-**Versão coberta:** `v1.8.0`
-**Última atualização:** 27/04/2026
-**Responsável:** Deivison Costa
+**Versão coberta:** `v1.25.17`
+**Última atualização:** 23/12/2026 (revisão geral `docs/revisao/2026-12-17-geral`, apontamento `PRV-001`)
+**Responsáveis:** Giancarlo Cavalcante e Deivison Costa
 
 ---
 
@@ -41,13 +41,11 @@
 | **Contatos** | Lista de contatos | ❌ Não | — |
 | **Conta** | Login social, OAuth | ❌ Não (app não tem contas) | — |
 | **Atividade no app** | Telas visitadas, cliques | ❌ Não enviado a lugar nenhum | — |
-| **Crashes** | Stack traces | ❌ Não enviado (Crashlytics está em deps mas não é usado em runtime) | — |
+| **Crashes** | Stack traces | ❌ Não enviado. Fica em `files/diagnostics/crash_log.txt` (até 5 entradas); só sai do aparelho se o usuário tocar em "compartilhar" | Local (arquivo) |
 | **Chaves de API** | ITAD/Steam/RAWG/etc. | ✅ Inseridas pelo usuário | Local (`EncryptedSharedPreferences`, AES-256) |
 | **Lista de jogos salvos** | Títulos, snapshots de preço | ✅ Salvas pelo usuário | Local (Room DB) |
-| **Wishlist** | Jogos com alerta | ✅ Salvas pelo usuário | Local (Room DB) |
-| **Histórico de buscas** | Queries digitadas | ✅ Para autocompletar | Local (Room DB) |
 | **Configurações** | Modo de notificação, horário, locale | ✅ | Local (DataStore) |
-| **E-mail SMTP (opcional)** | Endereço para enviar alertas | ⚠️ Apenas se o usuário ativar | Local (DataStore criptografada) |
+| **Backup (opcional)** | Arquivo JSON com Minha Lista, notas e alertas, criado só quando o usuário toca em Exportar | ⚠️ Só se o usuário exportar | Onde o usuário salvar (seletor de arquivos); sem chaves de API |
 
 ---
 
@@ -61,15 +59,39 @@ Quando você usa o app, as APIs externas recebem requisições HTTPS contendo:
 
 - **Seu IP público** (mesmo IP que qualquer site visitado mostra)
 - **User-Agent do OkHttp** (genérico, não identifica o app individualmente)
-- **Sua chave de API** (se aplicável — ITAD, RAWG, GG.deals, etc.)
-- **Parâmetros da consulta** (título do jogo buscado, filtros, etc.)
+- **Sua chave de API** (se aplicável — ITAD, RAWG, GG.deals; IGDB/Twitch usam Client-ID e token)
+- **Parâmetros da consulta**: título ou ID do jogo, filtros, país/moeda e, no caso da verificação de alertas em segundo plano, **os IDs dos jogos da sua lista de alertas** (enviados à ITAD em lotes de até 200 e ao GG.deals em lotes de até 100)
 
 ### O que essas APIs **não** recebem
 
 - Seu nome, e-mail ou conta
-- ID do dispositivo
-- Localização precisa
-- Outras coisas que você fez no app
+- ID do dispositivo, IMEI, Android ID ou ID de publicidade
+- Localização (nem permissão de localização existe no app)
+- A sua lista de jogos salvos como um todo é conhecida pela ITAD/GG.deals **apenas** na medida dos IDs enviados na verificação de alertas e nas consultas de preço
+
+### Cookie enviado à loja da Steam
+
+Ao carregar a página de um jogo, o app envia à `store.steampowered.com` o cookie `birthtime=628502401; wants_mature_content=1`, que **declara uma data de nascimento fixa (maior de idade)** para pular a verificação de idade e obter trailers e descrição de jogos com restrição. É uma declaração feita em nome do usuário, por isso existe a preferência **Configurações → "Permitir conteúdo adulto"**: ligada por padrão (decisão do responsável, D11); desligada, o cookie não é enviado. Risco aceito e documentado.
+
+### Fontes e integrações
+
+| Integração | Host | Oficial? | Controle do usuário |
+|---|---|---|---|
+| IsThereAnyDeal (preços, histórico, bundles) | `api.isthereanydeal.com` | Sim (chave própria) | Obrigatória |
+| RAWG (metadados, capturas) | `api.rawg.io` | Sim (chave própria) | Opcional |
+| IGDB / Twitch OAuth e Helix | `api.igdb.com`, `id.twitch.tv`, `api.twitch.tv` | Sim | Opcional; "Ao vivo no Twitch" pode ser desligado |
+| Steam (jogadores, conquistas, avaliações) | `api.steampowered.com`, `store.steampowered.com` | Parcial: `appdetails`/`appreviews` e a página HTML da loja **não são APIs documentadas** | Jogadores online pode ser desligado |
+| SteamCharts (pico histórico de jogadores) | `steamcharts.com` | **Não oficial** (leitura da página) | Faz parte de "Jogadores online" |
+| ProtonDB (compatibilidade Linux/Deck) | `www.protondb.com` | **Não oficial** | Pode ser desligado |
+| HowLongToBeat (tempo de jogo) | `howlongtobeat.com` | **Não oficial** (engenharia reversa dos chunks JS do site) | **Opt-in, desligado por padrão**, marcado como beta |
+| GG.deals (preços de keyshops) | `api.gg.deals` | Sim (chave própria) | Opcional; pode ser desligado |
+| OpenCritic (notas da crítica) | `api.opencritic.com` | Sim | — |
+| Epic Free Games | `store-site-backend-static.ak.epicgames.com` | **Não oficial** (endpoint público da loja) | — |
+| FreeToGame, GamerPower | `www.freetogame.com`, `www.gamerpower.com` | Sim (APIs públicas) | — |
+| Calendário de promoções | `gist.githubusercontent.com` | JSON publicado pelo responsável do app | Cache de 24 h |
+| Imagens | `images.igdb.com`, CDNs da Steam e das lojas | — | Cache local |
+
+> **Fontes não oficiais (SteamCharts, ProtonDB, HowLongToBeat, raspagem da loja da Steam, endpoint da Epic) são risco aceito** (Q13 da revisão): podem mudar ou bloquear sem aviso, o app degrada sem elas (a seção some ou fica vazia) e nenhuma é necessária para preços e alertas.
 
 ### Lista de APIs e seus termos
 
@@ -97,7 +119,7 @@ Quando você usa o app, as APIs externas recebem requisições HTTPS contendo:
 | `ACCESS_NETWORK_STATE` | Detectar offline para mostrar cache | ✅ Essencial |
 | `POST_NOTIFICATIONS` (Android 13+) | Alertas de queda de preço | Opcional — usuário pode negar |
 | `VIBRATE` | Vibração nas notificações | Opcional |
-| `FOREGROUND_SERVICE` | Serviço para manter alertas confiáveis | Necessário p/ alertas em background |
+| `FOREGROUND_SERVICE` e `FOREGROUND_SERVICE_DATA_SYNC` | A verificação de alertas tenta rodar em primeiro plano (sistema pode recusar; ela segue sem isso) | Opcional na prática |
 | `RECEIVE_BOOT_COMPLETED` | Reagendar alarmes após reiniciar o celular | Necessário p/ alertas |
 | `SCHEDULE_EXACT_ALARM` (Android 12+) | Disparar alertas no horário exato | Necessário p/ alertas pontuais |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Pedir exceção para alertas chegarem em standby | Opcional — usuário pode negar |
@@ -114,11 +136,14 @@ Todo armazenamento é no diretório privado do app, inacessível por outros apps
 
 | Tipo | Conteúdo | Criptografado? |
 |---|---|---|
-| Room DB (`dealhunter.db`) | Jogos salvos, wishlist, alertas, histórico, log de alertas | ❌ (mas em sandbox privado) |
-| `EncryptedSharedPreferences` (`dealhunter_api_keys`) | Chaves de API, credenciais SMTP | ✅ AES-256-GCM |
-| DataStore (`*.preferences_pb`) | Preferências (modo de notificação, locale, sort, etc.) | ❌ |
+| Room DB (`dealhunter.db`) | Jogos salvos (com preços e keyshop), alertas por jogo, histórico de buscas, histórico de preços, log de alertas enviados, cache de jogos e ofertas | ❌ (mas em sandbox privado) |
+| `EncryptedSharedPreferences` (`dealhunter_api_keys`) | Chaves de API (ITAD, RAWG, GG.deals), Client-ID/secret/token IGDB | ✅ AES-256-GCM. Se o armazenamento seguro não abrir, as chaves ficam **só em memória** na sessão (nunca em texto puro) |
+| DataStore `notification_config` | Horário e modo dos alertas, canais; **a configuração de e-mail/WhatsApp (nunca teve interface) foi removida na v1.25.22 e as chaves antigas, inclusive a senha SMTP, são apagadas no início do app** | ❌ |
+| DataStore `user_preferences`, `price_alert_config`, `alert_run_status` | Preferências (tema, moeda, lojas desativadas, opt-ins), alerta global, status da última verificação | ❌ |
+| `files/diagnostics/crash_log.txt` | Últimas falhas do app (modelo do aparelho, versão do Android e do app, stack trace) | ❌ |
 | Cache de imagens (Coil) | Capas, screenshots | ❌ |
-| Cache de OkHttp | Respostas HTTP recentes | ❌ |
+
+**Backup do Android (`allowBackup="true"`):** `backup_rules.xml` e `data_extraction_rules.xml` **excluem** as chaves de API, o banco Room e o DataStore. Na prática, reinstalar ou trocar de aparelho **não restaura** jogos salvos, alertas nem preferências (a revisão geral prevê exportar/importar em JSON, passo 7.9, e revisar essas exclusões).
 
 **Limpar dados:**
 - **Settings > Apps > GameHunter > Storage > Clear Data** apaga tudo
@@ -132,10 +157,10 @@ Todo armazenamento é no diretório privado do app, inacessível por outros apps
 
 | Direito (LGPD/GDPR) | Como exercer |
 |---|---|
-| Acesso aos dados | Os dados estão no app — em telas como My List, Wishlist, Settings |
+| Acesso aos dados | Os dados estão no app — em telas como My List e Settings |
 | Correção | Editar/remover qualquer entrada diretamente no app |
-| Exclusão | Desinstalar o app ou usar "Limpar Cache" em Settings |
-| Portabilidade | (futuro) Backup automático Android + roadmap de export JSON |
+| Exclusão | Desinstalar, "Limpar dados" do Android, ou remover jogos/alertas diretamente no app. "Limpar cache" apaga caches e histórico de buscas, **não** os jogos salvos, os alertas nem o log de avisos enviados |
+| Portabilidade | Sem backup automático dos dados do usuário hoje; exportar/importar JSON está previsto (revisão geral, passo 7.9) |
 | Revogação de consentimento | Revogar permissões em Settings do Android |
 | Não-discriminação | App funciona igual com ou sem chaves opcionais (ITAD permanece obrigatória apenas porque sem ela não há catálogo) |
 
@@ -155,7 +180,7 @@ Quando submeter o app à Play Console, preencher a seção **Data Safety** com:
 **Resposta:** Yes (uninstall + clear data, conforme política Android)
 
 ### Justificativa
-"GameHunter does not collect, transmit, or share any user data with the developer or any third party. All data (game lists, wishlists, search history, API keys, alert configurations) is stored exclusively on the user's device. The app communicates directly with public game-related APIs (IsThereAnyDeal, Steam, Epic Games, etc.) on behalf of the user; these third-party services receive only the user's IP address and the user-provided API key (if applicable), as part of normal HTTPS requests originated from the device."
+"GameHunter does not collect, transmit, or share any user data with the developer or any third party. All data (game lists, notes, API keys, alert configurations) is stored exclusively on the user's device. The app communicates directly with public game-related APIs (IsThereAnyDeal, Steam, Epic Games, etc.) on behalf of the user; these third-party services receive only the user's IP address and the user-provided API key (if applicable), as part of normal HTTPS requests originated from the device."
 
 ---
 

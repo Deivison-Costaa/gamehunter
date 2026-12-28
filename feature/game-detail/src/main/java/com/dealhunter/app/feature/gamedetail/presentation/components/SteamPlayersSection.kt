@@ -20,7 +20,8 @@ import com.dealhunter.app.core.domain.model.SteamPlayerStats
 @Composable
 fun SteamPlayersSection(stats: SteamPlayerStats) {
     val steamBlue = Color(0xFF66C0F4)
-    val hasPeaks = stats.peak24h != null || stats.peak30d != null
+    val hasPeaks = stats.peak24h != null || stats.peak30d != null || stats.peakAllTime != null
+    val hasTimedPeaks = stats.peak24h != null || stats.peak30d != null
 
     Column(
         modifier =
@@ -43,10 +44,19 @@ fun SteamPlayersSection(stats: SteamPlayerStats) {
             fontWeight = FontWeight.Bold,
             color = steamBlue,
         )
-        if (hasPeaks) {
+        if (hasTimedPeaks) {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = peaksLabel(stats.peak24h, stats.peak30d),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+            )
+        }
+        val peakAllTime = stats.peakAllTime
+        if (peakAllTime != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Máximo histórico: ${formatCompact(peakAllTime)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
             )

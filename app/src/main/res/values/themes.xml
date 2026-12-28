@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- SplashScreen API (Android 12+): ícone + fundo da splash oficial do sistema. -->
+    <style name="Theme.DealHunter.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.DealHunter</item>
+    </style>
 
-    <!-- Base theme: no action bar — Compose takes over from here -->
+    <!-- Tema base da Activity após a splash — sem ActionBar, Compose assume. -->
     <style name="Theme.DealHunter" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
     </style>

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.NotificationAdd
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,6 +65,10 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.dealhunter.app.core.domain.model.SavedGame
+import com.dealhunter.app.core.domain.pricing.KeyshopStore
+import com.dealhunter.app.core.domain.pricing.dealBadges
+import com.dealhunter.app.core.domain.pricing.discountPercent
+import com.dealhunter.app.core.domain.pricing.isPriceStale
 import com.dealhunter.app.core.ui.components.BadgeType
 import com.dealhunter.app.core.ui.components.DealBadge
 import com.dealhunter.app.core.ui.components.ErrorState
@@ -74,6 +80,7 @@ import com.dealhunter.app.core.ui.theme.PriceCardSmallTextStyle
 import com.dealhunter.app.core.ui.theme.PriceCardTextStyle
 import com.dealhunter.app.core.ui.theme.SurfaceVariant
 import com.dealhunter.app.core.ui.util.PriceFormatter
+import com.dealhunter.app.feature.mylist.R
 import com.dealhunter.app.feature.mylist.presentation.components.PriceAlertDialog
 
 private val CyanAccent = Color(0xFF00E5C8)
@@ -381,25 +388,30 @@ private fun SavedGameCard(
 ) {
     val cheapest = game.prices.minByOrNull { it.current }
     val keyshopPrice = game.keyshopPrice
+    // Só usa keyshop como "melhor preço" se a moeda for compatível com a loja mais barata —
+    // comparar USD com BRL direto como Double causaria "melhor preço" enganoso para o usuário.
+    val keyshopCurrencyCompatible =
+        cheapest == null ||
+            game.keyshopCurrency == null ||
+            game.keyshopCurrency == cheapest.currency
     val useKeyshop =
         keyshopEnabled &&
             keyshopPrice != null &&
             !game.ignoreKeyshopFromBestPrice &&
+            keyshopCurrencyCompatible &&
             (cheapest == null || keyshopPrice < cheapest.current)
     val displayPrice = if (useKeyshop) keyshopPrice else cheapest?.current
     val displayCurrency = if (useKeyshop) game.keyshopCurrency ?: "BRL" else cheapest?.currency ?: "BRL"
-    val displayStoreName = if (useKeyshop) "Keyshop" else cheapest?.storeName
+    val displayStoreName = if (useKeyshop) KeyshopStore.LABEL else cheapest?.storeName
     val discount =
         when {
             useKeyshop && keyshopPrice != null && cheapest != null && cheapest.regular > 0 ->
-                ((1.0 - keyshopPrice / cheapest.regular) * 100).toInt().coerceAtLeast(0)
+                discountPercent(keyshopPrice, cheapest.regular)
             else -> cheapest?.cut ?: 0
         }
     val isStale =
         game.prices.isNotEmpty() &&
-            game.pricesUpdatedAt?.let {
-                System.currentTimeMillis() - it.toEpochMilli() > 24 * 60 * 60 * 1000L
-            } ?: true
+            isPriceStale(game.pricesUpdatedAt?.toEpochMilli(), System.currentTimeMillis())
 
     Card(
         modifier =
@@ -407,7 +419,9 @@ private fun SavedGameCard(
                 .fillMaxWidth()
                 .combinedClickable(
                     onClick = onClick,
+                    onClickLabel = stringResource(R.string.a11y_open_game),
                     onLongClick = onAlertClick,
+                    onLongClickLabel = stringResource(R.string.a11y_configure_alert),
                 ),
         shape = RoundedCornerShape(12.dp),
         colors =
@@ -436,11 +450,7 @@ private fun SavedGameCard(
                 // Delete button top-left
                 IconButton(
                     onClick = onDelete,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .size(32.dp)
-                            .padding(4.dp),
+                    modifier = Modifier.align(Alignment.TopStart),
                 ) {
                     Icon(
                         Icons.Default.BookmarkRemove,
@@ -454,24 +464,15 @@ private fun SavedGameCard(
                     val atlPrice = game.allTimeLow?.price
                     // Quando keyshop é o preço exibido, as flags do ITAD referem-se a lojas
                     // ITAD (não ao keyshop), então usamos apenas a comparação com ATL histórico
-                    val isHot =
-                        if (useKeyshop) {
-                            atlPrice != null && displayPrice < atlPrice
-                        } else {
-                            game.prices.any { it.flag == "N" } ||
-                                (atlPrice != null && displayPrice < atlPrice)
-                        }
-                    val isAtl =
-                        if (useKeyshop) {
-                            !isHot && (atlPrice != null && displayPrice == atlPrice)
-                        } else {
-                            !isHot &&
-                                (
-                                    game.prices.any { it.flag == "H" } ||
-                                        (atlPrice != null && displayPrice == atlPrice)
-                                )
-                        }
-                    val isFree = displayPrice == 0.0
+                    val (isHot, isAtl) =
+                        dealBadges(
+                            currentPrice = displayPrice,
+                            historicalLow = atlPrice,
+                            flags = if (useKeyshop) emptyList() else game.prices.map { it.flag },
+                        )
+                    // Exige savings=100 para distinguir "jogo gratuito real" de "sem dados de preço"
+                    // (price=0.0 pode indicar ausência de oferta, não jogo grátis).
+                    val isFree = displayPrice == 0.0 && (cheapest?.cut == 100 || (useKeyshop && keyshopPrice == 0.0))
                     if (isHot || isAtl || isFree) {
                         Row(
                             modifier =
@@ -497,20 +498,25 @@ private fun SavedGameCard(
                                 .padding(8.dp),
                     )
                 }
-                // Alert indicator bottom-right
-                if (hasMatchingAlert) {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = "Promoção no seu alerta",
-                        tint = CyanAccent,
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(6.dp)
-                                .size(26.dp)
-                                .background(Color(0xCC080B14), CircleShape)
-                                .padding(4.dp),
-                    )
+                // Botão de alerta (sempre visível): antes só havia o toque longo, invisível e inacessível.
+                IconButton(
+                    onClick = onAlertClick,
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                ) {
+                    Box(
+                        modifier = Modifier.size(28.dp).background(Color(0xCC080B14), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (hasMatchingAlert) Icons.Default.Notifications else Icons.Default.NotificationsNone,
+                            contentDescription =
+                                stringResource(
+                                    if (hasMatchingAlert) R.string.a11y_matching_alert else R.string.a11y_configure_alert,
+                                ),
+                            tint = if (hasMatchingAlert) CyanAccent else Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
 
@@ -544,7 +550,7 @@ private fun SavedGameCard(
                             Text(
                                 text = "· desatualizado",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -577,7 +583,7 @@ private fun SavedGameCard(
                     Text(
                         text = "Carregando preços...",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

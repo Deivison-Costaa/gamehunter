@@ -16,7 +16,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private val Context.notifPrefsDataStore: DataStore<Preferences>
-    by preferencesDataStore(name = "notification_config")
+    by preferencesDataStore(name = "notification_config", corruptionHandler = preferencesCorruptionHandler)
 
 @Singleton
 class NotificationConfigDataStore
@@ -27,71 +27,32 @@ class NotificationConfigDataStore
         private val dataStore = context.notifPrefsDataStore
 
         private object Keys {
-            val EMAIL_ENABLED = booleanPreferencesKey("email_enabled")
-            val EMAIL_ADDRESS = stringPreferencesKey("email_address")
-            val EMAIL_SMTP_HOST = stringPreferencesKey("email_smtp_host")
-            val EMAIL_SMTP_PORT = intPreferencesKey("email_smtp_port")
-            val EMAIL_SMTP_USER = stringPreferencesKey("email_smtp_user")
-            val EMAIL_SMTP_PASS = stringPreferencesKey("email_smtp_pass")
-            val WHATSAPP_ENABLED = booleanPreferencesKey("whatsapp_enabled")
-            val WHATSAPP_NUMBER = stringPreferencesKey("whatsapp_number")
-            val PUSH_ENABLED = booleanPreferencesKey("push_enabled")
-            val CHECK_INTERVAL_HOURS = intPreferencesKey("check_interval_hours")
             val NOTIF_HOUR = intPreferencesKey("notif_hour")
             val NOTIF_MINUTE = intPreferencesKey("notif_minute")
             val NOTIF_MODE = stringPreferencesKey("notif_mode")
             val NOTIF_WEEKDAY = intPreferencesKey("notif_weekday")
+
+            // Chaves de uma configuração de e-mail/WhatsApp que nunca teve tela. A senha SMTP ficava aqui em
+            // texto puro; versões antigas podem ter gravado valores, então elas são apagadas no início do app.
+            val LEGACY =
+                listOf(
+                    booleanPreferencesKey("email_enabled"),
+                    stringPreferencesKey("email_address"),
+                    stringPreferencesKey("email_smtp_host"),
+                    intPreferencesKey("email_smtp_port"),
+                    stringPreferencesKey("email_smtp_user"),
+                    stringPreferencesKey("email_smtp_pass"),
+                    booleanPreferencesKey("whatsapp_enabled"),
+                    stringPreferencesKey("whatsapp_number"),
+                    booleanPreferencesKey("push_enabled"),
+                    intPreferencesKey("check_interval_hours"),
+                )
         }
 
-        fun isEmailEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.EMAIL_ENABLED] ?: false }
-
-        fun getEmailAddress(): Flow<String> = dataStore.data.map { it[Keys.EMAIL_ADDRESS] ?: "" }
-
-        fun getSmtpHost(): Flow<String> = dataStore.data.map { it[Keys.EMAIL_SMTP_HOST] ?: "" }
-
-        fun getSmtpPort(): Flow<Int> = dataStore.data.map { it[Keys.EMAIL_SMTP_PORT] ?: 587 }
-
-        fun getSmtpUser(): Flow<String> = dataStore.data.map { it[Keys.EMAIL_SMTP_USER] ?: "" }
-
-        fun getSmtpPass(): Flow<String> = dataStore.data.map { it[Keys.EMAIL_SMTP_PASS] ?: "" }
-
-        fun isWhatsAppEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.WHATSAPP_ENABLED] ?: false }
-
-        fun getWhatsAppNumber(): Flow<String> = dataStore.data.map { it[Keys.WHATSAPP_NUMBER] ?: "" }
-
-        fun isPushEnabled(): Flow<Boolean> = dataStore.data.map { it[Keys.PUSH_ENABLED] ?: false }
-
-        fun getCheckIntervalHours(): Flow<Int> = dataStore.data.map { it[Keys.CHECK_INTERVAL_HOURS] ?: 6 }
-
-        suspend fun setEmailConfig(
-            enabled: Boolean,
-            address: String,
-            smtpHost: String,
-            smtpPort: Int,
-            user: String,
-            pass: String,
-        ) = dataStore.edit {
-            it[Keys.EMAIL_ENABLED] = enabled
-            it[Keys.EMAIL_ADDRESS] = address
-            it[Keys.EMAIL_SMTP_HOST] = smtpHost
-            it[Keys.EMAIL_SMTP_PORT] = smtpPort
-            it[Keys.EMAIL_SMTP_USER] = user
-            it[Keys.EMAIL_SMTP_PASS] = pass
+        /** Apaga as chaves legadas (inclusive a senha SMTP em texto puro). Idempotente e barata. */
+        suspend fun purgeLegacyKeys() {
+            dataStore.edit { prefs -> Keys.LEGACY.forEach { prefs.remove(it) } }
         }
-
-        suspend fun setWhatsAppConfig(
-            enabled: Boolean,
-            number: String,
-        ) = dataStore.edit {
-            it[Keys.WHATSAPP_ENABLED] = enabled
-            it[Keys.WHATSAPP_NUMBER] = number
-        }
-
-        suspend fun setPushEnabled(enabled: Boolean) {
-            dataStore.edit { it[Keys.PUSH_ENABLED] = enabled }
-        }
-
-        suspend fun setCheckIntervalHours(hours: Int) = dataStore.edit { it[Keys.CHECK_INTERVAL_HOURS] = hours }
 
         fun getSchedule(): Flow<NotificationSchedule> = dataStore.data.map { prefs ->
             NotificationSchedule(
@@ -100,7 +61,9 @@ class NotificationConfigDataStore
                 mode =
                     NotificationMode.entries.find { it.name == prefs[Keys.NOTIF_MODE] }
                         ?: NotificationMode.DAILY,
-                weekday = prefs[Keys.NOTIF_WEEKDAY]?.let { DayOfWeek.of(it) } ?: DayOfWeek.MONDAY,
+                weekday = prefs[Keys.NOTIF_WEEKDAY]
+                    ?.let { runCatching { DayOfWeek.of(it) }.getOrDefault(DayOfWeek.MONDAY) }
+                    ?: DayOfWeek.MONDAY,
             )
         }
 

@@ -8,6 +8,12 @@ object SteamChartsMapper {
 
     fun List<List<Double>>.toPeak30d(): Int? = peakOfLast(HOURS_IN_30D)
 
+    fun List<List<Double>>.toPeakAllTime(): Int? {
+        if (isEmpty()) return null
+        val max = mapNotNull { it.getOrNull(1) }.maxOrNull() ?: return null
+        return max.toInt().takeIf { it > 0 }
+    }
+
     private fun List<List<Double>>.peakOfLast(window: Int): Int? {
         if (isEmpty()) return null
         val tail = if (size > window) takeLast(window) else this

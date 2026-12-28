@@ -383,7 +383,7 @@ gh release create v1.9.0 \
 
 | Escopo | Quando usar |
 |---|---|
-| `home`, `search`, `deals`, `detail`, `wishlist`, `collection`, `stores`, `mylist`, `freegames`, `settings` | Mudança em um feature module específico |
+| `home`, `search`, `deals`, `detail`, `mylist`, `freegames`, `settings` | Mudança em um feature module específico |
 | `network` | Retrofit services, interceptors, DTOs |
 | `data` | Room, DataStore, repositórios |
 | `domain` | Modelos, interfaces de repo |

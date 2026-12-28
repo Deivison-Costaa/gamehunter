@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,9 +39,11 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.dealhunter.app.core.domain.model.Deal
+import com.dealhunter.app.core.network.error.toUserMessage
 import com.dealhunter.app.core.ui.components.ApiKeyLockedState
 import com.dealhunter.app.core.ui.components.ErrorState
 import com.dealhunter.app.core.ui.components.GameCard
+import com.dealhunter.app.core.ui.components.GameCardSkeleton
 import com.dealhunter.app.core.ui.components.ViewMode
 import com.dealhunter.app.core.ui.components.ViewToggleFab
 import com.dealhunter.app.feature.deals.presentation.components.FilterBottomSheet
@@ -49,10 +53,11 @@ import com.dealhunter.app.feature.deals.presentation.components.FilterBottomShee
 fun DealsScreen(
     modifier: Modifier = Modifier,
     onGameClick: (String) -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     viewModel: DealsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val deals = uiState.deals.collectAsLazyPagingItems()
+    val deals = viewModel.deals.collectAsLazyPagingItems()
 
     if (uiState.showFilterSheet) {
         FilterBottomSheet(
@@ -60,6 +65,7 @@ fun DealsScreen(
             availableStores = uiState.availableStores,
             onApply = viewModel::onFilterChanged,
             onDismiss = viewModel::onHideFilterSheet,
+            keyshopEnabled = uiState.keyshopEnabled,
         )
     }
 
@@ -90,7 +96,7 @@ fun DealsScreen(
         if (!uiState.isItadConfigured) {
             ApiKeyLockedState(
                 apiName = "ITAD",
-                onConfigureClick = {},
+                onConfigureClick = onNavigateToSettings,
                 modifier = modifier.fillMaxSize().padding(paddingValues),
             )
             return@Scaffold
@@ -103,12 +109,28 @@ fun DealsScreen(
         ) {
             when {
                 deals.loadState.refresh is LoadState.Loading && deals.itemCount == 0 ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                    if (uiState.viewMode == ViewMode.GRID) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            contentPadding = PaddingValues(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(6) { GameCardSkeleton(modifier = Modifier.fillMaxWidth()) }
+                        }
+                    } else {
+                        LazyColumn(
+                            contentPadding = PaddingValues(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(5) { GameCardSkeleton(modifier = Modifier.fillMaxWidth()) }
+                        }
                     }
                 deals.loadState.refresh is LoadState.Error ->
                     ErrorState(
-                        message = (deals.loadState.refresh as LoadState.Error).error.message ?: "Erro",
+                        message = (deals.loadState.refresh as LoadState.Error).error.toUserMessage(),
                         onRetry = { deals.retry() },
                         modifier = Modifier.align(Alignment.Center),
                     )

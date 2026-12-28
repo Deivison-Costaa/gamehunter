@@ -6,15 +6,26 @@ import com.dealhunter.app.core.data.database.dao.GameDao
 import com.dealhunter.app.core.data.database.entity.GameEntity
 import com.dealhunter.app.core.data.datastore.ApiKeyDataStore
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.data.util.isInCurrency
+import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.Deal
+import com.dealhunter.app.core.domain.pricing.ItadFlag
+import com.dealhunter.app.core.domain.pricing.KeyshopStore
+import com.dealhunter.app.core.domain.pricing.isFreeOffer
+import com.dealhunter.app.core.domain.pricing.withHistoryLow
+import com.dealhunter.app.core.domain.pricing.withKeyshopOffer
 import com.dealhunter.app.core.domain.repository.DealsFilter
+import com.dealhunter.app.core.domain.util.suspendRunCatching
 import com.dealhunter.app.core.network.service.GgDealsApiService
 import com.dealhunter.app.core.network.service.ItadApiService
+import com.dealhunter.app.core.network.util.parseIsoInstantMillis
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * PagingSource that uses ITAD's most-popular endpoint cross-referenced
@@ -33,17 +44,55 @@ class PopularDealsPagingSource(
         private const val POPULAR_BATCH = 50
         private const val PRICES_CHUNK = 50
         private const val MAX_COVER_ENRICHMENTS = 5
+
+        // Lotes consecutivos de 50 populares sem nenhum deal válido antes de encerrar.
+        // Com filtro de loja ou desconto alto, os primeiros lotes podem vir vazios.
+        private const val MAX_EMPTY_BATCHES = 8
+
+        // Chave: página | (lotes vazios seguidos << 20), como no DealsPagingSource.
+        private fun encodeKey(
+            page: Int,
+            emptyCount: Int,
+        ) = page or (emptyCount shl 20)
+
+        private fun decodePage(key: Int) = key and 0xFFFFF
+
+        private fun decodeEmptyCount(key: Int) = (key ushr 20) and 0xF
+    }
+
+    // Uma instância de PagingSource vale por uma geração da lista (o Pager cria outra a cada
+    // refresh), então este conjunto zera sozinho. Evita chave duplicada no LazyColumn quando a
+    // ITAD repete um jogo na virada de página.
+    private val seenIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    private var prefsLoaded = false
+    private var cachedKeyshopEnabled = true
+    private var cachedIgnoredIds: Set<String> = emptySet()
+    private var cachedGgDealsKey: String? = null
+
+    private suspend fun ensurePrefsLoaded() {
+        if (prefsLoaded) return
+        cachedKeyshopEnabled = suspendRunCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
+        cachedIgnoredIds = suspendRunCatching { userPreferencesDataStore?.getIgnoredKeyshopGameIds()?.first() }.getOrNull() ?: emptySet()
+        cachedGgDealsKey = suspendRunCatching { apiKeyDataStore?.getGgDealsKey()?.first() }.getOrNull()
+        prefsLoaded = true
     }
 
     override fun getRefreshKey(state: PagingState<Int, Deal>): Int? = state.anchorPosition?.let { anchor ->
-        state.closestPageToPosition(anchor)?.prevKey?.plus(1)
-            ?: state.closestPageToPosition(anchor)?.nextKey?.minus(1)
+        val pagina = state.closestPageToPosition(anchor)
+        val atual =
+            pagina?.prevKey?.let { decodePage(it) + 1 }
+                ?: pagina?.nextKey?.let { (decodePage(it) - 1).coerceAtLeast(0) }
+        atual?.let { encodeKey(it, 0) }
     }
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Deal> {
-        val page = params.key ?: 0
+        val key = params.key ?: 0
+        val page = decodePage(key)
+        val emptyCount = decodeEmptyCount(key)
         val popularOffset = page * POPULAR_BATCH
         return try {
+            ensurePrefsLoaded()
             val popular =
                 itadApiService.getMostPopular(
                     offset = popularOffset,
@@ -71,8 +120,10 @@ class PopularDealsPagingSource(
 
             val maxPrice = filter.maxPrice
             val minPrice = filter.minPrice
-            val keyshopOnly = filter.storeIds.singleOrNull() == "keyshop"
-            val nonKeyshopStoreIds = filter.storeIds.filter { it != "keyshop" }
+            val keyshopOnly = filter.storeIds.singleOrNull() == KeyshopStore.ID
+            val nonKeyshopStoreIds = filter.storeIds.filter { it != KeyshopStore.ID }
+
+            val keyshopAllowedByFilter = filter.storeIds.isEmpty() || KeyshopStore.ID in filter.storeIds
 
             val deals =
                 pricesWithDeals
@@ -81,8 +132,11 @@ class PopularDealsPagingSource(
                         val bestDeal =
                             priceDto.deals
                                 .filter { d ->
-                                    !d.shop.name.contains("Epic", ignoreCase = true) &&
-                                        (d.drm.isEmpty() || d.drm.any { it.name.contains("Steam", ignoreCase = true) })
+                                    isShopAllowed(
+                                        shopName = d.shop.name,
+                                        drmName = d.drm.joinToString(", ") { it.name },
+                                        disabledStores = filter.disabledStores,
+                                    )
                                 }.minByOrNull { it.price.amount }
                                 ?: return@mapNotNull null
                         Deal(
@@ -96,10 +150,10 @@ class PopularDealsPagingSource(
                             storeName = bestDeal.shop.name,
                             storeId = bestDeal.shop.id.toString(),
                             dealUrl = bestDeal.url,
-                            isAllTimeLow = bestDeal.flag == "H",
-                            isFree = bestDeal.price.amount == 0.0,
-                            isHotDeal = bestDeal.flag == "N",
-                            lastChange = parseTimestamp(bestDeal.timestamp),
+                            isAllTimeLow = bestDeal.flag == ItadFlag.HISTORICAL_LOW,
+                            isFree = isFreeOffer(bestDeal.price.amount, bestDeal.cut),
+                            isHotDeal = bestDeal.flag == ItadFlag.NEW_HISTORICAL_LOW,
+                            lastChange = parseIsoInstantMillis(bestDeal.timestamp),
                             currency = bestDeal.price.currency,
                             rank = rankMap[priceDto.id] ?: Int.MAX_VALUE,
                             voucher = bestDeal.voucher?.takeIf { it.isNotBlank() },
@@ -108,7 +162,7 @@ class PopularDealsPagingSource(
                         val meetsDiscount = deal.savings >= filter.minDiscount
                         val meetsMaxPrice = maxPrice == null || deal.salePrice <= maxPrice
                         val meetsMinPrice = minPrice == null || deal.salePrice >= minPrice
-                        // "keyshop" não é um storeId do ITAD — quando for o único filtro, deixa tudo passar
+                        // KeyshopStore.ID não é um storeId do ITAD — quando for o único filtro, deixa tudo passar
                         // para depois filtrar pelos deals que tiverem preço keyshop
                         val meetsStore =
                             filter.storeIds.isEmpty() ||
@@ -117,14 +171,11 @@ class PopularDealsPagingSource(
                         meetsDiscount && meetsMaxPrice && meetsMinPrice && meetsStore
                     }.sortedBy { it.rank }
 
-            // Enrich with covers: DB cache first, then limited API calls
+            // Enrich with covers: batch DB query first, then limited API calls
             val cachedCovers = mutableMapOf<String, String>()
-            for (deal in deals) {
-                val cached = gameDao.getById(deal.id)
-                if (!cached?.coverUrl.isNullOrBlank()) {
-                    cachedCovers[deal.id] = cached!!.coverUrl!!
-                }
-            }
+            suspendRunCatching { gameDao.getByIds(deals.map { it.id }) }
+                .getOrElse { emptyList() }
+                .forEach { entity -> entity.coverUrl?.takeIf { it.isNotBlank() }?.let { cachedCovers[entity.id] = it } }
             val toFetch = deals.filter { it.id !in cachedCovers }.take(MAX_COVER_ENRICHMENTS)
             if (toFetch.isNotEmpty()) {
                 coroutineScope {
@@ -150,12 +201,12 @@ class PopularDealsPagingSource(
                                                 title = deal.title,
                                                 coverUrl = coverUrl,
                                                 steamAppId = info.appid,
-                                                cachedAt = System.currentTimeMillis(),
+                                                cachedAt = 0L,
                                             ),
                                         )
                                     } else {
                                         val appId = info.appid
-                                        if (appId != null) runCatching { gameDao.updateSteamAppIdIfMissing(deal.id, appId) }
+                                        if (appId != null) suspendRunCatching { gameDao.updateSteamAppIdIfMissing(deal.id, appId) }
                                     }
                                 } catch (_: Exception) {
                                     // skip
@@ -169,50 +220,84 @@ class PopularDealsPagingSource(
                     val cover = cachedCovers[deal.id]
                     if (cover != null) deal.copy(coverUrl = cover) else deal
                 }
-            var enriched = enrichWithVoucherAtl(enrichWithKeyshop(withCovers))
-            if (keyshopOnly) enriched = enriched.filter { it.storeName == "Keyshop" }
+            var enriched = enrichWithVoucherAtl(enrichWithKeyshop(withCovers, substituteStore = keyshopAllowedByFilter))
+            if (keyshopOnly) enriched = enriched.filter { it.storeName == KeyshopStore.LABEL }
+
+            val novos = enriched.filter { seenIds.add(it.id) }
+            val newEmptyCount = if (novos.isEmpty()) emptyCount + 1 else 0
+
+            val acabou = popular.size < POPULAR_BATCH || newEmptyCount >= MAX_EMPTY_BATCHES
 
             LoadResult.Page(
-                data = enriched,
-                prevKey = if (page == 0) null else page - 1,
-                nextKey = if (popular.size < POPULAR_BATCH || enriched.isEmpty()) null else page + 1,
+                data = novos,
+                prevKey = if (page == 0) null else encodeKey(page - 1, 0),
+                nextKey = if (acabou) null else encodeKey(page + 1, newEmptyCount),
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "PopularDealsPagingSource error at page=$page")
             LoadResult.Error(e)
         }
     }
 
-    private suspend fun enrichWithKeyshop(deals: List<Deal>): List<Deal> {
-        val keyshopEnabled = runCatching { userPreferencesDataStore?.getKeyshopEnabled()?.first() }.getOrNull() ?: true
-        if (!keyshopEnabled) return deals
+    private suspend fun enrichWithKeyshop(
+        deals: List<Deal>,
+        substituteStore: Boolean = true,
+    ): List<Deal> {
+        if (!cachedKeyshopEnabled) return deals
 
         val ggService = ggDealsApiService ?: return deals
-        val key = apiKeyDataStore?.getGgDealsKey()?.first()
+        val key = cachedGgDealsKey
         if (key.isNullOrBlank()) return deals
 
-        val ignoredIds = runCatching { userPreferencesDataStore?.getIgnoredKeyshopGameIds()?.first() }.getOrNull() ?: emptySet()
+        val ignoredIds = cachedIgnoredIds
+
+        // Batch Room query instead of N sequential getById calls
+        val nonIgnoredDealIds = deals.filter { it.id !in ignoredIds }.map { it.id }
+        val cachedGames = if (nonIgnoredDealIds.isEmpty()) {
+            emptyMap()
+        } else {
+            suspendRunCatching { gameDao.getByIds(nonIgnoredDealIds).associateBy { it.id } }.getOrElse { emptyMap() }
+        }
 
         val steamAppIdToDealId = mutableMapOf<Int, String>()
         val missingFromRoom = mutableListOf<String>()
         for (deal in deals) {
             if (deal.id in ignoredIds) continue
-            val steamAppId = runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId
+            val steamAppId = cachedGames[deal.id]?.steamAppId
             if (steamAppId != null) {
                 steamAppIdToDealId[steamAppId] = deal.id
             } else {
                 missingFromRoom.add(deal.id)
             }
         }
-        for (dealId in missingFromRoom.take(10)) {
-            val appId = runCatching { itadApiService.getGameInfo(dealId).appid }.getOrNull() ?: continue
-            steamAppIdToDealId[appId] = dealId
-            runCatching { gameDao.updateSteamAppIdIfMissing(dealId, appId) }
+
+        // Parallel steamAppId fetches for games not cached in Room (cap at 10)
+        if (missingFromRoom.isNotEmpty()) {
+            val fetched = coroutineScope {
+                missingFromRoom
+                    .take(10)
+                    .map { dealId ->
+                        async {
+                            val appId = suspendRunCatching { itadApiService.getGameInfo(dealId).appid }.getOrNull()
+                            if (appId != null) {
+                                suspendRunCatching { gameDao.updateSteamAppIdIfMissing(dealId, appId) }
+                                appId to dealId
+                            } else {
+                                null
+                            }
+                        }
+                    }.awaitAll()
+                    .filterNotNull()
+            }
+            fetched.forEach { (appId, dealId) -> steamAppIdToDealId[appId] = dealId }
         }
+
         if (steamAppIdToDealId.isEmpty()) return deals
 
         val keyshopData =
-            runCatching {
+            suspendRunCatching {
                 ggService.getPricesBySteamAppId(ids = steamAppIdToDealId.keys.joinToString(","), region = "br").data
             }.getOrElse { return deals }
 
@@ -220,22 +305,18 @@ class PopularDealsPagingSource(
             if (deal.id in ignoredIds) return@map deal
             val steamAppId =
                 steamAppIdToDealId.entries.firstOrNull { it.value == deal.id }?.key
-                    ?: runCatching { gameDao.getById(deal.id) }.getOrNull()?.steamAppId
+                    ?: cachedGames[deal.id]?.steamAppId
                     ?: return@map deal
+            // A GG.deals responde em USD quando não há mercado keyshop no Brasil, mesmo com region=br.
+            // Comparar esse valor com o preço em reais troca a loja oficial por um "Keyshop" falso.
             val keyshopPrice =
-                keyshopData[steamAppId.toString()]?.prices?.currentKeyshops?.toDoubleOrNull()
+                keyshopData[steamAppId.toString()]
+                    ?.prices
+                    ?.takeIf { it.currency.isInCurrency(deal.currency) }
+                    ?.currentKeyshops
+                    ?.toDoubleOrNull()
                     ?: return@map deal
-            if (keyshopPrice < deal.salePrice) {
-                val newSavings =
-                    if (deal.normalPrice > 0) {
-                        ((1.0 - keyshopPrice / deal.normalPrice) * 100).toInt().coerceIn(0, 100)
-                    } else {
-                        deal.savings
-                    }
-                deal.copy(salePrice = keyshopPrice, storeName = "Keyshop", savings = newSavings, isAllTimeLow = false, isHotDeal = false)
-            } else {
-                deal
-            }
+            if (substituteStore) deal.withKeyshopOffer(keyshopPrice) else deal
         }
     }
 
@@ -254,27 +335,11 @@ class PopularDealsPagingSource(
             }
         return deals.map { deal ->
             val low = historyLows[deal.gameId] ?: return@map deal
-            val lowPrice = low.price.amount
-            if (deal.salePrice <= lowPrice && !deal.isAllTimeLow && !deal.isHotDeal) {
-                if (deal.salePrice < lowPrice) {
-                    deal.copy(isHotDeal = true)
-                } else {
-                    deal.copy(isAllTimeLow = true)
-                }
-            } else {
-                deal
-            }
-        }
-    }
-
-    private fun parseTimestamp(timestamp: String?): Long {
-        if (timestamp == null) return 0L
-        return try {
-            java.time.Instant
-                .parse(timestamp)
-                .toEpochMilli()
-        } catch (_: Exception) {
-            0L
+            // Só compara aritmética se ambos os preços estão na mesma moeda — evita marcar
+            // tags HOT/ATL falsas quando a ITAD retorna deal em USD/EUR (ex: Humble sem
+            // cobertura BRL para alguns jogos) sendo comparado com historylow em BRL.
+            if (!low.price.currency.isInCurrency(deal.currency)) return@map deal
+            deal.withHistoryLow(low.price.amount)
         }
     }
 }

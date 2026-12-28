@@ -5,6 +5,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class IgdbCoverDto(
-    val id: Int,
+    val id: Int = 0,
     @SerialName("image_id") val imageId: String? = null,
 )

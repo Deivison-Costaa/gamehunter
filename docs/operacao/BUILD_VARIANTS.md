@@ -118,9 +118,6 @@ GameHunter/
     ├── my-list/
     ├── free-games/
     ├── settings/
-    ├── wishlist/
-    ├── collection/
-    ├── stores/
     └── media-viewer/
 ```
 
@@ -166,7 +163,6 @@ implementation(libs.nova.lib)
 | kotlinx.serialization | `-keepclassmembers class * { *** Companion; }` | Serializers em companions |
 | Room | `-keep class * extends androidx.room.RoomDatabase` | Generated DAOs |
 | Media3 / ExoPlayer | `-keep class androidx.media3.** { *; }` | Renderers carregados via reflexão |
-| JavaMail | `-keep class com.sun.mail.** { *; }` | Providers SMTP |
 | Coil 3 | `-keep class coil3.** { *; }` | Fetchers via SPI |
 | Process Phoenix | `-keep class com.jakewharton.processphoenix.** { *; }` | Restart do app |
 

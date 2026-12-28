@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_title">Backup dos seus dados</string>
+    <string name="backup_description">Salva a Minha Lista, as notas e os alertas de preço num arquivo e restaura depois, inclusive em outro aparelho. Chaves de API não entram no arquivo. Importar só adiciona: nada que já está no app é apagado.</string>
+    <string name="backup_export">Exportar</string>
+    <string name="backup_import">Importar</string>
+    <string name="backup_exported">Backup salvo.</string>
+    <string name="backup_export_failed">Não foi possível salvar o arquivo.</string>
+    <string name="backup_import_failed">Não foi possível ler o arquivo.</string>
+    <string name="backup_import_too_big">O arquivo é grande demais para ser um backup do GameHunter.</string>
+    <string name="backup_imported">Importado: %1$d jogos novos (%2$d já estavam na lista) e %3$d alertas.</string>
+</resources>

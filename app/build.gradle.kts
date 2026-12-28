@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +7,20 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
 }
+
+// Reads keystore credentials from local.properties (gitignored).
+// Required keys: keystore.file, keystore.password, keystore.alias, keystore.keyPassword
+// See local.properties.example for the expected format.
+val localProps = Properties().apply {
+    rootProject
+        .file("local.properties")
+        .takeIf { it.exists() }
+        ?.inputStream()
+        ?.use(::load)
+}
+val keystoreFilePath = localProps.getProperty("keystore.file")
+val keystoreFile = keystoreFilePath?.let { file(it) }
+val hasKeystore = keystoreFile?.exists() == true
 
 android {
     namespace = "com.dealhunter.app"
@@ -14,16 +30,34 @@ android {
         applicationId = "com.dealhunter.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.18.0"
+        versionCode = 47
+        versionName = "1.25.22"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Package dos atalhos estáticos (shortcuts.xml não aceita ${applicationId}); o debug sobrescreve.
+        resValue("string", "shortcut_target_package", "com.dealhunter.app")
+    }
+
+    if (hasKeystore) {
+        signingConfigs {
+            create("app") {
+                storeFile = keystoreFile
+                storePassword = localProps.getProperty("keystore.password") ?: ""
+                keyAlias = localProps.getProperty("keystore.alias") ?: ""
+                keyPassword = localProps.getProperty("keystore.keyPassword") ?: ""
+            }
+        }
     }
 
     buildTypes {
         debug {
             isDebuggable = true
+            // O debug usa a chave debug padrão do Android de cada máquina e outro package
+            // (com.dealhunter.app.debug): assim a chave de release nunca assina um APK
+            // depurável e os dois builds convivem no mesmo aparelho, com dados separados.
             applicationIdSuffix = ".debug"
+            resValue("string", "shortcut_target_package", "com.dealhunter.app.debug")
         }
         release {
             isMinifyEnabled = true
@@ -32,6 +66,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            if (hasKeystore) signingConfig = signingConfigs.getByName("app")
         }
     }
 
@@ -71,6 +106,7 @@ dependencies {
 
     // Core AndroidX
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
@@ -105,9 +141,6 @@ dependencies {
     implementation(project(":feature:search"))
     implementation(project(":feature:deals"))
     implementation(project(":feature:game-detail"))
-    implementation(project(":feature:stores"))
-    implementation(project(":feature:wishlist"))
-    implementation(project(":feature:collection"))
     implementation(project(":feature:my-list"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:free-games"))
@@ -116,6 +149,8 @@ dependencies {
 
     // Logging
     implementation(libs.timber)
+    implementation(libs.okhttp)
+    implementation(libs.coil.network.okhttp)
 
     // Process restart
     implementation(libs.process.phoenix)

@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dealhunter.app.core.domain.model.TwitchStreamsSummary
+import com.dealhunter.app.core.ui.util.openWebUri
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -72,7 +73,7 @@ fun TwitchStreamsSection(summary: TwitchStreamsSummary) {
                 )
             }
             OutlinedButton(
-                onClick = { runCatching { uriHandler.openUri(directoryUrl) } },
+                onClick = { uriHandler.openWebUri(directoryUrl) },
             ) {
                 Text("Ver no Twitch")
             }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rótulos de acessibilidade (TalkBack) do card da Minha Lista. -->
+    <string name="a11y_open_game">Abrir detalhes do jogo</string>
+    <string name="a11y_configure_alert">Configurar alerta de preço</string>
+    <string name="a11y_matching_alert">Promoção no seu alerta. Editar alerta de preço</string>
+</resources>

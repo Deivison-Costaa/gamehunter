@@ -1,7 +1,7 @@
 # Build e Deploy — GameHunter
 
 **Última atualização:** 27/04/2026  
-**Responsável:** Deivison Costa
+**Responsáveis:** Giancarlo Cavalcante e Deivison Costa
 
 ---
 
@@ -200,7 +200,6 @@ Regras principais incluídas:
 | kotlinx.serialization | Serializers e companions preservados |
 | Room | Entidades e DAOs preservados |
 | Media3 / ExoPlayer | Classes de player preservadas |
-| JavaMail (android-mail) | Providers de mail preservados |
 | Firebase | Config do Firebase preservada |
 | WorkManager | Workers (CoroutineWorker, ListenableWorker) preservados |
 | Coil 3 | Image loaders e fetchers preservados |

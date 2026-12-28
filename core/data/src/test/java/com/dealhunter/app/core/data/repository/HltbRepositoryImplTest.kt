@@ -2,10 +2,12 @@ package com.dealhunter.app.core.data.repository
 
 import com.dealhunter.app.core.data.database.dao.HltbCacheDao
 import com.dealhunter.app.core.data.database.entity.HltbCacheEntity
+import com.dealhunter.app.core.domain.repository.HltbLookupResult
 import com.dealhunter.app.core.network.dto.hltb.HltbGameDto
 import com.dealhunter.app.core.network.dto.hltb.HltbInitDto
 import com.dealhunter.app.core.network.dto.hltb.HltbSearchResponseDto
 import com.dealhunter.app.core.network.service.HltbApiService
+import com.dealhunter.app.core.network.service.HltbEndpointResolver
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -13,9 +15,7 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -27,9 +27,16 @@ import retrofit2.Response
 class HltbRepositoryImplTest {
     private val service = mockk<HltbApiService>()
     private val dao = mockk<HltbCacheDao>()
-    private val repo = HltbRepositoryImpl(service, dao)
+    private val resolver = mockk<HltbEndpointResolver>()
+    private val repo = HltbRepositoryImpl(service, dao, resolver)
 
     private val fixedSession = HltbInitDto(token = "tok", hpKey = "ign_xx", hpVal = "vv")
+
+    init {
+        // O resolver retorna sempre um path fixo nos testes unitários
+        coEvery { resolver.resolve() } returns "api/s/"
+        coEvery { resolver.invalidate() } just Runs
+    }
 
     private fun gameDto(
         name: String,
@@ -47,7 +54,7 @@ class HltbRepositoryImplTest {
     )
 
     private fun http(code: Int): HttpException {
-        val body: ResponseBody = "boom".toResponseBody("text/plain".toMediaType())
+        val body = "boom".toResponseBody("text/plain".toMediaType())
         return HttpException(Response.error<Any>(code, body))
     }
 
@@ -70,15 +77,15 @@ class HltbRepositoryImplTest {
 
         assertEquals("Hades", result?.matchedName)
         assertEquals(23.4, result?.mainHours!!, 0.01)
-        coVerify(exactly = 0) { service.init(any()) }
-        coVerify(exactly = 0) { service.search(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { service.init(any(), any()) }
+        coVerify(exactly = 0) { service.search(any(), any(), any(), any(), any()) }
     }
 
     @Test
     fun `cache miss triggers init and search and writes cache`() = runTest {
         coEvery { dao.getByQuery("hades") } returns null
-        coEvery { service.init(any()) } returns fixedSession
-        coEvery { service.search("tok", "ign_xx", "vv", any()) } returns
+        coEvery { service.init(any(), any()) } returns fixedSession
+        coEvery { service.search(any(), "tok", "ign_xx", "vv", any()) } returns
             HltbSearchResponseDto(count = 1, data = listOf(gameDto("Hades")))
         val written = slot<HltbCacheEntity>()
         coEvery { dao.upsert(capture(written)) } just Runs
@@ -87,8 +94,8 @@ class HltbRepositoryImplTest {
 
         assertEquals("Hades", result?.matchedName)
         assertTrue("confidence should clear threshold", result!!.confidence >= 0.8f)
-        coVerify(exactly = 1) { service.init(any()) }
-        coVerify(exactly = 1) { service.search(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { service.init(any(), any()) }
+        coVerify(exactly = 1) { service.search(any(), any(), any(), any(), any()) }
         assertEquals("hades", written.captured.queryNorm)
         assertEquals("Hades", written.captured.matchedName)
     }
@@ -96,8 +103,8 @@ class HltbRepositoryImplTest {
     @Test
     fun `empty result returns null and does not cache`() = runTest {
         coEvery { dao.getByQuery("xyz") } returns null
-        coEvery { service.init(any()) } returns fixedSession
-        coEvery { service.search(any(), any(), any(), any()) } returns
+        coEvery { service.init(any(), any()) } returns fixedSession
+        coEvery { service.search(any(), any(), any(), any(), any()) } returns
             HltbSearchResponseDto(count = 0, data = emptyList())
 
         val result = repo.getTimes("xyz")
@@ -109,9 +116,8 @@ class HltbRepositoryImplTest {
     @Test
     fun `low similarity match returns null`() = runTest {
         coEvery { dao.getByQuery("hades") } returns null
-        coEvery { service.init(any()) } returns fixedSession
-        // Service responds with something semantically unrelated
-        coEvery { service.search(any(), any(), any(), any()) } returns
+        coEvery { service.init(any(), any()) } returns fixedSession
+        coEvery { service.search(any(), any(), any(), any(), any()) } returns
             HltbSearchResponseDto(
                 count = 1,
                 data = listOf(gameDto("CompletelyDifferentGame")),
@@ -126,8 +132,8 @@ class HltbRepositoryImplTest {
     @Test
     fun `match with no playtime data is rejected`() = runTest {
         coEvery { dao.getByQuery("ghost") } returns null
-        coEvery { service.init(any()) } returns fixedSession
-        coEvery { service.search(any(), any(), any(), any()) } returns
+        coEvery { service.init(any(), any()) } returns fixedSession
+        coEvery { service.search(any(), any(), any(), any(), any()) } returns
             HltbSearchResponseDto(
                 count = 1,
                 data = listOf(gameDto("Ghost", mainSec = 0).copy(compPlusSeconds = 0, comp100Seconds = 0)),
@@ -140,23 +146,45 @@ class HltbRepositoryImplTest {
     }
 
     @Test
-    fun `403 refreshes session and retries once`() = runTest {
+    fun `403 invalidates resolver and refreshes session then retries`() = runTest {
         coEvery { dao.getByQuery("hades") } returns null
-        coEvery { service.init(any()) } returnsMany
+        coEvery { service.init(any(), any()) } returnsMany
             listOf(
                 HltbInitDto("tok1", "k1", "v1"),
                 HltbInitDto("tok2", "k2", "v2"),
             )
-        coEvery { service.search("tok1", "k1", "v1", any()) } throws http(403)
-        coEvery { service.search("tok2", "k2", "v2", any<JsonObject>()) } returns
+        coEvery { service.search(any(), "tok1", "k1", "v1", any()) } throws http(403)
+        coEvery { service.search(any(), "tok2", "k2", "v2", any()) } returns
             HltbSearchResponseDto(count = 1, data = listOf(gameDto("Hades")))
         coEvery { dao.upsert(any()) } just Runs
 
         val result = repo.getTimes("Hades")
 
         assertEquals("Hades", result?.matchedName)
-        coVerify(exactly = 2) { service.init(any()) }
-        coVerify(exactly = 2) { service.search(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { service.init(any(), any()) }
+        coVerify(exactly = 2) { service.search(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { resolver.invalidate() }
+    }
+
+    @Test
+    fun `404 also invalidates resolver (endpoint rotated) and retries`() = runTest {
+        coEvery { dao.getByQuery("hades") } returns null
+        coEvery { service.init(any(), any()) } returnsMany
+            listOf(
+                HltbInitDto("tok1", "k1", "v1"),
+                HltbInitDto("tok2", "k2", "v2"),
+            )
+        coEvery { service.search(any(), "tok1", "k1", "v1", any()) } throws http(404)
+        coEvery { service.search(any(), "tok2", "k2", "v2", any()) } returns
+            HltbSearchResponseDto(count = 1, data = listOf(gameDto("Hades")))
+        coEvery { dao.upsert(any()) } just Runs
+
+        val result = repo.getTimes("Hades")
+
+        assertEquals("Hades", result?.matchedName)
+        coVerify(exactly = 2) { service.init(any(), any()) }
+        coVerify(exactly = 2) { service.search(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { resolver.invalidate() }
     }
 
     @Test
@@ -173,8 +201,8 @@ class HltbRepositoryImplTest {
                 fetchedAt = 0L, // ancient
             )
         coEvery { dao.getByQuery("hades") } returns stale
-        coEvery { service.init(any()) } returns fixedSession
-        coEvery { service.search(any(), any(), any(), any()) } throws RuntimeException("offline")
+        coEvery { service.init(any(), any()) } returns fixedSession
+        coEvery { service.search(any(), any(), any(), any(), any()) } throws RuntimeException("offline")
 
         val result = repo.getTimes("Hades")
 
@@ -183,17 +211,26 @@ class HltbRepositoryImplTest {
     }
 
     @Test
+    fun `network failure with no cache returns Error result`() = runTest {
+        coEvery { dao.getByQuery("hades") } returns null
+        coEvery { service.init(any(), any()) } returns fixedSession
+        coEvery { service.search(any(), any(), any(), any(), any()) } throws RuntimeException("offline")
+
+        val result = repo.getTimesResult("Hades")
+
+        assertTrue(result is HltbLookupResult.Error)
+    }
+
+    @Test
     fun `disambiguation prefers exact name over more popular alternative`() = runTest {
         coEvery { dao.getByQuery("hades ii") } returns null
-        coEvery { service.init(any()) } returns fixedSession
-        coEvery { service.search(any(), any(), any(), any()) } returns
+        coEvery { service.init(any(), any()) } returns fixedSession
+        coEvery { service.search(any(), any(), any(), any(), any()) } returns
             HltbSearchResponseDto(
                 count = 2,
                 data =
                     listOf(
-                        // Mais popular (vem primeiro)
                         gameDto("Hades", year = 2020),
-                        // Match exato pra query
                         gameDto("Hades II", year = 2025),
                     ),
             )

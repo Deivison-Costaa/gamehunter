@@ -18,7 +18,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private val Context.priceAlertDataStore: DataStore<Preferences>
-    by preferencesDataStore(name = "price_alert_config")
+    by preferencesDataStore(name = "price_alert_config", corruptionHandler = preferencesCorruptionHandler)
 
 @Singleton
 class PriceAlertPreferences
@@ -43,10 +43,12 @@ class PriceAlertPreferences
             val storeIdsJson = prefs[Keys.GLOBAL_STORE_IDS] ?: "[]"
             val createdAt = prefs[Keys.GLOBAL_CREATED_AT]?.toLongOrNull() ?: 0L
 
+            // valueOf lança IllegalArgumentException em valor inválido (corrupção/rollback de versão).
+            val alertType = runCatching { AlertType.valueOf(type) }.getOrNull() ?: return@map null
             val storeIds = parseStoreIds(storeIdsJson)
             PriceAlert(
                 gameId = "",
-                alertType = AlertType.valueOf(type),
+                alertType = alertType,
                 threshold = threshold,
                 storeIds = storeIds,
                 isEnabled = enabled,

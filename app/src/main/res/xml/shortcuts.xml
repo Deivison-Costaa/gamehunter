@@ -9,7 +9,9 @@
         android:shortcutLongLabel="@string/shortcut_search_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:data="dealHunter://search" />
+            android:data="dealHunter://search"
+            android:targetPackage="@string/shortcut_target_package"
+            android:targetClass="com.dealhunter.app.MainActivity" />
     </shortcut>
 
     <shortcut
@@ -20,7 +22,9 @@
         android:shortcutLongLabel="@string/shortcut_free_games_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:data="dealHunter://free-games" />
+            android:data="dealHunter://free-games"
+            android:targetPackage="@string/shortcut_target_package"
+            android:targetClass="com.dealhunter.app.MainActivity" />
     </shortcut>
 
     <shortcut
@@ -31,7 +35,9 @@
         android:shortcutLongLabel="@string/shortcut_my_list_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:data="dealHunter://my-list" />
+            android:data="dealHunter://my-list"
+            android:targetPackage="@string/shortcut_target_package"
+            android:targetClass="com.dealhunter.app.MainActivity" />
     </shortcut>
 
 </shortcuts>

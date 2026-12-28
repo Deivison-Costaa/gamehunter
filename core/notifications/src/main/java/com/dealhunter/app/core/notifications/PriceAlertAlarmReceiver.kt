@@ -4,8 +4,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.EntryPointAccessors
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import timber.log.Timber
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Receiver disparado pelo [AlarmManager] no horário exato configurado pelo usuário.
@@ -17,18 +21,25 @@ class PriceAlertAlarmReceiver : BroadcastReceiver() {
         intent: Intent,
     ) {
         Timber.d("PriceAlertAlarmReceiver: alarme disparado")
-        try {
-            val scheduler =
-                EntryPointAccessors
-                    .fromApplication(
-                        context.applicationContext,
-                        BootEntryPoint::class.java,
-                    ).priceAlertScheduler()
+        val pending = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val scheduler =
+                    EntryPointAccessors
+                        .fromApplication(
+                            context.applicationContext,
+                            BootEntryPoint::class.java,
+                        ).priceAlertScheduler()
 
-            scheduler.enqueueWorker()
-            runBlocking { scheduler.schedule() }
-        } catch (e: Exception) {
-            Timber.e(e, "PriceAlertAlarmReceiver falhou")
+                scheduler.enqueueWorker()
+                scheduler.schedule()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "PriceAlertAlarmReceiver falhou")
+            } finally {
+                pending.finish()
+            }
         }
     }
 }

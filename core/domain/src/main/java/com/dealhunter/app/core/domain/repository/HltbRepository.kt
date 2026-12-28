@@ -2,12 +2,20 @@ package com.dealhunter.app.core.domain.repository
 
 import com.dealhunter.app.core.domain.model.HltbTimes
 
+sealed interface HltbLookupResult {
+    data class Found(
+        val times: HltbTimes,
+    ) : HltbLookupResult
+
+    data object NoMatch : HltbLookupResult
+
+    data object Error : HltbLookupResult
+}
+
 interface HltbRepository {
-    /**
-     * Returns playtime estimates for [query] (typically a game title) or `null`
-     * when HLTB has no usable data, the network call fails, the response cannot
-     * be matched with sufficient confidence, or any other error occurs. Callers
-     * should hide HLTB UI for `null` rather than surface an error.
-     */
+    /** Compat: retorna os dados ou `null` (NoMatch e Error viram null). */
     suspend fun getTimes(query: String): HltbTimes?
+
+    /** Versão detalhada que distingue dado encontrado, sem match e falha de rede. */
+    suspend fun getTimesResult(query: String): HltbLookupResult
 }

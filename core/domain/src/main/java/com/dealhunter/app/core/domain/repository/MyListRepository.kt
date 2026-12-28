@@ -28,6 +28,15 @@ interface MyListRepository {
         atl: AllTimeLow?,
     )
 
+    /** Grava os preços de vários jogos numa só transação (uma única notificação à lista). */
+    suspend fun savePriceSnapshots(snapshots: Map<String, List<Price>>)
+
+    /** Grava o menor preço histórico de vários jogos numa só transação. */
+    suspend fun saveAllTimeLows(lows: Map<String, AllTimeLow?>)
+
+    /** Atualiza o preço keyshop de vários jogos numa só transação; `null` limpa o preço. */
+    suspend fun updateKeyshopPrices(updates: Map<String, Pair<Double, String>?>)
+
     suspend fun saveCoverPath(
         gameId: String,
         path: String?,

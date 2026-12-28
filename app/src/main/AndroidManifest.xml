@@ -15,14 +15,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Concedida em instalação (Android 13+); dispensa permissão runtime em Android 14+. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Media storage (scoped storage API 29+) -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
 
     <application
         android:name=".DealHunterApp"
@@ -40,8 +40,9 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.DealHunter"
-            android:windowSoftInputMode="adjustResize">
+            android:theme="@style/Theme.DealHunter.Splash"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize">
 
             <!-- Launcher intent -->
             <intent-filter>
@@ -49,60 +50,86 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Deep links: o esquema vale com D maiúsculo (histórico) e minúsculo (o que links e navegadores enviam) -->
             <!-- Deep links: game detail -->
-            <intent-filter android:autoVerify="true">
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="game" />
+                <data android:scheme="dealhunter" android:host="game" />
             </intent-filter>
 
             <!-- Deep links: deals -->
-            <intent-filter android:autoVerify="true">
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="deals" />
+                <data android:scheme="dealhunter" android:host="deals" />
             </intent-filter>
 
             <!-- Deep links: my-list -->
-            <intent-filter android:autoVerify="true">
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="my-list" />
+                <data android:scheme="dealhunter" android:host="my-list" />
             </intent-filter>
 
             <!-- Deep links: settings -->
-            <intent-filter android:autoVerify="true">
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="settings" />
+                <data android:scheme="dealhunter" android:host="settings" />
             </intent-filter>
 
             <!-- Deep links: free-games -->
-            <intent-filter android:autoVerify="true">
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="free-games" />
+                <data android:scheme="dealhunter" android:host="free-games" />
             </intent-filter>
 
             <!-- Deep links: price-alert -->
-            <intent-filter android:autoVerify="true">
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="price-alert" />
+                <data android:scheme="dealhunter" android:host="price-alert" />
             </intent-filter>
 
             <!-- Deep links: search (consumido pelos App Shortcuts) -->
-            <intent-filter android:autoVerify="true">
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dealHunter" android:host="search" />
+                <data android:scheme="dealhunter" android:host="search" />
+            </intent-filter>
+
+            <!-- Deep links: home -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dealHunter" android:host="home" />
+                <data android:scheme="dealhunter" android:host="home" />
+            </intent-filter>
+
+            <!-- Deep links: events -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dealHunter" android:host="events" />
+                <data android:scheme="dealhunter" android:host="events" />
             </intent-filter>
 
             <!-- App Shortcuts (long-press no ícone do launcher) -->
@@ -111,24 +138,23 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Re-agenda o alarme após reboot do dispositivo -->
+        <!-- Re-agenda o alarme após reboot, mudança de fuso/hora ou atualização do app.
+             MY_PACKAGE_REPLACED é necessário porque o Android cancela todos os alarmes
+             do AlarmManager em cada update — sem ele, alertas param até o usuário abrir o app. -->
         <receiver
             android:name="com.dealhunter.app.core.notifications.BootReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 
         <!-- Receiver disparado pelo AlarmManager no horário exato -->
         <receiver
             android:name="com.dealhunter.app.core.notifications.PriceAlertAlarmReceiver"
-            android:exported="false" />
-
-        <!-- Foreground service que mantém o processo vivo para notificações -->
-        <service
-            android:name="com.dealhunter.app.core.notifications.PriceMonitorService"
-            android:foregroundServiceType="dataSync"
             android:exported="false" />
 
         <!-- Declara foregroundServiceType para o WorkManager (obrigatório no Android 14+ / API 34+) -->
@@ -146,6 +172,17 @@
                 android:name="androidx.work.WorkManagerInitializer"
                 android:value="androidx.startup"
                 tools:node="remove" />
+        </provider>
+
+        <!-- FileProvider para compartilhar o crash_log.txt via Intent.ACTION_SEND -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
         </provider>
 
     </application>

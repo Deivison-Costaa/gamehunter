@@ -2,12 +2,14 @@ package com.dealhunter.app.feature.gamedetail.presentation.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -108,6 +110,61 @@ private fun StatColumn(
 
 private fun formatHours(value: Double): String {
     val rounded = (value * 10).toInt() / 10.0
-    // "23h" preferable when value is roughly whole; "1.5h" when fractional matters.
     return if (rounded >= 10.0) "${rounded.toInt()}h" else "${"%.1f".format(rounded)}h"
+}
+
+@Composable
+fun HowLongToBeatSectionPlaceholder() {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f))
+                .padding(12.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .width(160.dp)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.20f)),
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            repeat(3) {
+                Box(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun HowLongToBeatErrorChip() {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.error.copy(alpha = 0.08f))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = "Tempo de jogo (HLTB) indisponível no momento",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error.copy(alpha = 0.75f),
+        )
+    }
 }

@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,9 +40,15 @@ import com.dealhunter.app.core.domain.model.AlertType
 import com.dealhunter.app.core.domain.model.KEYSHOP_STORE_ID
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.util.parseBrlAmount
 import java.time.Instant
+import java.util.Locale
 
 private val CyanAccent = Color(0xFF00E5C8)
+
+// Desconto mínimo do alerta: 0% avisaria de qualquer preço, então o slider começa em 5%.
+private const val MIN_DISCOUNT = 5f
+private const val DEFAULT_DISCOUNT = 50f
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -54,27 +61,33 @@ fun PriceAlertDialog(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var isEnabled by remember { mutableStateOf(currentAlert?.isEnabled ?: true) }
-    var alertType by remember { mutableStateOf(currentAlert?.alertType ?: AlertType.PERCENTAGE) }
+    // rememberSaveable: os campos do formulário sobrevivem à rotação de tela.
+    // A key inclui gameId para resetar corretamente ao abrir outro jogo sem fechar o dialog.
+    var isEnabled by rememberSaveable(gameId) { mutableStateOf(currentAlert?.isEnabled ?: true) }
+    var alertType by rememberSaveable(gameId) { mutableStateOf(currentAlert?.alertType?.name ?: AlertType.PERCENTAGE.name) }
+    val alertTypeEnum = remember(alertType) { AlertType.valueOf(alertType) }
     val initialDiscount =
         currentAlert
             ?.threshold
             ?.takeIf { currentAlert.alertType == AlertType.PERCENTAGE }
             ?.toFloat()
-            ?.coerceIn(0f, 100f) ?: 0f
-    var discountSlider by remember { mutableFloatStateOf(initialDiscount) }
-    var priceText by remember {
+            ?.coerceIn(MIN_DISCOUNT, 100f) ?: DEFAULT_DISCOUNT
+    var discountSlider by rememberSaveable(gameId) { mutableFloatStateOf(initialDiscount) }
+    var priceText by rememberSaveable(gameId) {
         mutableStateOf(
             currentAlert
                 ?.threshold
                 ?.takeIf { currentAlert.alertType == AlertType.MAX_PRICE }
-                ?.let { if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString() }
+                ?.let { if (it == it.toLong().toDouble()) it.toLong().toString() else "%.2f".format(Locale.US, it).replace('.', ',') }
                 ?: "",
         )
     }
-    var selectedStoreIds by remember {
-        mutableStateOf(currentAlert?.storeIds?.toSet() ?: emptySet<Int>())
+    // selectedStoreIds: List<Int> é serializável no Compose Saveable (primitivos).
+    // Convertemos para Set apenas nas comparações/operações internas.
+    var selectedStoreIdsList by rememberSaveable(gameId) {
+        mutableStateOf(currentAlert?.storeIds ?: emptyList<Int>())
     }
+    val selectedStoreIds = remember(selectedStoreIdsList) { selectedStoreIdsList.toSet() }
 
     val title =
         if (gameId == null) {
@@ -124,8 +137,8 @@ fun PriceAlertDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     RadioButton(
-                        selected = alertType == AlertType.PERCENTAGE,
-                        onClick = { alertType = AlertType.PERCENTAGE },
+                        selected = alertTypeEnum == AlertType.PERCENTAGE,
+                        onClick = { alertType = AlertType.PERCENTAGE.name },
                         colors = RadioButtonDefaults.colors(selectedColor = CyanAccent),
                     )
                     Text("Desconto mínimo (%)", color = MaterialTheme.colorScheme.onSurface)
@@ -135,15 +148,15 @@ fun PriceAlertDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     RadioButton(
-                        selected = alertType == AlertType.MAX_PRICE,
-                        onClick = { alertType = AlertType.MAX_PRICE },
+                        selected = alertTypeEnum == AlertType.MAX_PRICE,
+                        onClick = { alertType = AlertType.MAX_PRICE.name },
                         colors = RadioButtonDefaults.colors(selectedColor = CyanAccent),
                     )
                     Text("Preço máximo (R$)", color = MaterialTheme.colorScheme.onSurface)
                 }
 
                 // Valor
-                if (alertType == AlertType.PERCENTAGE) {
+                if (alertTypeEnum == AlertType.PERCENTAGE) {
                     Text(
                         "Desconto mínimo: ${discountSlider.toInt()}%",
                         style = MaterialTheme.typography.labelMedium,
@@ -152,8 +165,8 @@ fun PriceAlertDialog(
                     Slider(
                         value = discountSlider,
                         onValueChange = { discountSlider = (it / 5f).toInt() * 5f },
-                        valueRange = 0f..100f,
-                        steps = 19,
+                        valueRange = MIN_DISCOUNT..100f,
+                        steps = 18,
                         colors =
                             SliderDefaults.colors(
                                 thumbColor = CyanAccent,
@@ -164,8 +177,14 @@ fun PriceAlertDialog(
                 } else {
                     OutlinedTextField(
                         value = priceText,
-                        onValueChange = { priceText = it.filter { c -> c.isDigit() || c == '.' } },
+                        onValueChange = { priceText = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
                         label = { Text("Preço máximo (R$)") },
+                        isError = priceText.isNotBlank() && parseBrlAmount(priceText) == null,
+                        supportingText = {
+                            if (priceText.isNotBlank() && parseBrlAmount(priceText) == null) {
+                                Text("Informe um valor maior que zero, por exemplo 49,90")
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -188,11 +207,11 @@ fun PriceAlertDialog(
                     FilterChip(
                         selected = keyshopSelected,
                         onClick = {
-                            selectedStoreIds =
+                            selectedStoreIdsList =
                                 if (keyshopSelected) {
-                                    selectedStoreIds - KEYSHOP_STORE_ID
+                                    selectedStoreIdsList - KEYSHOP_STORE_ID
                                 } else {
-                                    selectedStoreIds + KEYSHOP_STORE_ID
+                                    selectedStoreIdsList + KEYSHOP_STORE_ID
                                 }
                         },
                         label = { Text("Keyshop", style = MaterialTheme.typography.labelSmall) },
@@ -208,11 +227,11 @@ fun PriceAlertDialog(
                         FilterChip(
                             selected = selected,
                             onClick = {
-                                selectedStoreIds =
+                                selectedStoreIdsList =
                                     if (selected) {
-                                        selectedStoreIds - storeIntId
+                                        selectedStoreIdsList - storeIntId
                                     } else {
-                                        selectedStoreIds + storeIntId
+                                        selectedStoreIdsList + storeIntId
                                     }
                             },
                             label = { Text(store.name, style = MaterialTheme.typography.labelSmall) },
@@ -240,16 +259,16 @@ fun PriceAlertDialog(
             TextButton(
                 onClick = {
                     val threshold =
-                        if (alertType == AlertType.PERCENTAGE) {
+                        if (alertTypeEnum == AlertType.PERCENTAGE) {
                             discountSlider.toDouble()
                         } else {
-                            priceText.toDoubleOrNull() ?: return@TextButton
+                            parseBrlAmount(priceText) ?: return@TextButton
                         }
                     val effectiveGameId = gameId ?: ""
                     onSave(
                         PriceAlert(
                             gameId = effectiveGameId,
-                            alertType = alertType,
+                            alertType = alertTypeEnum,
                             threshold = threshold,
                             storeIds = selectedStoreIds.toList(),
                             isEnabled = isEnabled,

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Declara recursos que devem ser mantidos pelo resource shrinker mesmo que não
+    sejam referenciados diretamente pelo código do módulo :app.
+
+    ic_notification é referenciado em :core:notifications (PriceAlertNotifier,
+    PriceAlertWorker) via R.drawable.ic_notification. O cross-module reference
+    pode não ser detectado pelo shrinker, resultando em Resources.NotFoundException
+    ao postar notificações em builds release.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notification" />

@@ -30,4 +30,7 @@ dependencies {
     implementation("androidx.compose.runtime:runtime:1.7.6")
     // javax.inject for @Inject in UseCases
     implementation("javax.inject:javax.inject:1")
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

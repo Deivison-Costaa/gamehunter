@@ -1,5 +1,8 @@
 package com.dealhunter.app.core.data.repository
 
+import com.dealhunter.app.core.data.database.dao.AllTimeLowUpdate
+import com.dealhunter.app.core.data.database.dao.KeyshopUpdate
+import com.dealhunter.app.core.data.database.dao.PriceUpdate
 import com.dealhunter.app.core.data.database.dao.SavedGameDao
 import com.dealhunter.app.core.data.database.entity.SavedGameEntity
 import com.dealhunter.app.core.domain.model.AllTimeLow
@@ -12,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.time.Clock
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,6 +27,7 @@ class MyListRepositoryImpl
     @Inject
     constructor(
         private val savedGameDao: SavedGameDao,
+        private val clock: Clock,
     ) : MyListRepository {
         override fun getSavedGames(): Flow<List<SavedGame>> = savedGameDao.getAll().map { entities -> entities.map { it.toDomain() } }
 
@@ -68,6 +73,23 @@ class MyListRepositoryImpl
             savedGameDao.updateAllTimeLow(gameId, serializeAllTimeLow(atl))
         }
 
+        override suspend fun savePriceSnapshots(snapshots: Map<String, List<Price>>) {
+            if (snapshots.isEmpty()) return
+            val now = clock.millis()
+            savedGameDao.updatePricesBatch(snapshots.map { (id, prices) -> PriceUpdate(id, serializePrices(prices), now) })
+        }
+
+        override suspend fun saveAllTimeLows(lows: Map<String, AllTimeLow?>) {
+            if (lows.isEmpty()) return
+            savedGameDao.updateAllTimeLowBatch(lows.map { (id, atl) -> AllTimeLowUpdate(id, serializeAllTimeLow(atl)) })
+        }
+
+        override suspend fun updateKeyshopPrices(updates: Map<String, Pair<Double, String>?>) {
+            if (updates.isEmpty()) return
+            val now = clock.millis()
+            savedGameDao.updateKeyshopBatch(updates.map { (id, p) -> KeyshopUpdate(id, p?.first, p?.second, now) })
+        }
+
         override suspend fun saveCoverPath(
             gameId: String,
             path: String?,
@@ -95,7 +117,7 @@ class MyListRepositoryImpl
             price: Double?,
             currency: String?,
         ) {
-            savedGameDao.updateKeyshopPrice(gameId, price, currency)
+            savedGameDao.updateKeyshopPrice(gameId, price, currency, clock.millis())
         }
 
         override suspend fun updateIgnoreKeyshop(
@@ -106,11 +128,11 @@ class MyListRepositoryImpl
         }
 
         override suspend fun deleteGame(gameId: String) {
-            savedGameDao.deleteByGameId(gameId)
+            savedGameDao.deleteGameAndAlert(gameId)
         }
 
         override suspend fun clearAll() {
-            savedGameDao.deleteAll()
+            savedGameDao.deleteAllGamesAndAlerts()
         }
 
         private fun SavedGameEntity.toDomain(): SavedGame = SavedGame(
@@ -213,6 +235,7 @@ class MyListRepositoryImpl
             tags = json.encodeToString(tags),
             keyshopPrice = keyshopPrice,
             keyshopCurrency = keyshopCurrency,
+            keyshopUpdatedAt = if (keyshopPrice != null) clock.millis() else 0L,
             ignoreKeyshopFromBestPrice = ignoreKeyshopFromBestPrice,
         )
     }

@@ -2,6 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
-    <ID>UnusedParameter:MediaViewerScreen.kt$onBackClick: () -&gt; Unit = {}</ID>
+    <ID>LongMethod:MediaViewerScreen.kt$@Composable fun MediaViewerScreen( modifier: Modifier = Modifier, onBackClick: () -&gt; Unit = {}, viewModel: MediaViewerViewModel = hiltViewModel(), )</ID>
   </CurrentIssues>
 </SmellBaseline>

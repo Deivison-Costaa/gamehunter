@@ -1,13 +1,24 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Regras de Auto Backup para API 30 e inferior.
+    Exclui:
+      - Chaves de API criptografadas (EncryptedSharedPreferences — dependem do AndroidKeyStore
+        do device e não são restauráveis em outro dispositivo).
+      - Banco de dados Room (dealhunter.db) — cache; pode ser reconstruído.
+      - DataStore de preferências — recriados com defaults.
+    Dados do usuário (jogos salvos, wishlists, alertas) ficam no Room que é excluído.
+    Recomendamos exportar listas de jogos via feature futura de sync.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <!-- Chaves de API criptografadas -->
+    <exclude domain="sharedpref" path="dealhunter_api_keys.xml" />
+    <exclude domain="sharedpref" path="dealhunter_api_keys_plain.xml" />
+
+    <!-- Banco de dados Room -->
+    <exclude domain="database" path="dealhunter.db" />
+    <exclude domain="database" path="dealhunter.db-shm" />
+    <exclude domain="database" path="dealhunter.db-wal" />
+
+    <!-- DataStore Preferences -->
+    <exclude domain="file" path="datastore" />
 </full-backup-content>

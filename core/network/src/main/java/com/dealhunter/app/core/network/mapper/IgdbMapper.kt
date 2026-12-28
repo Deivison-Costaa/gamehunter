@@ -27,10 +27,6 @@ object IgdbMapper {
             screenshots
                 .mapNotNull { it.imageId }
                 .map { "$IGDB_SCREENSHOT_BASE$it.jpg" },
-        trailerUrls =
-            videos
-                .mapNotNull { it.videoId }
-                .map { "https://www.youtube.com/watch?v=$it" },
         igdbId = id,
     )
 
@@ -42,12 +38,6 @@ object IgdbMapper {
                 dto.screenshots
                     .mapNotNull { it.imageId }
                     .map { "$IGDB_SCREENSHOT_BASE$it.jpg" }
-            },
-        trailerUrls =
-            trailerUrls.ifEmpty {
-                dto.videos
-                    .mapNotNull { it.videoId }
-                    .map { "https://www.youtube.com/watch?v=$it" }
             },
         description = description.ifBlank { dto.summary ?: "" },
     )

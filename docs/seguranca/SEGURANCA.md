@@ -2,8 +2,8 @@
 
 > Modelo de ameaças, controles aplicados e gaps conhecidos. Documento focado em **segurança técnica** (criptografia, ProGuard, comunicação). Para coleta e tratamento de dados pessoais ver [PRIVACIDADE.md](./PRIVACIDADE.md).
 
-**Versão coberta:** `v1.8.0`
-**Última atualização:** 27/04/2026
+**Versão coberta:** `v1.25.17`
+**Última atualização:** 23/12/2026 (revisão geral `docs/revisao/2026-12-17-geral`)
 
 ---
 
@@ -66,16 +66,22 @@ private val prefs = EncryptedSharedPreferences.create(
 ### 2. Recuperação de corrupção
 
 ```
-1. Tenta inicializar EncryptedSharedPreferences
-   ↓ falha (ex: arquivo corrompido após restore de backup)
-2. Deleta o arquivo .xml
-3. Recria EncryptedSharedPreferences
-   ↓ falha de novo (ex: Keystore reset por wipe)
-4. Fallback para SharedPreferences plain
-   ⚠️ Estado de emergência — chaves ficam sem criptografia
+1. Tenta abrir EncryptedSharedPreferences
+   ↓ falha
+2. Corrupção real (AEAD ilegível, keyset inválido, Keystore invalidado)?
+   → apaga o arquivo UMA vez e tenta de novo
+   Falha transitória (I/O, Keystore ocupado)?
+   → tenta de novo até 3 vezes, com espera, SEM apagar nada
+3. Ainda não abre?
+   → armazenamento só em memória: as chaves valem até fechar o app,
+     Configurações mostra um aviso, e NADA é gravado em texto puro
 ```
 
-> Em produção isto deveria registrar no Crashlytics e exibir um aviso ao usuário. Hoje não exibe.
+Chaves que versões antigas deixaram em `dealhunter_api_keys_plain.xml` são migradas para o armazenamento cifrado na primeira abertura bem-sucedida e o arquivo antigo é apagado (`SEG-004`).
+
+### Teste de chaves (`SEG-003`)
+
+"Testar" uma chave **não grava nada**: a chave candidata vai só na requisição de teste (cabeçalho interno `X-Credential-Override-*`, consumido e removido pelos interceptors; nunca vai para a rede). 401/403 = "inválida"; falha de rede ou 5xx = "não foi possível validar".
 
 ### 3. Backup do Android
 
@@ -83,10 +89,11 @@ private val prefs = EncryptedSharedPreferences.create(
 
 Configurações decidem o que vai (ou não) para o backup automático Google Drive:
 
-- ✅ **Permitido:** Room DB (lista, wishlist), DataStore preferences
-- ❌ **Excluído:** `dealhunter_api_keys.xml` (chaves) — devem ficar locais ao device
+- ❌ **Excluído:** `dealhunter_api_keys.xml` e `dealhunter_api_keys_plain.xml` (chaves de API)
+- ❌ **Excluído:** `dealhunter.db`, `dealhunter.db-shm`, `dealhunter.db-wal` (banco Room)
+- ❌ **Excluído:** `datastore/` (preferências do DataStore)
 
-> ⚠️ Verificar se a regra de exclusão está realmente declarada — auditar `backup_rules.xml`.
+> As chaves de API dependem do Android Keystore do device de origem — restaurar em outro device causaria crash de decriptografia. Por isso **nenhum dado é incluído no backup** nesta versão. (A revisão geral, passo 7.9, prevê exportar/importar em JSON e rever as exclusões do banco.)
 
 ---
 
@@ -113,7 +120,7 @@ Configurações decidem o que vai (ou não) para o backup automático Google Dri
 | **Certificate pinning** | ❌ | Não implementado — gap conhecido |
 | Cleartext traffic | ❌ | `android:usesCleartextTraffic` não declarado (default = false em targetSdk 28+) |
 | Network Security Config | ⚠️ | Não há `network_security_config.xml` customizado |
-| Logs de request/response em produção | ✅ | `HttpLoggingInterceptor.Level.BASIC` (sem body) — não vaza chaves |
+| Logs de request/response em produção | ✅ | `HttpLoggingInterceptor.Level.NONE` em release, `BASIC` em debug com `redactHeader` para `Authorization`/`Client-ID` |
 
 ### Recomendação (futura)
 
@@ -154,7 +161,6 @@ Adicionar `res/xml/network_security_config.xml`:
 | `MainActivity` | `true` | Launcher + deep links |
 | `BootReceiver` | `false` | Apenas system broadcast `BOOT_COMPLETED` |
 | `PriceAlertAlarmReceiver` | `false` | Apenas AlarmManager interno |
-| `PriceMonitorService` | `false` | Apenas próprio app |
 
 ### Permissões mínimas
 
@@ -163,14 +169,13 @@ Sem permissões "perigosas" desnecessárias. Lista completa:
 - `ACCESS_NETWORK_STATE` (verificar conexão)
 - `POST_NOTIFICATIONS` (Android 13+)
 - `VIBRATE` (notificações)
-- `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_DATA_SYNC`
+- `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_DATA_SYNC` (a verificação de alertas tenta rodar em primeiro plano; opcional)
 - `RECEIVE_BOOT_COMPLETED` (reagendar alarmes)
-- `SCHEDULE_EXACT_ALARM` (Android 12+)
+- `SCHEDULE_EXACT_ALARM` (Android 12) + `USE_EXACT_ALARM` (Android 13+ — concedida em instalação)
 - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (alertas confiáveis)
 - `WRITE_EXTERNAL_STORAGE` (apenas SDK ≤ 28, legado)
-- `READ_EXTERNAL_STORAGE` (apenas SDK ≤ 32, legado)
 
-> Não há `READ_CONTACTS`, `LOCATION`, `CAMERA`, `RECORD_AUDIO`, `READ_PHONE_STATE` etc. — escopo limpo.
+> `READ_EXTERNAL_STORAGE` foi removido (sem uso real no código). Não há `READ_CONTACTS`, `LOCATION`, `CAMERA`, `RECORD_AUDIO`, `READ_PHONE_STATE` etc. — escopo limpo.
 
 ---
 
@@ -180,11 +185,19 @@ Sem permissões "perigosas" desnecessárias. Lista completa:
 |---|---|---|
 | **Sem certificate pinning** | Média | Em redes hostis (cafés, captive portals) um MITM pode interceptar query params com chaves |
 | **`security-crypto` em alpha** | Baixa | Acompanhar release estável; tem fallbacks |
-| **Logs OkHttp em release** | Baixa | Está em `BASIC` (sem body) — apenas URL + status; URL pode vazar chave em query string. Considerar `NONE` em release. |
 | **`mapping.txt` não é preservado em CI** | Média | Sem isso, stack traces de produção ficam ofuscados |
-| **Sem teste de fuzz em deep links** | Baixa | Deep link malformado (ex: gameId não-UUID) pode não ser tratado |
-| **Sem rate limiting do lado cliente além de retries** | Baixa | Ataque de DoS auto-induzido se UI fizer loop de refresh |
-| **Backup automático pode incluir chaves se rules estiverem incompletas** | Média | Auditar `backup_rules.xml` para confirmar exclusão |
+| **Sem teste de fuzz em deep links** | Baixa | gameId nulo/vazio é tratado (`nullable = true` + guard no ViewModel), mas gameId com caracteres especiais não foi testado |
+
+### Controles adicionados pela revisão geral (1.25.15–1.25.17)
+
+- Debug assinado com a chave debug de cada máquina e `applicationIdSuffix ".debug"`; `*.jks` e `*.p12` no `.gitignore` (`SEG-001`)
+- Links externos só `http`/`https` (`isSafeWebUrl`); `intent:`, `file:`, `content:`, `javascript:` recusados (`SEG-005`)
+- PendingIntent de notificação e atalhos estáticos restritos ao próprio pacote (`SEG-006`)
+- FileProvider limitado a `files/diagnostics/`; log de falhas gravado de forma atômica (`SEG-007`)
+- Teclado de senha sem autocorreção nos campos de chave e `FLAG_SECURE` na tela de Configurações (`SEG-008`)
+- CI com `permissions: contents: read`, ações fixadas por SHA e varredura de segredos (gitleaks) (`DVO-003`)
+
+> Gaps já resolvidos: logs OkHttp `NONE` em release (v1.19.0); backup rules corretamente excluindo chaves e banco (v1.19.0); `READ_EXTERNAL_STORAGE` removido (v1.19.0).
 
 ---
 

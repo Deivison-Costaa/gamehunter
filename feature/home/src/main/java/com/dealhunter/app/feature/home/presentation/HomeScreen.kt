@@ -235,6 +235,17 @@ private fun DealsRowSection(
                     onLoadMore = onLoadMore,
                     isLoadingMore = isLoadingMore,
                 )
+            } else {
+                // API respondeu mas sem deals — evita gap em branco na HomeScreen.
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = "$title — Nenhum deal disponível no momento",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                    )
+                }
             }
         is UiState.Loading ->
             Box(

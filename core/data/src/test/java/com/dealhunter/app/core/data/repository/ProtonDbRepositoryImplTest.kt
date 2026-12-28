@@ -27,6 +27,15 @@ class ProtonDbRepositoryImplTest {
     }
 
     @Test
+    fun `cancelamento da corrotina propaga em vez de virar resultado nulo`() = runTest {
+        coEvery { service.getReport(7) } throws kotlinx.coroutines.CancellationException("cancelado")
+
+        val r = runCatching { repo.getReport(7) }
+
+        assertEquals(true, r.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+    }
+
+    @Test
     fun `cache miss triggers network and writes cache`() = runTest {
         coEvery { service.getReport(1145360) } returns
             ProtonDbReportDto(tier = "platinum", total = 100, confidence = "strong")

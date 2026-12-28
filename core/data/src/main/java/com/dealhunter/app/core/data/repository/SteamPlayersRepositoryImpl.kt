@@ -1,18 +1,20 @@
 package com.dealhunter.app.core.data.repository
 
+import com.dealhunter.app.core.data.util.LruCache
 import com.dealhunter.app.core.domain.model.SteamPlayerStats
 import com.dealhunter.app.core.domain.repository.SteamPlayersRepository
 import com.dealhunter.app.core.network.mapper.SteamChartsMapper.toPeak24h
 import com.dealhunter.app.core.network.mapper.SteamChartsMapper.toPeak30d
+import com.dealhunter.app.core.network.mapper.SteamChartsMapper.toPeakAllTime
 import com.dealhunter.app.core.network.service.SteamChartsApiService
 import com.dealhunter.app.core.network.service.SteamCurrentPlayersApiService
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
 import timber.log.Timber
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 
 @Singleton
 class SteamPlayersRepositoryImpl
@@ -25,6 +27,7 @@ class SteamPlayersRepositoryImpl
             const val NOW_TTL_MS = 15L * 60 * 1_000
             const val PEAKS_TTL_MS = 6L * 60 * 60 * 1_000
             const val OK_RESULT = 1
+            const val CACHE_MAX_SIZE = 100
         }
 
         private data class CachedNow(
@@ -35,11 +38,12 @@ class SteamPlayersRepositoryImpl
         private data class CachedPeaks(
             val peak24h: Int?,
             val peak30d: Int?,
+            val peakAllTime: Int?,
             val fetchedAt: Long,
         )
 
-        private val nowCache = ConcurrentHashMap<Int, CachedNow>()
-        private val peaksCache = ConcurrentHashMap<Int, CachedPeaks>()
+        private val nowCache = LruCache<Int, CachedNow>(CACHE_MAX_SIZE)
+        private val peaksCache = LruCache<Int, CachedPeaks>(CACHE_MAX_SIZE)
         private val mutex = Mutex()
 
         override suspend fun getStats(steamAppId: Int): SteamPlayerStats? {
@@ -50,17 +54,18 @@ class SteamPlayersRepositoryImpl
                 playersNow = playersNow,
                 peak24h = peaks?.peak24h,
                 peak30d = peaks?.peak30d,
+                peakAllTime = peaks?.peakAllTime,
             )
         }
 
         private suspend fun fetchPlayersNow(steamAppId: Int): Int? {
-            nowCache[steamAppId]?.let { cached ->
+            nowCache.get(steamAppId)?.let { cached ->
                 if (System.currentTimeMillis() - cached.fetchedAt < NOW_TTL_MS) {
                     return cached.playersNow
                 }
             }
             return mutex.withLock {
-                nowCache[steamAppId]?.let { cached ->
+                nowCache.get(steamAppId)?.let { cached ->
                     if (System.currentTimeMillis() - cached.fetchedAt < NOW_TTL_MS) {
                         return@withLock cached.playersNow
                     }
@@ -71,11 +76,13 @@ class SteamPlayersRepositoryImpl
                         return@withLock null
                     }
                     val count = dto.playerCount
-                    nowCache[steamAppId] = CachedNow(count, System.currentTimeMillis())
+                    nowCache.put(steamAppId, CachedNow(count, System.currentTimeMillis()))
                     count
                 } catch (e: HttpException) {
                     Timber.w(e, "Steam current players failed for appId=%d (HTTP)", steamAppId)
                     null
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "Steam current players failed for appId=%d", steamAppId)
                     null
@@ -84,13 +91,13 @@ class SteamPlayersRepositoryImpl
         }
 
         private suspend fun fetchPeaks(steamAppId: Int): CachedPeaks? {
-            peaksCache[steamAppId]?.let { cached ->
+            peaksCache.get(steamAppId)?.let { cached ->
                 if (System.currentTimeMillis() - cached.fetchedAt < PEAKS_TTL_MS) {
                     return cached
                 }
             }
             return mutex.withLock {
-                peaksCache[steamAppId]?.let { cached ->
+                peaksCache.get(steamAppId)?.let { cached ->
                     if (System.currentTimeMillis() - cached.fetchedAt < PEAKS_TTL_MS) {
                         return@withLock cached
                     }
@@ -101,13 +108,16 @@ class SteamPlayersRepositoryImpl
                         CachedPeaks(
                             peak24h = series.toPeak24h(),
                             peak30d = series.toPeak30d(),
+                            peakAllTime = series.toPeakAllTime(),
                             fetchedAt = System.currentTimeMillis(),
                         )
-                    peaksCache[steamAppId] = peaks
+                    peaksCache.put(steamAppId, peaks)
                     peaks
                 } catch (e: HttpException) {
                     Timber.w(e, "Steam charts peaks failed for appId=%d (HTTP)", steamAppId)
                     null
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "Steam charts peaks failed for appId=%d", steamAppId)
                     null

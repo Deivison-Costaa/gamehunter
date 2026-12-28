@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class IgdbGameDto(
-    val id: Int,
+    val id: Int = 0,
     val name: String? = null,
     val summary: String? = null,
     val cover: IgdbCoverDto? = null,
@@ -17,7 +17,7 @@ data class IgdbGameDto(
 
 @Serializable
 data class IgdbInvolvedCompanyDto(
-    val id: Int,
+    val id: Int = 0,
     val company: IgdbCompanyDto? = null,
     val developer: Boolean = false,
     val publisher: Boolean = false,
@@ -25,12 +25,12 @@ data class IgdbInvolvedCompanyDto(
 
 @Serializable
 data class IgdbCompanyDto(
-    val id: Int,
+    val id: Int = 0,
     val name: String? = null,
 )
 
 @Serializable
 data class IgdbGenreDto(
-    val id: Int,
+    val id: Int = 0,
     val name: String? = null,
 )

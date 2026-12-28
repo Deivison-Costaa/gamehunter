@@ -3,17 +3,27 @@ package com.dealhunter.app.feature.mylist.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dealhunter.app.core.data.datastore.UserPreferencesDataStore
+import com.dealhunter.app.core.data.util.applyPublisherInferenceToPrices
+import com.dealhunter.app.core.data.util.isShopAllowed
 import com.dealhunter.app.core.domain.model.Price
 import com.dealhunter.app.core.domain.model.PriceAlert
 import com.dealhunter.app.core.domain.model.SavedGame
 import com.dealhunter.app.core.domain.model.Store
+import com.dealhunter.app.core.domain.pricing.KeyshopStore
+import com.dealhunter.app.core.domain.pricing.discountPercent
+import com.dealhunter.app.core.domain.pricing.isPriceStale
 import com.dealhunter.app.core.domain.repository.GameRepository
 import com.dealhunter.app.core.domain.repository.MyListRepository
 import com.dealhunter.app.core.domain.repository.PriceAlertRepository
 import com.dealhunter.app.core.domain.usecase.CheckPriceAlertsUseCase
 import com.dealhunter.app.core.domain.usecase.GetStoresUseCase
+import com.dealhunter.app.core.domain.util.suspendRunCatching
+import com.dealhunter.app.core.network.error.toUserMessage
 import com.dealhunter.app.core.ui.components.ViewMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.time.Clock
 import javax.inject.Inject
 
 enum class SortField { DISCOUNT, PRICE, ALPHABETICAL }
@@ -50,9 +61,8 @@ data class MyListUiState(
     val sortDirection: SortDirection = SortDirection.DESCENDING,
     val showSortMenu: Boolean = false,
     val keyshopEnabled: Boolean = true,
+    val disabledStores: Set<String> = emptySet(),
 )
-
-private val PRICE_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000L // 24h
 
 @HiltViewModel
 class MyListViewModel
@@ -64,6 +74,7 @@ class MyListViewModel
         private val getStoresUseCase: GetStoresUseCase,
         private val gameRepository: GameRepository,
         private val userPreferences: UserPreferencesDataStore,
+        private val clock: Clock,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(MyListUiState())
         val uiState: StateFlow<MyListUiState> = _uiState.asStateFlow()
@@ -75,51 +86,124 @@ class MyListViewModel
             observeViewMode()
             observeSort()
             observeKeyshopEnabled()
+            observeDisabledStores()
+        }
+
+        // Refiltra os preços em cache (SavedGameEntity.prices) quando o usuário toggla uma loja
+        // em Configurações. Sem isso, a tela continua mostrando preços de lojas desativadas até
+        // o próximo PriceAlertWorker rodar e popular o cache filtrado.
+        private fun observeDisabledStores() {
+            viewModelScope.launch {
+                userPreferences
+                    .getDisabledStores()
+                    .catch { Timber.e(it, "MyListViewModel: erro ao observar disabledStores") }
+                    .collect { disabled ->
+                        val current = _uiState.value
+                        val refiltered = applyStoreFilterToSavedGames(current.games, disabled)
+                        val sorted = sortGames(refiltered, current.sortField, current.sortDirection, current.keyshopEnabled)
+                        val matchingIds = computeMatchingIds(
+                            games = sorted,
+                            globalAlert = current.globalAlert,
+                            gameAlertsMap = current.gameAlerts,
+                            keyshopEnabled = current.keyshopEnabled,
+                        )
+                        _uiState.update {
+                            it.copy(
+                                disabledStores = disabled,
+                                games = sorted,
+                                matchingAlertGameIds = matchingIds,
+                            )
+                        }
+                    }
+            }
+        }
+
+        // Aplica isShopAllowed + applyPublisherInferenceToPrices a cada SavedGame.prices,
+        // buscando publisher do cache local (GameDao via getGameCachedOnly) em paralelo.
+        // Cobre cenários onde o cache tem preços de lojas que o usuário desativou
+        // depois do Worker rodar.
+        private suspend fun applyStoreFilterToSavedGames(
+            games: List<SavedGame>,
+            disabledStores: Set<String>,
+        ): List<SavedGame> {
+            if (disabledStores.isEmpty() || games.isEmpty()) return games
+            return coroutineScope {
+                games
+                    .map { game ->
+                        async {
+                            val publisher = suspendRunCatching {
+                                gameRepository.getGameCachedOnly(game.gameId)?.publisher ?: ""
+                            }.getOrDefault("")
+                            val filtered = game.prices.filter {
+                                isShopAllowed(it.storeName, it.drm, disabledStores)
+                            }
+                            val withInference = applyPublisherInferenceToPrices(
+                                prices = filtered,
+                                publisher = publisher,
+                                disabledStores = disabledStores,
+                            )
+                            game.copy(prices = withInference)
+                        }
+                    }.awaitAll()
+            }
         }
 
         private fun observeViewMode() {
             viewModelScope.launch {
-                userPreferences.getMyListViewMode().collect { mode ->
-                    _uiState.update { it.copy(viewMode = ViewMode.valueOf(mode)) }
-                }
+                userPreferences
+                    .getMyListViewMode()
+                    .catch { Timber.e(it, "MyListViewModel: erro ao observar viewMode") }
+                    .collect { mode ->
+                        val viewMode = ViewMode.fromName(mode)
+                        _uiState.update { it.copy(viewMode = viewMode) }
+                    }
             }
         }
 
         private fun observeKeyshopEnabled() {
             viewModelScope.launch {
-                userPreferences.getKeyshopEnabled().collect { enabled ->
-                    _uiState.update { state ->
-                        state.copy(
-                            keyshopEnabled = enabled,
-                            games = sortGames(state.games, state.sortField, state.sortDirection, enabled),
-                        )
+                userPreferences
+                    .getKeyshopEnabled()
+                    .catch { Timber.e(it, "MyListViewModel: erro ao observar keyshopEnabled") }
+                    .collect { enabled ->
+                        _uiState.update { state ->
+                            state.copy(
+                                keyshopEnabled = enabled,
+                                games = sortGames(state.games, state.sortField, state.sortDirection, enabled),
+                            )
+                        }
                     }
-                }
             }
         }
 
         private fun observeSort() {
             viewModelScope.launch {
-                userPreferences.getMyListSortField().collect { field ->
-                    val sortField = runCatching { SortField.valueOf(field) }.getOrDefault(SortField.DISCOUNT)
-                    _uiState.update { state ->
-                        state.copy(
-                            sortField = sortField,
-                            games = sortGames(state.games, sortField, state.sortDirection, state.keyshopEnabled),
-                        )
+                userPreferences
+                    .getMyListSortField()
+                    .catch { Timber.e(it, "MyListViewModel: erro ao observar sortField") }
+                    .collect { field ->
+                        val sortField = suspendRunCatching { SortField.valueOf(field) }.getOrDefault(SortField.DISCOUNT)
+                        _uiState.update { state ->
+                            state.copy(
+                                sortField = sortField,
+                                games = sortGames(state.games, sortField, state.sortDirection, state.keyshopEnabled),
+                            )
+                        }
                     }
-                }
             }
             viewModelScope.launch {
-                userPreferences.getMyListSortDirection().collect { direction ->
-                    val sortDirection = runCatching { SortDirection.valueOf(direction) }.getOrDefault(SortDirection.DESCENDING)
-                    _uiState.update { state ->
-                        state.copy(
-                            sortDirection = sortDirection,
-                            games = sortGames(state.games, state.sortField, sortDirection, state.keyshopEnabled),
-                        )
+                userPreferences
+                    .getMyListSortDirection()
+                    .catch { Timber.e(it, "MyListViewModel: erro ao observar sortDirection") }
+                    .collect { direction ->
+                        val sortDirection = suspendRunCatching { SortDirection.valueOf(direction) }.getOrDefault(SortDirection.DESCENDING)
+                        _uiState.update { state ->
+                            state.copy(
+                                sortDirection = sortDirection,
+                                games = sortGames(state.games, state.sortField, sortDirection, state.keyshopEnabled),
+                            )
+                        }
                     }
-                }
             }
         }
 
@@ -130,18 +214,19 @@ class MyListViewModel
                     .getSavedGames()
                     .catch { e ->
                         Timber.e(e, "Erro ao carregar jogos")
-                        _uiState.update { it.copy(isLoading = false, error = e.message ?: "Erro ao carregar jogos") }
+                        _uiState.update { it.copy(isLoading = false, error = e.toUserMessage()) }
                     }.collect { games ->
-                        _uiState.update { state ->
-                            val sorted = sortGames(games, state.sortField, state.sortDirection, state.keyshopEnabled)
-                            val matchingIds =
-                                computeMatchingIds(
-                                    games = sorted,
-                                    globalAlert = state.globalAlert,
-                                    gameAlertsMap = state.gameAlerts,
-                                    keyshopEnabled = state.keyshopEnabled,
-                                )
-                            state.copy(
+                        val current = _uiState.value
+                        val filtered = applyStoreFilterToSavedGames(games, current.disabledStores)
+                        val sorted = sortGames(filtered, current.sortField, current.sortDirection, current.keyshopEnabled)
+                        val matchingIds = computeMatchingIds(
+                            games = sorted,
+                            globalAlert = current.globalAlert,
+                            gameAlertsMap = current.gameAlerts,
+                            keyshopEnabled = current.keyshopEnabled,
+                        )
+                        _uiState.update {
+                            it.copy(
                                 games = sorted,
                                 isLoading = false,
                                 matchingAlertGameIds = matchingIds,
@@ -193,6 +278,12 @@ class MyListViewModel
             if (!keyshopEnabled) return prices
             val kp = keyshopPrice ?: return prices
             if (ignoreKeyshopFromBestPrice) return prices
+            // Guard de moeda: só inclui keyshop se a moeda for compatível com os preços regulares.
+            // Comparar keyshop USD com threshold BRL do alerta MAX_PRICE causaria falsos positivos
+            // (badge de alerta ativo no card mesmo sem o preço ter sido atingido em BRL).
+            val regularCurrency = prices.firstOrNull()?.currency ?: "BRL"
+            val ksoCurrency = keyshopCurrency ?: "BRL"
+            if (ksoCurrency != regularCurrency) return prices
             // Usa o mesmo `regular` que o card exibe: da loja mais barata (minByOrNull current)
             // para que cut do alerta seja consistente com o % mostrado no card
             val cheapestRegular = prices.minByOrNull { it.current }?.regular ?: 0.0
@@ -202,14 +293,14 @@ class MyListViewModel
                 } else {
                     prices.firstOrNull { it.regular > 0 }?.regular ?: kp
                 }
-            val cut = if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceIn(0, 100) else 0
+            val cut = discountPercent(kp, regular)
             return prices +
                 Price(
                     current = kp,
                     regular = regular,
                     cut = cut,
-                    storeName = "Keyshop",
-                    storeId = "keyshop",
+                    storeName = KeyshopStore.LABEL,
+                    storeId = KeyshopStore.ID,
                     url = "",
                     currency = keyshopCurrency ?: "BRL",
                 )
@@ -229,60 +320,48 @@ class MyListViewModel
 
         private suspend fun refreshStalePricesInternal(forceAll: Boolean) {
             val games =
-                runCatching { myListRepository.getSavedGames().first() }.getOrNull()
+                suspendRunCatching { myListRepository.getSavedGames().first() }.getOrNull()
                     ?: return
 
-            val now = System.currentTimeMillis()
+            val now = clock.millis()
             val idsToRefresh =
                 if (forceAll) {
                     games.map { it.gameId }
                 } else {
                     games
                         .filter { game ->
-                            val updatedAt = game.pricesUpdatedAt?.toEpochMilli() ?: 0L
-                            game.prices.isEmpty() || (now - updatedAt) > PRICE_STALE_THRESHOLD_MS
+                            game.prices.isEmpty() || isPriceStale(game.pricesUpdatedAt?.toEpochMilli(), now)
                         }.map { it.gameId }
                 }
 
             if (idsToRefresh.isEmpty()) return
 
-            runCatching {
+            suspendRunCatching {
                 val batchPrices = gameRepository.getGamePricesBatch(idsToRefresh)
-                batchPrices.forEach { (gameId, prices) ->
-                    if (prices.isNotEmpty()) {
-                        myListRepository.savePriceSnapshot(gameId, prices)
-                    }
-                }
-                // Atualizar allTimeLow para jogos refreshed
-                idsToRefresh.forEach { gameId ->
-                    runCatching {
-                        val atl = gameRepository.getAllTimeLow(gameId)
-                        myListRepository.saveAllTimeLow(gameId, atl)
-                    }
-                }
+                myListRepository.savePriceSnapshots(batchPrices.filterValues { it.isNotEmpty() })
+                // Menor preço histórico dos jogos atualizados, em blocos de 50 ids por chamada
+                // (antes: uma chamada por jogo, em fila).
+                myListRepository.saveAllTimeLows(gameRepository.getAllTimeLowBatch(idsToRefresh))
             }.onFailure { Timber.e(it, "Erro ao atualizar preços em batch") }
 
             // Atualizar preços de keyshop (GG.deals) com o mesmo ciclo do ITAD
             if (!_uiState.value.keyshopEnabled) return
-            runCatching {
+            suspendRunCatching {
                 val keyshopPrices = gameRepository.getKeyshopPricesBatch(idsToRefresh)
-                keyshopPrices.forEach { (gameId, keyshopPrice) ->
-                    myListRepository.updateKeyshopPrice(gameId, keyshopPrice.currentPrice, keyshopPrice.currency)
-                }
+                val savedById = games.associateBy { it.gameId }
+                val updates = mutableMapOf<String, Pair<Double, String>?>()
+                keyshopPrices.forEach { (gameId, price) -> updates[gameId] = price.currentPrice to price.currency }
                 // Limpar keyshop de jogos que não retornaram preço (jogo saiu de keyshop)
-                val updatedIds = keyshopPrices.keys
-                idsToRefresh.filter { it !in updatedIds }.forEach { gameId ->
-                    val current = runCatching { myListRepository.getSavedGame(gameId) }.getOrNull()
-                    if (current?.keyshopPrice != null) {
-                        myListRepository.updateKeyshopPrice(gameId, null, null)
-                    }
-                }
+                idsToRefresh
+                    .filter { it !in keyshopPrices && savedById[it]?.keyshopPrice != null }
+                    .forEach { updates[it] = null }
+                myListRepository.updateKeyshopPrices(updates)
             }.onFailure { Timber.e(it, "Erro ao atualizar preços de keyshop em batch") }
         }
 
         private fun loadStores() {
             viewModelScope.launch {
-                runCatching { getStoresUseCase() }
+                suspendRunCatching { getStoresUseCase() }
                     .onSuccess { stores -> _uiState.update { it.copy(stores = stores) } }
                     .onFailure { Timber.e(it, "Erro ao carregar lojas") }
             }
@@ -328,10 +407,15 @@ class MyListViewModel
                     SortField.DISCOUNT ->
                         compareBy { game ->
                             val cheapestStore = game.prices.minByOrNull { it.current }
-                            val kp = game.keyshopPrice?.takeIf { keyshopEnabled && !game.ignoreKeyshopFromBestPrice }
+                            val currencyOk = cheapestStore == null ||
+                                game.keyshopCurrency == null ||
+                                game.keyshopCurrency == cheapestStore.currency
+                            val kp = game.keyshopPrice?.takeIf {
+                                keyshopEnabled && !game.ignoreKeyshopFromBestPrice && currencyOk
+                            }
                             if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) {
                                 val regular = cheapestStore?.regular ?: kp
-                                if (regular > 0) ((1.0 - kp / regular) * 100).toInt().coerceAtLeast(0) else 0
+                                discountPercent(kp, regular)
                             } else {
                                 cheapestStore?.cut ?: 0
                             }
@@ -339,11 +423,16 @@ class MyListViewModel
                     SortField.PRICE ->
                         compareBy { game ->
                             val cheapestStore = game.prices.minByOrNull { it.current }
-                            val kp = game.keyshopPrice?.takeIf { keyshopEnabled && !game.ignoreKeyshopFromBestPrice }
+                            val currencyOk = cheapestStore == null ||
+                                game.keyshopCurrency == null ||
+                                game.keyshopCurrency == cheapestStore.currency
+                            val kp = game.keyshopPrice?.takeIf {
+                                keyshopEnabled && !game.ignoreKeyshopFromBestPrice && currencyOk
+                            }
                             if (kp != null && (cheapestStore == null || kp < cheapestStore.current)) {
                                 kp
                             } else {
-                                cheapestStore?.current ?: Double.MAX_VALUE
+                                cheapestStore?.current ?: -1.0
                             }
                         }
                     SortField.ALPHABETICAL -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
@@ -357,7 +446,7 @@ class MyListViewModel
 
         fun deleteGame(gameId: String) {
             viewModelScope.launch {
-                runCatching { myListRepository.deleteGame(gameId) }
+                suspendRunCatching { myListRepository.deleteGame(gameId) }
                     .onFailure { Timber.e(it, "delete failed for $gameId") }
             }
         }
@@ -397,7 +486,7 @@ class MyListViewModel
 
         fun saveAlert(alert: PriceAlert) {
             viewModelScope.launch {
-                runCatching {
+                suspendRunCatching {
                     if (alert.gameId.isEmpty()) {
                         priceAlertRepository.saveGlobalAlert(alert)
                     } else {
@@ -410,7 +499,7 @@ class MyListViewModel
 
         fun deleteAlert(gameId: String?) {
             viewModelScope.launch {
-                runCatching {
+                suspendRunCatching {
                     if (gameId == null || gameId.isEmpty()) {
                         priceAlertRepository.clearGlobalAlert()
                     } else {

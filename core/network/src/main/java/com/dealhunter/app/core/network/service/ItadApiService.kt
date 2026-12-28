@@ -1,5 +1,6 @@
 package com.dealhunter.app.core.network.service
 
+import com.dealhunter.app.core.network.CredentialOverride
 import com.dealhunter.app.core.network.dto.itad.ItadBundleDto
 import com.dealhunter.app.core.network.dto.itad.ItadDealsResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadGameDto
@@ -9,12 +10,13 @@ import com.dealhunter.app.core.network.dto.itad.ItadHistoryLowDto
 import com.dealhunter.app.core.network.dto.itad.ItadOverviewResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadPopularGameDto
 import com.dealhunter.app.core.network.dto.itad.ItadPriceDto
-import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryResponseDto
+import com.dealhunter.app.core.network.dto.itad.ItadPriceHistoryEntryDto
 import com.dealhunter.app.core.network.dto.itad.ItadShopDto
 import com.dealhunter.app.core.network.dto.itad.ItadStoreLowResponseDto
 import com.dealhunter.app.core.network.dto.itad.ItadSubsResponseDto
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -24,6 +26,7 @@ interface ItadApiService {
     suspend fun searchGames(
         @Query("title") title: String,
         @Query("results") results: Int = 20,
+        @Header(CredentialOverride.KEY) keyOverride: String? = null,
     ): List<ItadGameDto>
 
     @POST("games/prices/v3")
@@ -69,12 +72,13 @@ interface ItadApiService {
         @Body ids: List<String>,
     ): List<ItadStoreLowResponseDto>
 
-    /** Full price-change history log (GET v2) */
+    /** Full price-change history log (GET v2). Retorna um array direto de datapoints. */
     @GET("games/history/v2")
     suspend fun getPriceHistory(
         @Query("id") id: String,
         @Query("country") country: String = "BR",
-    ): List<ItadPriceHistoryResponseDto>
+        @Query("since") since: String? = null,
+    ): List<ItadPriceHistoryEntryDto>
 
     /** Subscription services that include this game (Game Pass, EA Play, etc.) */
     @POST("games/subs/v1")
@@ -86,6 +90,15 @@ interface ItadApiService {
     @GET("games/lookup/v1")
     suspend fun lookupGameByAppId(
         @Query("appid") appId: Int,
+    ): ItadGameLookupDto
+
+    /**
+     * Look up a game by exact title. Diferente de [searchGames], encontra jogos deslistados
+     * (ex.: Jump Force) que o índice de busca do ITAD omite por não terem disponibilidade atual.
+     */
+    @GET("games/lookup/v1")
+    suspend fun lookupGameByTitle(
+        @Query("title") title: String,
     ): ItadGameLookupDto
 
     /** Converte IDs específicos de loja (ex: "sub/123", "app/456") para ITAD game UUIDs — batch */
