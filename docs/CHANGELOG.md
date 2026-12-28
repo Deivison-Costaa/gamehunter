@@ -13,6 +13,14 @@
 
 ---
 
+## [v1.25.23] — 2026-12-27
+
+### Alterado
+- **Minha Lista:** o sino do card só aparece quando o preço do jogo atende ao alerta; o sino vazio da v1.25.21 saiu. O alerta continua configurável por toque longo no card.
+- **Detalhe do jogo:** os vídeos de "Sobre o jogo" voltam a tocar sozinhos (mudos, em loop), sem botão de play. A pausa em segundo plano continua.
+
+---
+
 ## [v1.25.22] — 2026-12-23
 
 Oitava e última onda da revisão geral (`docs/revisao/2026-12-17-geral`): limpeza, testes, observabilidade e documentação.
