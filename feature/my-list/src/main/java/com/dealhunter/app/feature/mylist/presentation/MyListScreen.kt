@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BookmarkRemove
 import androidx.compose.material.icons.filled.NotificationAdd
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -498,24 +497,23 @@ private fun SavedGameCard(
                                 .padding(8.dp),
                     )
                 }
-                // Botão de alerta (sempre visível): antes só havia o toque longo, invisível e inacessível.
-                IconButton(
-                    onClick = onAlertClick,
-                    modifier = Modifier.align(Alignment.BottomEnd),
-                ) {
-                    Box(
-                        modifier = Modifier.size(28.dp).background(Color(0xCC080B14), CircleShape),
-                        contentAlignment = Alignment.Center,
+                // Sino só quando o preço bate com o alerta; sem isso o alerta se configura com toque longo no card.
+                if (hasMatchingAlert) {
+                    IconButton(
+                        onClick = onAlertClick,
+                        modifier = Modifier.align(Alignment.BottomEnd),
                     ) {
-                        Icon(
-                            imageVector = if (hasMatchingAlert) Icons.Default.Notifications else Icons.Default.NotificationsNone,
-                            contentDescription =
-                                stringResource(
-                                    if (hasMatchingAlert) R.string.a11y_matching_alert else R.string.a11y_configure_alert,
-                                ),
-                            tint = if (hasMatchingAlert) CyanAccent else Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.size(16.dp),
-                        )
+                        Box(
+                            modifier = Modifier.size(28.dp).background(Color(0xCC080B14), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = stringResource(R.string.a11y_matching_alert),
+                                tint = CyanAccent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             }
